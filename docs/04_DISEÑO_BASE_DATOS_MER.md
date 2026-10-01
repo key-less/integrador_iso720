@@ -12,9 +12,9 @@ El diseño de la base de datos para **NovaTech Solutions** cumple estrictamente 
 3. `Clientes` (Clientes individuales y corporativos con RNC/Cédula)
 4. `Categorias` (Clasificación de productos)
 5. `Productos` (Catálogo maestro, precios, costos, código único)
-6. `Inventario` (Stock actual, movimientos, almacén y puntos de reorden)
+6. `Inventarios` (Stock actual, reservado y disponible de cada producto, relación 1:1 con `Productos`)
 7. `Ventas` (Cabecera de transacciones comerciales)
-8. `DetalleVenta` (Líneas de venta, producto, cantidad, precio, descuento)
+8. `DetalleVentas` (Líneas de venta, producto, cantidad, precio, descuento)
 9. `Facturas` (Comprobantes fiscales/facturas legales emitidas)
 10. `CuentasPorCobrar` (Saldos pendientes, amortizaciones y fechas de vencimiento)
 
@@ -29,7 +29,7 @@ erDiagram
     CLIENTES ||--o{ VENTAS : "solicitan"
     CATEGORIAS ||--o{ PRODUCTOS : "agrupan"
     PRODUCTOS ||--o{ DETALLE_VENTAS : "se incluyen en"
-    PRODUCTOS ||--o{ INVENTARIOS : "poseen registros de"
+    PRODUCTOS ||--|| INVENTARIOS : "tiene un registro de"
     VENTAS ||--|{ DETALLE_VENTAS : "contienen"
     VENTAS ||--o| FACTURAS : "generan"
     FACTURAS ||--o| CUENTAS_POR_COBRAR : "originan"
@@ -39,7 +39,6 @@ erDiagram
         int Id PK
         string Nombre
         string Descripcion
-        boolean IsActive
     }
 
     USUARIOS {
@@ -49,8 +48,6 @@ erDiagram
         string Email UK
         string PasswordHash
         string Telefono
-        boolean IsActive
-        datetime CreatedAt
     }
 
     CLIENTES {
@@ -63,16 +60,12 @@ erDiagram
         string Telefono
         string Direccion
         decimal LimiteCredito
-        boolean IsActive
-        datetime CreatedAt
     }
 
     CATEGORIAS {
         int Id PK
         string Nombre UK
         string Descripcion
-        boolean IsActive
-        datetime CreatedAt
     }
 
     PRODUCTOS {
@@ -84,8 +77,6 @@ erDiagram
         decimal PrecioUnitario
         decimal CostoUnitario
         int StockMinimo
-        boolean IsActive
-        datetime CreatedAt
     }
 
     INVENTARIOS {
@@ -109,7 +100,6 @@ erDiagram
         decimal DescuentoTotal
         decimal TotalGeneral
         string EstadoVenta
-        boolean IsActive
     }
 
     DETALLE_VENTAS {
@@ -150,14 +140,27 @@ erDiagram
 
 ## 3. Diccionario de Datos y Especificación de Tablas
 
+Los nombres de las tablas van en plural y coinciden con los `DbSet` y la migración `InitialCreate`: `Roles`, `Usuarios`, `Clientes`, `Categorias`, `Productos`, `Inventarios`, `Ventas`, `DetalleVentas`, `Facturas` y `CuentasPorCobrar`.
+
+### 3.0 Columnas comunes de auditoría (`BaseEntity`)
+Las **10 tablas** heredan de `BaseEntity`, así que todas incluyen estas columnas además de las de su propia tabla. Por eso no se repiten en las tablas 3.1 a 3.10 ni en el diagrama.
+
+| Campo | Tipo SQL | Restricciones | Descripción |
+| :--- | :--- | :--- | :--- |
+| `IsActive` | `BIT` | NOT NULL, DEFAULT 1 | Borrado lógico. Solo `Roles`, `Usuarios`, `Clientes`, `Categorias` y `Productos` tienen filtro global (`HasQueryFilter`). Las tablas de inventario y financieras no lo tienen, para no ocultar historial. |
+| `CreatedAt` | `DATETIME2` | NOT NULL, DEFAULT GETUTCDATE() | Fecha de creación. `SaveChangesAsync` la fija en UTC. |
+| `CreatedBy` | `NVARCHAR(MAX)` | NULL | Usuario que creó el registro. Reservado: en la Parte 1 no se llena. |
+| `ModifiedAt` | `DATETIME2` | NULL | Fecha de la última modificación. `SaveChangesAsync` la fija en UTC. |
+| `ModifiedBy` | `NVARCHAR(MAX)` | NULL | Usuario de la última modificación. Reservado: en la Parte 1 no se llena. |
+
+Todas las llaves foráneas usan `ON DELETE NO ACTION` (`DeleteBehavior.Restrict`), porque los registros no se borran físicamente sino que se desactivan.
+
 ### 3.1 Tabla: `Roles`
 | Campo | Tipo SQL | Restricciones | Descripción |
 | :--- | :--- | :--- | :--- |
 | `Id` | `INT` | PK, IDENTITY(1,1) | Identificador único del rol |
-| `Nombre` | `NVARCHAR(50)` | NOT NULL, UNIQUE | Nombre del rol (ej. Administrador, Vendedor) |
+| `Nombre` | `NVARCHAR(50)` | NOT NULL, UNIQUE | Nombre del rol. La semilla crea 4: `Administrador`, `Vendedor`, `Almacen`, `Facturacion` |
 | `Descripcion` | `NVARCHAR(200)` | NULL | Alcance y permisos del rol |
-| `IsActive` | `BIT` | NOT NULL, DEFAULT 1 | Estado lógico del rol |
-| `CreatedAt` | `DATETIME2` | NOT NULL, DEFAULT GETUTCDATE() | Fecha de creación del registro |
 
 ### 3.2 Tabla: `Usuarios`
 | Campo | Tipo SQL | Restricciones | Descripción |
@@ -166,27 +169,21 @@ erDiagram
 | `RolId` | `INT` | FK -> Roles(Id), NOT NULL | Rol asignado al usuario |
 | `NombreCompleto`| `NVARCHAR(100)` | NOT NULL | Nombre y apellidos del usuario |
 | `Email` | `NVARCHAR(100)` | NOT NULL, UNIQUE | Correo corporativo (nombre de usuario) |
-| `PasswordHash` | `NVARCHAR(256)` | NOT NULL | Contraseña cifrada (PBKDF2 / Argon2 / SHA-256) |
+| `PasswordHash` | `NVARCHAR(256)` | NOT NULL | Hash PBKDF2-HMACSHA256 (600.000 iteraciones), formato `v1:iteraciones:salt:hash` |
 | `Telefono` | `NVARCHAR(20)` | NULL | Número de contacto |
-| `IsActive` | `BIT` | NOT NULL, DEFAULT 1 | Estado activo/inactivo (Soft delete) |
-| `CreatedAt` | `DATETIME2` | NOT NULL, DEFAULT GETUTCDATE() | Auditoría de creación |
-| `ModifiedAt` | `DATETIME2` | NULL | Auditoría de última modificación |
 
 ### 3.3 Tabla: `Clientes`
 | Campo | Tipo SQL | Restricciones | Descripción |
 | :--- | :--- | :--- | :--- |
 | `Id` | `INT` | PK, IDENTITY(1,1) | Identificador único del cliente |
 | `NumeroDocumento`| `NVARCHAR(20)`| NOT NULL, UNIQUE | RNC o Cédula de identidad |
-| `TipoDocumento`| `NVARCHAR(10)` | NOT NULL | 'RNC', 'Cedula', 'Pasaporte' |
+| `TipoDocumento`| `NVARCHAR(10)` | NOT NULL | Enum `TipoDocumento` guardado como texto: 'RNC', 'Cedula', 'Pasaporte' |
 | `NombreCompleto`| `NVARCHAR(150)` | NOT NULL | Nombre personal o de contacto |
 | `RazonSocial` | `NVARCHAR(150)` | NULL | Razón social para personas jurídicas |
 | `Email` | `NVARCHAR(100)` | NOT NULL | Correo para notificaciones y facturación |
 | `Telefono` | `NVARCHAR(20)` | NOT NULL | Teléfono primario |
 | `Direccion` | `NVARCHAR(250)` | NULL | Dirección física o de entrega |
 | `LimiteCredito` | `DECIMAL(18,2)` | NOT NULL, DEFAULT 0.00 | Límite máximo de crédito asignado |
-| `IsActive` | `BIT` | NOT NULL, DEFAULT 1 | Borrado lógico (Activo/Inactivo) |
-| `CreatedAt` | `DATETIME2` | NOT NULL, DEFAULT GETUTCDATE() | Auditoría |
-| `ModifiedAt` | `DATETIME2` | NULL | Auditoría |
 
 ### 3.4 Tabla: `Categorias`
 | Campo | Tipo SQL | Restricciones | Descripción |
@@ -194,8 +191,6 @@ erDiagram
 | `Id` | `INT` | PK, IDENTITY(1,1) | Identificador único de la categoría |
 | `Nombre` | `NVARCHAR(80)` | NOT NULL, UNIQUE | Nombre de la categoría (ej. Redes, Servidores) |
 | `Descripcion` | `NVARCHAR(250)` | NULL | Detalle de la clasificación |
-| `IsActive` | `BIT` | NOT NULL, DEFAULT 1 | Borrado lógico |
-| `CreatedAt` | `DATETIME2` | NOT NULL, DEFAULT GETUTCDATE() | Auditoría |
 
 ### 3.5 Tabla: `Productos`
 | Campo | Tipo SQL | Restricciones | Descripción |
@@ -208,11 +203,8 @@ erDiagram
 | `PrecioUnitario`| `DECIMAL(18,2)`| NOT NULL, CHECK(PrecioUnitario >= 0) | Precio de venta al público |
 | `CostoUnitario` | `DECIMAL(18,2)`| NOT NULL, CHECK(CostoUnitario >= 0) | Costo de adquisición para cálculo de margen |
 | `StockMinimo` | `INT` | NOT NULL, DEFAULT 5 | Umbral para alertas de reabastecimiento |
-| `IsActive` | `BIT` | NOT NULL, DEFAULT 1 | Borrado lógico |
-| `CreatedAt` | `DATETIME2` | NOT NULL, DEFAULT GETUTCDATE() | Auditoría |
-| `ModifiedAt` | `DATETIME2` | NULL | Auditoría |
 
-### 3.6 Tabla: `Inventario`
+### 3.6 Tabla: `Inventarios`
 | Campo | Tipo SQL | Restricciones | Descripción |
 | :--- | :--- | :--- | :--- |
 | `Id` | `INT` | PK, IDENTITY(1,1) | Identificador único del inventario |
@@ -236,9 +228,8 @@ erDiagram
 | `DescuentoTotal`| `DECIMAL(18,2)` | NOT NULL, DEFAULT 0.00 | Descuento comercial aplicado |
 | `TotalGeneral` | `DECIMAL(18,2)` | NOT NULL | Monto final a pagar |
 | `EstadoVenta` | `NVARCHAR(20)` | NOT NULL | 'Pendiente', 'Facturada', 'Anulada' |
-| `IsActive` | `BIT` | NOT NULL, DEFAULT 1 | Borrado lógico / auditoría |
 
-### 3.8 Tabla: `DetalleVenta`
+### 3.8 Tabla: `DetalleVentas`
 | Campo | Tipo SQL | Restricciones | Descripción |
 | :--- | :--- | :--- | :--- |
 | `Id` | `INT` | PK, IDENTITY(1,1) | Identificador del renglón |
@@ -274,14 +265,35 @@ erDiagram
 | `EstadoCuenta` | `NVARCHAR(20)` | NOT NULL | 'AlDia', 'Vencida', 'Saldada', 'EnLitigio' |
 | `UltimoPago` | `DATETIME2` | NULL | Fecha de último abono recibido |
 
+### 3.11 Notas de implementación (EF Core / SQL Server)
+* **Concurrencia optimista:** `Roles`, `Usuarios`, `Clientes`, `Categorias`, `Productos` e `Inventarios` tienen una columna `RowVersion ROWVERSION NOT NULL`. Los formularios de edición la envían oculta y el servicio rechaza la actualización si otro usuario modificó el registro.
+* **Defaults:** todas las tablas tienen `IsActive BIT NOT NULL DEFAULT 1` y `CreatedAt DATETIME2 NOT NULL DEFAULT GETUTCDATE()` (ver 3.0).
+* **Relación Producto-Inventario 1:1:** `IX_Inventarios_ProductoId` es UNIQUE. La fila de `Inventarios` se crea en la misma operación que el producto, con stock 0 (TC-05).
+* **CHECK adicionales:** `CK_Productos_StockMinimo` (`StockMinimo >= 0`), `CK_Inventarios_CantidadStock` y `CK_Inventarios_CantidadReservada` (`>= 0`), `CK_DetalleVentas_PrecioUnitario` y `CK_DetalleVentas_Descuento` (`>= 0`), `CK_Ventas_*` (totales `>= 0`), `CK_Facturas_MontoTotal` y `CK_CuentasPorCobrar_*` (`>= 0`).
+* **Enumeraciones:** `TipoDocumento`, `EstadoVenta`, `EstadoFactura`, `MetodoPago` y `EstadoCuenta` son `enum` en el dominio y se guardan como texto (`HasConversion<string>()`) con la longitud indicada en cada tabla.
+* **Script:** `docs/script.sql` es el script idempotente generado desde la migración `InitialCreate`.
+
 ---
 
 ## 4. Índices Estratégicos para Optimización de Consultas
-Para garantizar búsquedas de alto rendimiento:
-1. `IX_Productos_CodigoSKU` (UNIQUE) en `Productos(CodigoSKU)`
-2. `IX_Productos_Nombre_Categoria` en `Productos(Nombre, CategoriaId, IsActive)`
-3. `IX_Clientes_NumeroDocumento` (UNIQUE) en `Clientes(NumeroDocumento)`
-4. `IX_Clientes_Nombre_Email` en `Clientes(NombreCompleto, Email, IsActive)`
-5. `IX_Usuarios_Email` (UNIQUE) en `Usuarios(Email)`
-6. `IX_Ventas_NumeroVenta` (UNIQUE) en `Ventas(NumeroVenta)`
-7. `IX_Facturas_NumeroFactura` (UNIQUE) en `Facturas(NumeroFactura)`
+Estos son los índices que crea la migración `InitialCreate` (los mismos que hay en `docs/script.sql`):
+
+| Índice | Tabla(Columnas) | Tipo | Propósito |
+| :--- | :--- | :--- | :--- |
+| `IX_Productos_CodigoSKU` | `Productos(CodigoSKU)` | UNIQUE | SKU único y búsqueda exacta (TC-07) |
+| `IX_Productos_Nombre_CategoriaId_IsActive` | `Productos(Nombre, CategoriaId, IsActive)` | No único | Búsqueda multi-criterio del catálogo (TC-08) |
+| `IX_Productos_CategoriaId` | `Productos(CategoriaId)` | No único | FK y conteo de productos por categoría (TC-09) |
+| `IX_Clientes_NumeroDocumento` | `Clientes(NumeroDocumento)` | UNIQUE | Documento único (TC-02) |
+| `IX_Clientes_NombreCompleto_Email_IsActive` | `Clientes(NombreCompleto, Email, IsActive)` | No único | Buscador del listado de clientes |
+| `IX_Categorias_Nombre` | `Categorias(Nombre)` | UNIQUE | Nombre de categoría único |
+| `IX_Roles_Nombre` | `Roles(Nombre)` | UNIQUE | Nombre de rol único |
+| `IX_Usuarios_Email` | `Usuarios(Email)` | UNIQUE | Email único, que se usa como nombre de usuario para el login |
+| `IX_Usuarios_RolId` | `Usuarios(RolId)` | No único | FK |
+| `IX_Inventarios_ProductoId` | `Inventarios(ProductoId)` | UNIQUE | Relación 1:1 con `Productos` |
+| `IX_Ventas_NumeroVenta` | `Ventas(NumeroVenta)` | UNIQUE | Consecutivo de venta |
+| `IX_Ventas_ClienteId`, `IX_Ventas_UsuarioId` | `Ventas(ClienteId)`, `Ventas(UsuarioId)` | No único | FK |
+| `IX_DetalleVentas_VentaId`, `IX_DetalleVentas_ProductoId` | `DetalleVentas(VentaId)`, `DetalleVentas(ProductoId)` | No único | FK y regla de ventas pendientes al desactivar un producto |
+| `IX_Facturas_NumeroFactura` | `Facturas(NumeroFactura)` | UNIQUE | Folio único |
+| `IX_Facturas_VentaId` | `Facturas(VentaId)` | UNIQUE | Relación 1:1 Venta-Factura |
+| `IX_CuentasPorCobrar_FacturaId` | `CuentasPorCobrar(FacturaId)` | UNIQUE | Relación 1:1 Factura-Cuenta |
+| `IX_CuentasPorCobrar_ClienteId` | `CuentasPorCobrar(ClienteId)` | No único | FK |

@@ -47,6 +47,8 @@ Diseñar, desarrollar, asegurar e integrar una aplicación corporativa distribui
 | **Oficial de Facturación y Crédito** | Gestiona los comprobantes fiscales, cobranzas y estado de cuenta de clientes. | Consulta de Clientes, emisión de Facturas y seguimiento de Cuentas por Cobrar. |
 | **Vendedor / Ejecutivo de Cuentas** | Realiza cotizaciones, búsquedas de productos y registros de clientes. | Búsqueda de Productos, registro de Clientes y emisión de Ventas. |
 
+> **Implementación en la Parte 1:** la semilla crea 4 roles: `Administrador`, `Vendedor`, `Almacen` y `Facturacion`. El perfil "Gerente de Ventas / Comercial" no tiene rol propio en esta fase y se agregará con ASP.NET Core Identity en la Parte 2. Por ahora la autorización distingue dos casos: cualquier usuario autenticado puede usar Clientes, Productos y Categorías, y solo `Administrador` puede usar Usuarios y Administración.
+
 ---
 
 ## 5. Alcance del Proyecto
@@ -59,9 +61,9 @@ Diseñar, desarrollar, asegurar e integrar una aplicación corporativa distribui
   3. `Clientes`
   4. `Productos`
   5. `Categorias`
-  6. `Inventario`
+  6. `Inventarios`
   7. `Ventas`
-  8. `DetalleVenta`
+  8. `DetalleVentas`
   9. `Facturas`
   10. `CuentasPorCobrar`
 * Configuración de la persistencia Code First con DbContext, Data Annotations, Fluent API y migraciones.
@@ -78,7 +80,7 @@ Diseñar, desarrollar, asegurar e integrar una aplicación corporativa distribui
 
 ## 6. Limitaciones del Sistema (Parte 1)
 * La persistencia transaccional del módulo de Ventas y Facturación quedará modelada en la base de datos, pero su flujo operativo completo (cobro en pasarela y timbrado) se desarrollará en las Partes 2 y 3.
-* En esta primera entrega, la autenticación y control de sesiones se gestionará de manera básica o mediante perfiles simulados, preparando el terreno para la migración a ASP.NET Core Identity en la Unidad IV.
+* En esta primera entrega la autenticación es mínima: cookie de sesión propia con usuarios de la tabla `Usuarios` y contraseñas PBKDF2, más `[Authorize]` global y la política `AdminOnly`. No incluye bloqueo por intentos fallidos, recuperación de contraseña ni 2FA. Todo eso llega con la migración a ASP.NET Core Identity en la Unidad IV (Parte 2).
 
 ---
 

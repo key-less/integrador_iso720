@@ -36,7 +36,7 @@ Para la **Parte 1**, se implementan cuatro módulos CRUD completos con las opera
   * SKU único en todo el catálogo.
   * Precio de venta debe ser superior o igual al costo (\(\text{Precio} \ge \text{Costo}\)).
   * Stock mínimo \(\ge 0\).
-  * Al crear un producto, se genera automáticamente su registro de contrapartida en la tabla `Inventario` con stock cero.
+  * Al crear un producto, se genera automáticamente su registro de contrapartida en la tabla `Inventarios` con stock cero.
 * **Operaciones:**
   * `GET /Productos`: Catálogo interactivo con panel de filtros multi-criterio.
   * `GET /Productos/Create`: Selector de categoría dinámico y validación de precios.
