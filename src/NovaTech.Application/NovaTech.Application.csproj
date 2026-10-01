@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NovaTech.Domain\NovaTech.Domain.csproj" />
+    <ProjectReference Include="..\NovaTech.Infrastructure\NovaTech.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>
