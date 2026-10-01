@@ -1,0 +1,18 @@
+using NovaTech.Domain.Enums;
+
+namespace NovaTech.Domain.Entities;
+
+public class Factura : BaseEntity
+{
+    public int VentaId { get; set; }
+    public required string NumeroFactura { get; set; }
+    public string? NCF { get; set; }
+    public DateTime FechaEmision { get; set; } = DateTime.UtcNow;
+    public DateTime FechaVencimiento { get; set; }
+    public decimal MontoTotal { get; set; }
+    public MetodoPago MetodoPago { get; set; }
+    public EstadoFactura EstadoFactura { get; set; } = EstadoFactura.Emitida;
+
+    public Venta Venta { get; set; } = null!;
+    public CuentaPorCobrar? CuentaPorCobrar { get; set; }
+}

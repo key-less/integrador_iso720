@@ -1,0 +1,21 @@
+using NovaTech.Domain.Enums;
+
+namespace NovaTech.Domain.Entities;
+
+public class Venta : BaseEntity
+{
+    public required string NumeroVenta { get; set; }
+    public int ClienteId { get; set; }
+    public int UsuarioId { get; set; }
+    public DateTime FechaVenta { get; set; } = DateTime.UtcNow;
+    public decimal SubTotal { get; set; }
+    public decimal ImpuestoTotal { get; set; }
+    public decimal DescuentoTotal { get; set; }
+    public decimal TotalGeneral { get; set; }
+    public EstadoVenta EstadoVenta { get; set; } = EstadoVenta.Pendiente;
+
+    public Cliente Cliente { get; set; } = null!;
+    public Usuario Usuario { get; set; } = null!;
+    public ICollection<DetalleVenta> Detalles { get; set; } = new HashSet<DetalleVenta>();
+    public Factura? Factura { get; set; }
+}
