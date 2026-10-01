@@ -23,3 +23,21 @@ ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
 .DS_Store
+
+# Test output
+TestResults/
+*.trx
+coverage*.xml
+
+# Secrets and local configuration
+.env
+.env.*
+secrets.json
+appsettings.*.local.json
+appsettings.Local.json
+*.pfx
+*.pem
+*.key
+
+# Knowledge graph output (local tooling)
+graphify-out/
