@@ -1,0 +1,13 @@
+@model ModuloProximamente
+@{
+    var activo = string.Equals(ViewContext.RouteData.Values["modulo"]?.ToString(), Model.Slug, StringComparison.OrdinalIgnoreCase);
+}
+
+<li class="nav-item">
+    <a class="nav-link text-white-50 d-flex justify-content-between align-items-center gap-2 @(activo ? "enlace-activo" : null)"
+       asp-controller="Staging" asp-action="ComingSoon" asp-route-modulo="@Model.Slug"
+       aria-current="@(activo ? "page" : null)">
+        <span>@Model.Titulo</span>
+        <span class="badge-proximamente" title="Disponible en la @Model.Entrega">Próx.</span>
+    </a>
+</li>

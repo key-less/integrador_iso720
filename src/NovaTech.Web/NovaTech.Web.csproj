@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <UserSecretsId>0a9d0ca9-32a6-4390-9ede-e9c2a5e42295</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NovaTech.Application\NovaTech.Application.csproj" />
+    <ProjectReference Include="..\NovaTech.Infrastructure\NovaTech.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

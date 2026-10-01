@@ -1,0 +1,104 @@
+@model ListadoViewModel<UsuarioListItemDto>
+@{
+    ViewData["PlaceholderBusqueda"] = "Nombre, email o rol";
+    ViewData["Title"] = "Gestión de Usuarios";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="h3 mb-0 text-gray-800">Gestión de Usuarios</h2>
+    <a asp-action="Create" class="btn btn-success shadow-sm">
+        <i class="bi bi-person-plus me-1"></i> Nuevo Usuario
+    </a>
+</div>
+
+<div class="card shadow mb-4">
+    <div class="card-body">
+        <partial name="_BuscadorListado" model="Model.Consulta" />
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Email</th>
+                        <th>Teléfono</th>
+                        <th>Rol</th>
+                        <th>Estado</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Resultado.Items.Any())
+                    {
+                        foreach (var item in Model.Resultado.Items)
+                        {
+                            <tr>
+                                <td><strong>@item.NombreCompleto</strong></td>
+                                <td>@item.Email</td>
+                                <td>@item.Telefono</td>
+                                <td>
+                                    <span class="badge bg-info text-dark">@item.RolNombre</span>
+                                </td>
+                                <td>
+                                    @if (item.IsActive)
+                                    {
+                                        <span class="badge bg-success">Activo</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger">Inactivo</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-info text-white" title="Detalles">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-primary" title="Editar">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-sm @(item.IsActive ? "btn-danger" : "btn-success")" 
+                                            data-bs-toggle="modal" data-bs-target="#toggleStatusModal-@item.Id" 
+                                            title="@(item.IsActive ? "Desactivar" : "Activar")">
+                                        <i class="bi @(item.IsActive ? "bi-x-circle" : "bi-check-circle")"></i>
+                                    </button>
+
+                                    <!-- Modal -->
+                                    <div class="modal fade text-start" id="toggleStatusModal-@item.Id" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Confirmar Acción</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    ¿Está seguro que desea @(item.IsActive ? "desactivar" : "activar") al usuario <strong>@item.NombreCompleto</strong>?
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                                    <form asp-action="ToggleStatus" asp-route-id="@item.Id" method="post">
+                                                        <button type="submit" class="btn @(item.IsActive ? "btn-danger" : "btn-success")">
+                                                            Confirmar
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">
+                                <i class="bi bi-people fs-2 mb-2 d-block"></i>
+                                No se encontraron usuarios registrados.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Paginador" model="Model.Paginador" />
+    </div>
+</div>

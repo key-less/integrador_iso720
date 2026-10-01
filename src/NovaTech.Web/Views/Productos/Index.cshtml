@@ -1,0 +1,159 @@
+@model NovaTech.Application.DTOs.ProductoFilterViewModel
+@{
+    ViewData["Title"] = "Catálogo de Productos";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="h3 mb-0 text-gray-800">Catálogo de Productos</h2>
+    <a asp-action="Create" class="btn btn-success shadow-sm">
+        <i class="bi bi-plus-circle me-1"></i> Nuevo Producto
+    </a>
+</div>
+
+<!-- Panel de Filtros -->
+<div class="card shadow mb-4">
+    <a href="#collapseFiltros" class="d-block card-header py-3 bg-light text-decoration-none" data-bs-toggle="collapse" role="button" aria-expanded="true" aria-controls="collapseFiltros">
+        <h6 class="m-0 font-weight-bold text-primary"><i class="bi bi-funnel me-2"></i>Filtros de Búsqueda</h6>
+    </a>
+    <div class="collapse show" id="collapseFiltros">
+        <div class="card-body">
+            <form method="get" asp-action="Index">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label asp-for="TerminoBusqueda" class="form-label text-muted small">Buscar por SKU, Nombre o Descripción</label>
+                        <input asp-for="TerminoBusqueda" class="form-control" placeholder="Ej. LAP-001" />
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="CategoriaId" class="form-label text-muted small">Categoría</label>
+                        <select asp-for="CategoriaId" class="form-select" asp-items="Model.Categorias">
+                            <option value="">Todas</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label asp-for="PrecioMinimo" class="form-label text-muted small">Precio Mín.</label>
+                        <input asp-for="PrecioMinimo" class="form-control" type="number" step="0.01" />
+                    </div>
+                    <div class="col-md-2">
+                        <label asp-for="PrecioMaximo" class="form-label text-muted small">Precio Máx.</label>
+                        <input asp-for="PrecioMaximo" class="form-control" type="number" step="0.01" />
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="SoloConStock" class="form-label text-muted small">Existencias</label>
+                        <select asp-for="SoloConStock" class="form-select">
+                            <option value="">Todas</option>
+                            <option value="true">Solo con stock</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="Estado" class="form-label text-muted small">Estado</label>
+                        <select asp-for="Estado" asp-items="@(Enum.GetValues<FiltroEstado>().Select(e => new SelectListItem(e.ToString(), e.ToString())))" class="form-select"></select>
+                    </div>
+                    
+                    <div class="col-12 d-flex justify-content-end align-items-end gap-2 mt-3">
+                        <a asp-action="Index" class="btn btn-light border">Limpiar Filtros</a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-search me-1"></i> Buscar
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow mb-4">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>SKU</th>
+                        <th>Nombre</th>
+                        <th>Categoría</th>
+                        <th>Precio</th>
+                        <th>Costo</th>
+                        <th>Stock</th>
+                        <th>Estado</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Resultados.Any())
+                    {
+                        foreach (var item in Model.Resultados)
+                        {
+                            <tr>
+                                <td><span class="font-monospace">@item.CodigoSKU</span></td>
+                                <td><strong>@item.Nombre</strong></td>
+                                <td>@item.CategoriaNombre</td>
+                                <td class="text-success fw-bold">@item.PrecioUnitario.ToString("C")</td>
+                                <td>@item.CostoUnitario.ToString("C")</td>
+                                <td>
+                                    <span class="badge @(item.StockActual <= item.StockMinimo ? "bg-warning text-dark" : "bg-info")">
+                                        @item.StockActual
+                                    </span>
+                                </td>
+                                <td>
+                                    @if (item.IsActive)
+                                    {
+                                        <span class="badge bg-success">Activo</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger">Inactivo</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-info text-white" title="Detalles">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-primary" title="Editar">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-sm @(item.IsActive ? "btn-danger" : "btn-success")" 
+                                            data-bs-toggle="modal" data-bs-target="#toggleStatusModal-@item.Id" 
+                                            title="@(item.IsActive ? "Desactivar" : "Activar")">
+                                        <i class="bi @(item.IsActive ? "bi-x-circle" : "bi-check-circle")"></i>
+                                    </button>
+
+                                    <!-- Modal -->
+                                    <div class="modal fade text-start" id="toggleStatusModal-@item.Id" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Confirmar Acción</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    ¿Está seguro que desea @(item.IsActive ? "desactivar" : "activar") el producto <strong>@item.Nombre</strong>?
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                                    <form asp-action="ToggleStatus" asp-route-id="@item.Id" method="post">
+                                                        <button type="submit" class="btn @(item.IsActive ? "btn-danger" : "btn-success")">
+                                                            Confirmar
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">
+                                <i class="bi bi-inbox fs-2 mb-2 d-block"></i>
+                                No se encontraron productos con los criterios de búsqueda.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Paginador" model="PaginadorViewModel.Para(Model)" />
+    </div>
+</div>

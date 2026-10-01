@@ -1,0 +1,19 @@
+@model SeccionMenu
+@{
+    var moduloActual = ViewContext.RouteData.Values["modulo"]?.ToString();
+    var abierta = Model.Modulos.Any(m => string.Equals(m.Slug, moduloActual, StringComparison.OrdinalIgnoreCase));
+}
+
+<a href="#@Model.IdColapso" data-bs-toggle="collapse" aria-expanded="@(abierta ? "true" : "false")"
+   class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(abierta ? "active-menu" : null)">
+    <span><i class="bi @Model.Icono me-2"></i>@Model.Titulo</span>
+    <i class="bi bi-chevron-down small"></i>
+</a>
+<div class="collapse @(abierta ? "show" : null)" id="@Model.IdColapso">
+    <ul class="nav flex-column ms-3">
+        @foreach (var modulo in Model.Modulos)
+        {
+            <partial name="_EnlaceProximamente" model="modulo" />
+        }
+    </ul>
+</div>

@@ -1,0 +1,183 @@
+/* Variables y Reset */
+:root {
+    --sidebar-bg: #1e293b;
+    --primary-color: #0d6efd;
+}
+
+body {
+    background-color: #f8f9fa;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Layout Wrapper */
+#wrapper {
+    overflow-x: hidden;
+}
+
+/* Sidebar */
+.sidebar {
+    width: 260px;
+    background-color: var(--sidebar-bg);
+    min-height: 100vh;
+    transition: margin 0.25s ease-out;
+}
+
+.sidebar .list-group-item {
+    border: none;
+    padding: 0.75rem 1.25rem;
+    font-size: 0.95rem;
+}
+
+.sidebar .list-group-item:hover {
+    background-color: rgba(255, 255, 255, 0.1) !important;
+    color: white;
+}
+
+.sidebar .active-menu {
+    border-left: 4px solid var(--primary-color);
+    background-color: rgba(255, 255, 255, 0.1) !important;
+    color: white !important;
+}
+
+.sidebar .nav-link:hover {
+    color: white !important;
+}
+
+/* Content Area */
+#page-content-wrapper {
+    min-width: 0;
+    width: 100%;
+}
+
+/* Componentes */
+.card {
+    border: none;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    border-radius: 0.5rem;
+}
+
+.table-responsive {
+    border-radius: 0.5rem;
+    box-shadow: 0 0 10px rgba(0,0,0,0.02);
+}
+
+.table thead th {
+    background-color: #f8f9fa;
+    border-bottom: 2px solid #dee2e6;
+    color: #495057;
+    font-weight: 600;
+}
+
+.table tbody tr:hover {
+    background-color: rgba(0,0,0,0.02);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    #sidebar-wrapper {
+        margin-left: -260px;
+        position: absolute;
+        z-index: 1000;
+    }
+    #wrapper.toggled #sidebar-wrapper {
+        margin-left: 0;
+    }
+}
+
+/* Autenticación */
+.auth-body {
+    background: linear-gradient(135deg, var(--sidebar-bg) 0%, #334155 100%);
+}
+
+.auth-wrapper {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 420px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.auth-brand {
+    display: flex;
+    align-items: center;
+    padding: 1.25rem 1.5rem;
+    background-color: var(--sidebar-bg);
+    border-bottom: 4px solid var(--primary-color);
+}
+
+.user-avatar {
+    width: 32px;
+    height: 32px;
+}
+
+.validation-summary-valid {
+    display: none;
+}
+
+/* Formularios */
+.campo-obligatorio {
+    color: #dc3545;
+    font-weight: 700;
+    margin-left: 0.2rem;
+}
+
+/* Menú: módulos diferidos */
+.badge-proximamente {
+    font-size: 0.6rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 0.15rem 0.4rem;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    color: rgba(255, 255, 255, 0.6);
+    white-space: nowrap;
+}
+
+.sidebar .enlace-activo {
+    color: #fff !important;
+    font-weight: 600;
+}
+
+/* Estados vacíos: 404 y Próximamente */
+.estado-vacio {
+    max-width: 34rem;
+    margin-top: 3rem;
+    padding: 3rem 2rem;
+    background: #fff;
+    border-radius: 0.75rem;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.estado-vacio__codigo {
+    font-size: 4.5rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: var(--sidebar-bg);
+    margin-bottom: 1rem;
+}
+
+.estado-vacio__icono {
+    font-size: 3.5rem;
+    color: var(--primary-color);
+}
+
+/* Fichas de detalle */
+.ficha dt,
+.ficha dd {
+    padding-block: 0.6rem;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+    margin-bottom: 0;
+}
+
+.ficha dt:last-of-type,
+.ficha dd:last-of-type {
+    border-bottom: none;
+}

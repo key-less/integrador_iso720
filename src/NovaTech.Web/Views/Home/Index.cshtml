@@ -1,0 +1,113 @@
+@model NovaTech.Application.DTOs.DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard Ejecutivo";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="h3 mb-0 text-gray-800 fw-bold">Dashboard Ejecutivo</h2>
+</div>
+
+<!-- Metrics Row -->
+<div class="row mb-4">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-0 border-start border-4 border-primary shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Total Clientes</div>
+                        <div class="h5 mb-0 font-weight-bold text-dark">@(Model?.TotalClientes ?? 0)</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-people fa-2x text-primary" style="font-size: 2rem; opacity: 0.3;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-0 border-start border-4 border-success shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Total Productos</div>
+                        <div class="h5 mb-0 font-weight-bold text-dark">@(Model?.TotalProductos ?? 0)</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-box-seam text-success" style="font-size: 2rem; opacity: 0.3;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-0 border-start border-4 border-warning shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Total Categorías</div>
+                        <div class="h5 mb-0 font-weight-bold text-dark">@(Model?.TotalCategorias ?? 0)</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-tags text-warning" style="font-size: 2rem; opacity: 0.3;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-0 border-start border-4 border-info shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Total Usuarios</div>
+                        <div class="h5 mb-0 font-weight-bold text-dark">@(Model?.TotalUsuarios ?? 0)</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-person-badge text-info" style="font-size: 2rem; opacity: 0.3;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model is { ProductosBajoStock: var productosBajoStock } && productosBajoStock.Any())
+{
+    <div class="alert alert-warning shadow-sm border-start border-4 border-warning d-flex align-items-center" role="alert">
+        <i class="bi bi-exclamation-triangle-fill fs-4 text-warning me-3"></i>
+        <div>
+            <strong>¡Atención!</strong> Hay <strong>@productosBajoStock.Count()</strong> producto(s) con stock por debajo del mínimo permitido. 
+            <a asp-controller="Productos" asp-action="Index" asp-route-estado="stockbajo" class="alert-link">Ver productos</a>.
+        </div>
+    </div>
+}
+
+<!-- Quick Actions -->
+<div class="row">
+    <div class="col-12 mb-4">
+        <div class="card shadow">
+            <div class="card-header py-3 bg-white">
+                <h6 class="m-0 font-weight-bold text-primary">Accesos Rápidos</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-3">
+                    <a asp-controller="Clientes" asp-action="Create" class="btn btn-outline-primary p-3 d-flex flex-column align-items-center text-decoration-none" style="width: 150px;">
+                        <i class="bi bi-person-plus fs-2 mb-2"></i>
+                        <span>Nuevo Cliente</span>
+                    </a>
+                    <a asp-controller="Productos" asp-action="Create" class="btn btn-outline-success p-3 d-flex flex-column align-items-center text-decoration-none" style="width: 150px;">
+                        <i class="bi bi-box-seam fs-2 mb-2"></i>
+                        <span>Nuevo Producto</span>
+                    </a>
+                    <a asp-controller="Productos" asp-action="Index" class="btn btn-outline-info p-3 d-flex flex-column align-items-center text-decoration-none" style="width: 150px;">
+                        <i class="bi bi-search fs-2 mb-2"></i>
+                        <span>Ver Catálogo</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

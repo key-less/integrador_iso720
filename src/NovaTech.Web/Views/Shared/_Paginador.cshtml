@@ -1,0 +1,47 @@
+@model PaginadorViewModel
+
+<div class="paginador d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+    <div class="text-muted small">
+        @if (Model.TotalRegistros == 0)
+        {
+            <span>Sin registros para mostrar</span>
+        }
+        else
+        {
+            <span>Mostrando <strong>@Model.PrimerRegistro</strong>–<strong>@Model.UltimoRegistro</strong> de <strong>@Model.TotalRegistros</strong> registros</span>
+        }
+    </div>
+
+    @if (Model.TotalPaginas > 1)
+    {
+        <nav aria-label="Paginación">
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item @(Model.TieneAnterior ? null : "disabled")">
+                    <a class="page-link" asp-all-route-data="Model.RutaPara(Model.PaginaActual - 1)" aria-label="Página anterior">
+                        <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                    </a>
+                </li>
+                @foreach (var pagina in Model.PaginasVisibles)
+                {
+                    if (pagina == Model.PaginaActual)
+                    {
+                        <li class="page-item active" aria-current="page">
+                            <span class="page-link">@pagina</span>
+                        </li>
+                    }
+                    else
+                    {
+                        <li class="page-item">
+                            <a class="page-link" asp-all-route-data="Model.RutaPara(pagina)">@pagina</a>
+                        </li>
+                    }
+                }
+                <li class="page-item @(Model.TieneSiguiente ? null : "disabled")">
+                    <a class="page-link" asp-all-route-data="Model.RutaPara(Model.PaginaActual + 1)" aria-label="Página siguiente">
+                        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    }
+</div>
