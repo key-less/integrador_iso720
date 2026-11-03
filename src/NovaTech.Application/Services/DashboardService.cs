@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using NovaTech.Application.DTOs;
 using NovaTech.Application.Interfaces;
+using NovaTech.Domain.Abstractions;
+using NovaTech.Domain.Enums;
 using NovaTech.Infrastructure.Data;
 
 namespace NovaTech.Application.Services;
@@ -10,14 +12,35 @@ public class DashboardService : IDashboardService
     private const int MaximoAlertasBajoStock = 10;
 
     private readonly ApplicationDbContext _context;
+    private readonly IUsuarioActual _usuario;
 
-    public DashboardService(ApplicationDbContext context)
+    public DashboardService(ApplicationDbContext context, IUsuarioActual usuario)
     {
         _context = context;
+        _usuario = usuario;
     }
 
     public async Task<DashboardViewModel> ObtenerResumenAsync()
     {
+        var hoy = HoraDominicana.Hoy();
+        var inicioMes = HoraDominicana.InicioUtc(new DateOnly(hoy.Year, hoy.Month, 1));
+
+        // Las sumas de decimales se hacen en memoria (SQLite de las pruebas no las admite en SQL).
+        var ventasMes = await _context.Ventas
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .AlcanceDeVentas(_usuario)
+            .Where(v => v.FechaVenta >= inicioMes && v.EstadoVenta != EstadoVenta.Anulada)
+            .Select(v => v.TotalGeneral)
+            .ToListAsync();
+
+        var cuentasAbiertas = await _context.CuentasPorCobrar
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(c => c.SaldoPendiente > 0)
+            .Select(c => new { c.SaldoPendiente, c.FechaVencimiento })
+            .ToListAsync();
+
         return new DashboardViewModel
         {
             TotalClientes = await _context.Clientes.CountAsync(),
@@ -41,7 +64,11 @@ public class DashboardService : IDashboardService
                     p.IsActive
                 ))
                 .Take(MaximoAlertasBajoStock)
-                .ToListAsync()
+                .ToListAsync(),
+            VentasMesCantidad = ventasMes.Count,
+            VentasMesTotal = ventasMes.Sum(),
+            SaldoPorCobrar = cuentasAbiertas.Sum(c => c.SaldoPendiente),
+            CuentasVencidas = cuentasAbiertas.Count(c => c.FechaVencimiento < hoy)
         };
     }
 }

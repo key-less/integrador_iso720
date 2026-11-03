@@ -5,6 +5,8 @@ namespace NovaTech.Domain.Entities;
 public class Venta : BaseEntity
 {
     public required string NumeroVenta { get; set; }
+    /// <summary>Clave de idempotencia: un reintento o doble clic con la misma clave no duplica la venta.</summary>
+    public Guid? ClaveOperacion { get; set; }
     public int ClienteId { get; set; }
     public int UsuarioId { get; set; }
     public DateTime FechaVenta { get; set; } = DateTime.UtcNow;

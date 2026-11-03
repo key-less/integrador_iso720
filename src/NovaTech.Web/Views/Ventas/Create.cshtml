@@ -1,0 +1,97 @@
+@model VentaCreateViewModel
+@{
+    ViewData["Title"] = "Registrar Venta";
+    var formulario = (FormularioVentaDto)ViewBag.Formulario;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="h3 mb-0 text-gray-800">Registrar Venta</h2>
+    <a asp-action="Index" class="btn btn-secondary"><i class="bi bi-arrow-left me-1"></i> Volver</a>
+</div>
+
+<form asp-action="Create" method="post" id="form-venta" novalidate
+      data-itbis="@formulario.TasaItbis.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+      data-descuento-max="@formulario.DescuentoMaximoPorcentaje.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+      data-credito="@((int)MetodoPago.Credito)">
+    <div asp-validation-summary="All" class="alert alert-danger py-2"></div>
+    <input type="hidden" asp-for="ClaveOperacion" />
+
+    <div class="card shadow mb-4">
+        <div class="card-header bg-light fw-bold">1. Cliente y forma de pago</div>
+        <div class="card-body row g-3">
+            <div class="col-md-5">
+                <label asp-for="ClienteId" class="form-label"></label>
+                <select asp-for="ClienteId" class="form-select" id="ClienteId">
+                    <option value="">Seleccione un cliente...</option>
+                    @foreach (var c in formulario.Clientes)
+                    {
+                        <option value="@c.Id" data-credito="@c.CreditoDisponible.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-vencidas="@(c.TieneCuentasVencidas ? "1" : "0")">@c.NombreCompleto (@c.NumeroDocumento)</option>
+                    }
+                </select>
+                <span asp-validation-for="ClienteId" class="text-danger small"></span>
+                <div id="info-credito" class="form-text"></div>
+            </div>
+            <div class="col-md-3">
+                <label asp-for="MetodoPago" class="form-label"></label>
+                <select asp-for="MetodoPago" class="form-select" id="MetodoPago" asp-items="Html.GetEnumSelectList<MetodoPago>()"></select>
+            </div>
+            <div class="col-md-2" id="bloque-dias">
+                <label asp-for="DiasCredito" class="form-label"></label>
+                <input asp-for="DiasCredito" class="form-control" min="1" max="120" />
+                <span asp-validation-for="DiasCredito" class="text-danger small"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-header bg-light fw-bold d-flex justify-content-between align-items-center">
+            <span>2. Productos</span>
+            <button type="button" class="btn btn-sm btn-primary" id="agregar-linea"><i class="bi bi-plus-circle me-1"></i> Agregar producto</button>
+        </div>
+        <div class="card-body table-responsive">
+            <table class="table align-middle" id="tabla-lineas">
+                <thead><tr><th style="width:38%">Producto</th><th>Disponible</th><th>Precio</th><th style="width:110px">Cantidad</th><th style="width:110px">Desc. %</th><th class="text-end">Importe</th><th></th></tr></thead>
+                <tbody></tbody>
+            </table>
+            <span asp-validation-for="Lineas" class="text-danger small"></span>
+        </div>
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-body">
+            <dl class="row mb-0 text-end">
+                <dt class="col-9">Subtotal</dt><dd class="col-3" id="tot-subtotal">0.00</dd>
+                <dt class="col-9">ITBIS (@((formulario.TasaItbis * 100).ToString("0.##"))%)</dt><dd class="col-3" id="tot-itbis">0.00</dd>
+                <dt class="col-9 fs-5">Total RD$</dt><dd class="col-3 fs-5 fw-bold" id="tot-total">0.00</dd>
+            </dl>
+            <small class="text-muted">Los importes son una vista previa. El servidor recalcula todo con los precios vigentes en la base de datos.</small>
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-success btn-lg" id="btn-registrar"><i class="bi bi-check-circle me-1"></i> Registrar y facturar</button>
+</form>
+
+<template id="plantilla-linea">
+    <tr>
+        <td>
+            <select class="form-select form-select-sm sel-producto" data-campo="ProductoId">
+                <option value="">Seleccione...</option>
+                @foreach (var p in formulario.Productos)
+                {
+                    <option value="@p.Id" data-precio="@p.PrecioUnitario.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-stock="@p.Disponible">@p.CodigoSKU - @p.Nombre</option>
+                }
+            </select>
+        </td>
+        <td class="col-stock">-</td>
+        <td class="col-precio">-</td>
+        <td><input type="number" class="form-control form-control-sm inp-cantidad" data-campo="Cantidad" min="1" max="9999" value="1" /></td>
+        <td><input type="number" class="form-control form-control-sm inp-desc" data-campo="DescuentoPorcentaje" min="0" max="100" step="0.01" value="0" /></td>
+        <td class="text-end col-importe">0.00</td>
+        <td><button type="button" class="btn btn-sm btn-outline-danger quitar-linea" title="Quitar"><i class="bi bi-trash"></i></button></td>
+    </tr>
+</template>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/venta.js" asp-append-version="true"></script>
+}

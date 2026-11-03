@@ -69,7 +69,7 @@ public class FlujosCrudTests : IClassFixture<NovaTechWebFactory>
     [Fact]
     public async Task TC01_RegistrarClienteConRnc_PersisteActivoYRedirigeConAlerta()
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
         var rnc = RncValido();
 
         var respuesta = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Clientes/Create", ClienteFormulario(rnc, "Distribuidora TC01"));
@@ -86,7 +86,7 @@ public class FlujosCrudTests : IClassFixture<NovaTechWebFactory>
     [Fact]
     public async Task TC02_RegistrarClienteConRncExistente_MuestraMensajeYNoDuplica()
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
         var rnc = RncValido();
         await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Clientes/Create", ClienteFormulario(rnc, "Original"));
         var duplicado = ClienteFormulario(rnc, "Duplicado");
@@ -102,7 +102,7 @@ public class FlujosCrudTests : IClassFixture<NovaTechWebFactory>
     [Fact]
     public async Task TC03_LimiteCreditoNegativo_MuestraMensajeYNoPersiste()
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
         var rnc = RncValido();
 
         var respuesta = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Clientes/Create", ClienteFormulario(rnc, "Negativo", "-5000"));
@@ -115,7 +115,7 @@ public class FlujosCrudTests : IClassFixture<NovaTechWebFactory>
     [Fact]
     public async Task TC04_DesactivarCliente_ConservaRegistroYLoOcultaDelListadoRegular()
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
         var rnc = RncValido();
         var nombre = $"Desactivable TC04 {Unico()}";
         await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Clientes/Create", ClienteFormulario(rnc, nombre));
@@ -134,7 +134,7 @@ public class FlujosCrudTests : IClassFixture<NovaTechWebFactory>
     [Fact]
     public async Task ClientesIndex_EstadoTodos_SeConservaEnElPaginador()
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
         var prefijo = $"EstadoPag{Unico()}";
         await _factory.EnContextoAsync(async c =>
         {
@@ -158,7 +158,7 @@ public class FlujosCrudTests : IClassFixture<NovaTechWebFactory>
     [Fact]
     public async Task TC05_RegistrarProductoConSkuUnico_CreaInventarioEnCero()
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
         var categoria = await AgregarCategoriaAsync($"Servidores {Unico()}");
         var sku = $"SKU-TC05-{Unico()}";
 
@@ -182,7 +182,7 @@ public class FlujosCrudTests : IClassFixture<NovaTechWebFactory>
     [Fact]
     public async Task TC06_PrecioMenorQueCosto_MuestraMensajeYNoPersiste()
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
         var categoria = await AgregarCategoriaAsync($"Accesorios {Unico()}");
         var sku = $"SKU-TC06-{Unico()}";
 
@@ -204,7 +204,7 @@ public class FlujosCrudTests : IClassFixture<NovaTechWebFactory>
     [Fact]
     public async Task TC07_BuscarPorSkuExacto_RetornaSoloEseProducto()
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
         var categoria = await AgregarCategoriaAsync($"Servidores TC07 {Unico()}");
         await AgregarProductoAsync(categoria.Id, "SKU-SRV-01", "Servidor Torre", 4000);
         await AgregarProductoAsync(categoria.Id, "SKU-SRV-011", "Servidor Blade", 9000);
@@ -217,7 +217,7 @@ public class FlujosCrudTests : IClassFixture<NovaTechWebFactory>
     [Fact]
     public async Task TC08_BusquedaCombinada_FiltraCategoriaYRango()
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
         var redes = await AgregarCategoriaAsync($"Redes TC08 {Unico()}");
         var otra = await AgregarCategoriaAsync($"Otra TC08 {Unico()}");
         await AgregarProductoAsync(redes.Id, $"R-{Unico()}", "Router Dentro", 980);
@@ -232,7 +232,7 @@ public class FlujosCrudTests : IClassFixture<NovaTechWebFactory>
     [Fact]
     public async Task TC09_DesactivarCategoriaConProductos_MuestraAlertaYQuedaActiva()
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
         var categoria = await AgregarCategoriaAsync($"Protegida {Unico()}");
         await AgregarProductoAsync(categoria.Id, $"SKU-TC09-{Unico()}", "Producto Vinculado", 50);
 
@@ -247,7 +247,7 @@ public class FlujosCrudTests : IClassFixture<NovaTechWebFactory>
     [Fact]
     public async Task ClientesIndex_PaginaYConservaBusquedaEnElPaginador()
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
         var prefijo = $"Paginado{Unico()}";
         await _factory.EnContextoAsync(async c =>
         {
@@ -273,7 +273,7 @@ public class FlujosCrudTests : IClassFixture<NovaTechWebFactory>
     [Fact]
     public async Task ProductosIndex_PaginadorConservaFiltros()
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
         var categoria = await AgregarCategoriaAsync($"Paginada {Unico()}");
         for (var i = 1; i <= 12; i++)
         {
@@ -311,7 +311,7 @@ public class FlujosCrudTests : IClassFixture<NovaTechWebFactory>
     [Fact]
     public async Task CategoriasDetails_MuestraFichaConConteoDeProductos()
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
         var categoria = await AgregarCategoriaAsync($"Detalle {Unico()}");
         await AgregarProductoAsync(categoria.Id, $"DT-{Unico()}", "Producto Detalle", 30);
 

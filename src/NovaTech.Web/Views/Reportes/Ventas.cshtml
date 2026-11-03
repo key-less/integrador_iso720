@@ -1,0 +1,38 @@
+@model ReporteVistaModel
+@using NovaTech.Application.Interfaces
+@using NovaTech.Domain.Constants
+@using NovaTech.Web.Security
+@{
+    var f = (ReporteVentasFiltro)Model.Filtro;
+    var clientes = (IReadOnlyList<OpcionCatalogo>)ViewBag.Clientes;
+    var productos = (IReadOnlyList<OpcionCatalogo>)ViewBag.Productos;
+    var vendedores = (IReadOnlyList<OpcionCatalogo>)ViewBag.Vendedores;
+}
+
+<h2 class="h3 mb-4 text-gray-800">Reporte: Ventas por período</h2>
+
+<form method="get" class="card shadow mb-4 d-print-none"><div class="card-body row g-2">
+    <div class="col-md-2"><label class="form-label small" for="Desde">Fecha inicial</label><input type="date" class="form-control" id="Desde" name="Desde" value="@f.Desde?.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-md-2"><label class="form-label small" for="Hasta">Fecha final</label><input type="date" class="form-control" id="Hasta" name="Hasta" value="@f.Hasta?.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-md-3"><label class="form-label small" for="ClienteId">Cliente</label>
+        <select class="form-select" id="ClienteId" name="ClienteId"><option value="">Todos</option>@foreach (var c in clientes) { <option value="@c.Id" selected="@(f.ClienteId == c.Id)">@c.Texto</option> }</select></div>
+    <div class="col-md-3"><label class="form-label small" for="ProductoId">Producto</label>
+        <select class="form-select" id="ProductoId" name="ProductoId"><option value="">Todos</option>@foreach (var p in productos) { <option value="@p.Id" selected="@(f.ProductoId == p.Id)">@p.Texto</option> }</select></div>
+    <div class="col-md-2"><label class="form-label small" for="Estado">Estado factura</label>
+        <select class="form-select" id="Estado" name="Estado" asp-items="Html.GetEnumSelectList<EstadoFactura>()"><option value="">Todas</option></select></div>
+    @if (User.TienePermiso(Permisos.VentasVerTodas))
+    {
+        <div class="col-md-3"><label class="form-label small" for="VendedorId">Vendedor</label>
+            <select class="form-select" id="VendedorId" name="VendedorId"><option value="">Todos</option>@foreach (var v in vendedores) { <option value="@v.Id" selected="@(f.VendedorId == v.Id)">@v.Texto</option> }</select></div>
+    }
+    <div class="col-md-2"><label class="form-label small" for="Agrupacion">Agrupar por</label>
+        <select class="form-select" id="Agrupacion" name="Agrupacion" asp-items="Html.GetEnumSelectList<AgrupacionVentas>()"></select></div>
+    <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-1"></i>Generar</button></div>
+    <div class="text-danger small">@Html.ValidationSummary(true)@Html.ValidationMessage("Desde")@Html.ValidationMessage("Hasta")</div>
+</div></form>
+
+@if (Model.Reporte is { } reporte)
+{
+    <partial name="_ReporteExportar" />
+    <partial name="_Reporte" model="reporte" />
+}

@@ -1,0 +1,23 @@
+@model ReporteVistaModel
+@using NovaTech.Application.Interfaces
+@{
+    var f = (ReporteInventarioFiltro)Model.Filtro;
+    var categorias = (IReadOnlyList<OpcionCatalogo>)ViewBag.Categorias;
+}
+
+<h2 class="h3 mb-4 text-gray-800">Reporte: Inventario disponible</h2>
+
+<form method="get" class="card shadow mb-4 d-print-none"><div class="card-body row g-2">
+    <div class="col-md-4"><label class="form-label small" for="Busqueda">Producto o SKU</label><input class="form-control" id="Busqueda" name="Busqueda" value="@f.Busqueda" maxlength="100" /></div>
+    <div class="col-md-3"><label class="form-label small" for="CategoriaId">Categoría</label>
+        <select class="form-select" id="CategoriaId" name="CategoriaId"><option value="">Todas</option>@foreach (var c in categorias) { <option value="@c.Id" selected="@(f.CategoriaId == c.Id)">@c.Texto</option> }</select></div>
+    <div class="col-md-3"><label class="form-label small" for="Estado">Existencia</label>
+        <select class="form-select" id="Estado" name="Estado" asp-items="Html.GetEnumSelectList<EstadoExistencia>()"><option value="">Todas</option></select></div>
+    <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-1"></i>Generar</button></div>
+</div></form>
+
+@if (Model.Reporte is { } reporte)
+{
+    <partial name="_ReporteExportar" />
+    <partial name="_Reporte" model="reporte" />
+}

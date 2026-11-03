@@ -1,0 +1,26 @@
+@* Paginador basado en la cadena de consulta: conserva los filtros activos al cambiar de página. *@
+@model (int Pagina, int TotalPaginas, int TotalRegistros)
+@{
+    string Enlace(int pagina)
+    {
+        var parametros = Context.Request.Query
+            .Where(q => !string.Equals(q.Key, "Pagina", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(q => q.Value.Select(v => $"{Uri.EscapeDataString(q.Key)}={Uri.EscapeDataString(v ?? string.Empty)}"))
+            .Append($"Pagina={pagina}");
+        return Context.Request.Path + "?" + string.Join("&", parametros);
+    }
+}
+@if (Model.TotalPaginas > 1)
+{
+    <nav aria-label="Paginación" class="d-flex justify-content-between align-items-center">
+        <small class="text-muted">@Model.TotalRegistros registro(s) · página @Model.Pagina de @Model.TotalPaginas</small>
+        <ul class="pagination pagination-sm mb-0">
+            <li class="page-item @(Model.Pagina <= 1 ? "disabled" : null)"><a class="page-link" href="@Enlace(Model.Pagina - 1)">Anterior</a></li>
+            <li class="page-item @(Model.Pagina >= Model.TotalPaginas ? "disabled" : null)"><a class="page-link" href="@Enlace(Model.Pagina + 1)">Siguiente</a></li>
+        </ul>
+    </nav>
+}
+else
+{
+    <small class="text-muted">@Model.TotalRegistros registro(s)</small>
+}

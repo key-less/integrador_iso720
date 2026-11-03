@@ -20,6 +20,7 @@ public sealed partial class NovaTechWebFactory : WebApplicationFactory<Program>,
     public const string Password = "NovaPass2026*";
     public const string AdminEmail = "admin@test.com";
     public const string VendedorEmail = "vendedor@test.com";
+    public const string SupervisorEmail = "supervisor@test.com";
     public const string InactivoEmail = "inactivo@test.com";
     public const string NombreVendedor = "Vendedora Prueba";
 
@@ -30,7 +31,11 @@ public sealed partial class NovaTechWebFactory : WebApplicationFactory<Program>,
         builder.UseEnvironment("Testing");
         builder.ConfigureTestServices(services =>
         {
+#if NET10_0_OR_GREATER
+            // EF Core 10 registra la configuracion del DbContext tras esta interfaz;
+            // en EF Core 8 no existe y basta con quitar DbContextOptions.
             services.RemoveAll<IDbContextOptionsConfiguration<ApplicationDbContext>>();
+#endif
             services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
             services.RemoveAll<ApplicationDbContext>();
 
@@ -52,10 +57,12 @@ public sealed partial class NovaTechWebFactory : WebApplicationFactory<Program>,
 
         var administrador = new Rol { Nombre = RolesSistema.Administrador };
         var vendedor = new Rol { Nombre = "Vendedor" };
+        var supervisor = new Rol { Nombre = RolesSistema.Supervisor };
         var hash = hasher.HashPassword(Password);
 
         context.Usuarios.AddRange(
             new Usuario { NombreCompleto = "Admin Prueba", Email = AdminEmail, PasswordHash = hash, Rol = administrador },
+            new Usuario { NombreCompleto = "Supervisor Prueba", Email = SupervisorEmail, PasswordHash = hash, Rol = supervisor },
             new Usuario { NombreCompleto = NombreVendedor, Email = VendedorEmail, PasswordHash = hash, Rol = vendedor },
             new Usuario { NombreCompleto = "Inactivo Prueba", Email = InactivoEmail, PasswordHash = hash, Rol = vendedor });
         await context.SaveChangesAsync();

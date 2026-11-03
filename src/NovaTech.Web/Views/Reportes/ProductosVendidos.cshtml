@@ -1,0 +1,27 @@
+@model ReporteVistaModel
+@using NovaTech.Application.Interfaces
+@{
+    var f = (ReporteProductosVendidosFiltro)Model.Filtro;
+    var clientes = (IReadOnlyList<OpcionCatalogo>)ViewBag.Clientes;
+    var categorias = (IReadOnlyList<OpcionCatalogo>)ViewBag.Categorias;
+}
+
+<h2 class="h3 mb-4 text-gray-800">Reporte: Productos más vendidos</h2>
+
+<form method="get" class="card shadow mb-4 d-print-none"><div class="card-body row g-2">
+    <div class="col-md-2"><label class="form-label small" for="Desde">Fecha inicial</label><input type="date" class="form-control" id="Desde" name="Desde" value="@f.Desde?.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-md-2"><label class="form-label small" for="Hasta">Fecha final</label><input type="date" class="form-control" id="Hasta" name="Hasta" value="@f.Hasta?.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-md-3"><label class="form-label small" for="ClienteId">Cliente</label>
+        <select class="form-select" id="ClienteId" name="ClienteId"><option value="">Todos</option>@foreach (var c in clientes) { <option value="@c.Id" selected="@(f.ClienteId == c.Id)">@c.Texto</option> }</select></div>
+    <div class="col-md-3"><label class="form-label small" for="CategoriaId">Categoría</label>
+        <select class="form-select" id="CategoriaId" name="CategoriaId"><option value="">Todas</option>@foreach (var c in categorias) { <option value="@c.Id" selected="@(f.CategoriaId == c.Id)">@c.Texto</option> }</select></div>
+    <div class="col-md-1"><label class="form-label small" for="Top">Top</label><input type="number" class="form-control" id="Top" name="Top" min="1" max="100" value="@f.Top" /></div>
+    <div class="col-md-1 d-flex align-items-end"><button class="btn btn-primary w-100" type="submit"><i class="bi bi-funnel"></i></button></div>
+    <div class="text-danger small">@Html.ValidationSummary(true)@Html.ValidationMessage("Desde")@Html.ValidationMessage("Hasta")@Html.ValidationMessage("Top")</div>
+</div></form>
+
+@if (Model.Reporte is { } reporte)
+{
+    <partial name="_ReporteExportar" />
+    <partial name="_Reporte" model="reporte" />
+}

@@ -16,6 +16,15 @@
     Genera una contraseña aleatoria que cumple la política y la muestra una sola vez.
     Sin este switch, la contraseña se solicita de forma oculta.
 
+.PARAMETER Framework
+    Target framework para las migraciones y el mensaje final. net8.0 (por defecto, abre en
+    Visual Studio 2022) o net10.0 (Visual Studio 2026).
+
+.PARAMETER DatosDemo
+    Activa los datos de demostración (usuarios por rol, historial de ventas, cobros y alertas de
+    existencia). Los usuarios de demostración usan la misma contraseña que el administrador.
+    Solo se siembran en una base sin ventas.
+
 .PARAMETER OmitirBaseDatos
     No inicia LocalDB ni aplica migraciones; solo configura las credenciales.
 
@@ -23,11 +32,16 @@
     ./scripts/setup-dev.ps1
 .EXAMPLE
     ./scripts/setup-dev.ps1 -GenerarPassword
+.EXAMPLE
+    ./scripts/setup-dev.ps1 -DatosDemo
 #>
 [CmdletBinding()]
 param(
     [string]$AdminEmail = 'admin@novatech.com',
+    [ValidateSet('net8.0', 'net10.0')]
+    [string]$Framework = 'net8.0',
     [switch]$GenerarPassword,
+    [switch]$DatosDemo,
     [switch]$OmitirBaseDatos
 )
 
@@ -115,6 +129,11 @@ $password = if ($GenerarPassword) { New-PasswordAleatoria } else { Read-Password
 Set-UserSecretsPorStdin -Proyecto $proyectoWeb -Valores @{ 'Seed:AdminEmail' = $AdminEmail; 'Seed:AdminPassword' = $password }
 Write-Host "Credenciales guardadas en user-secrets para $AdminEmail." -ForegroundColor Green
 
+if ($DatosDemo) {
+    Set-UserSecretsPorStdin -Proyecto $proyectoWeb -Valores @{ 'DatosDemo:Habilitar' = 'true'; 'DatosDemo:PasswordUsuarios' = $password }
+    Write-Host 'Datos de demostración activados (supervisor@, vendedor@, vendedora2@, almacen@, facturacion@novatech.com).' -ForegroundColor Green
+}
+
 if ($GenerarPassword) {
     Write-Host ''
     Write-Host 'Contraseña generada (se muestra una sola vez; guárdala en tu gestor de contraseñas):' -ForegroundColor Yellow
@@ -134,10 +153,10 @@ if ($LASTEXITCODE -ne 0) { throw "No se pudo iniciar (localdb)\$instancia. Revis
 if (-not (dotnet tool list --global | Select-String -SimpleMatch 'dotnet-ef')) {
     dotnet tool install --global dotnet-ef | Out-Null
 }
-dotnet ef database update -p $proyectoInfra -s $proyectoWeb
+dotnet ef database update -p $proyectoInfra -s $proyectoWeb --framework $Framework
 if ($LASTEXITCODE -ne 0) { throw 'Falló la aplicación de migraciones.' }
 
 Write-Host ''
-Write-Host 'Listo. Ejecuta: dotnet run --project src/NovaTech.Web --launch-profile https' -ForegroundColor Green
+Write-Host "Listo. Ejecuta: dotnet run --project src/NovaTech.Web --framework $Framework --launch-profile https" -ForegroundColor Green
 Write-Host 'El administrador se crea al primer arranque en Development (AdminSeeder).'
 Write-Host 'Si el administrador ya existía, cambiar el secreto NO cambia su contraseña en la base de datos.'

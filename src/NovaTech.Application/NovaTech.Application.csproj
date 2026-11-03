@@ -5,6 +5,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="QuestPDF" />
+    <PackageReference Include="ClosedXML" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\NovaTech.Domain\NovaTech.Domain.csproj" />
     <ProjectReference Include="..\NovaTech.Infrastructure\NovaTech.Infrastructure.csproj" />
   </ItemGroup>

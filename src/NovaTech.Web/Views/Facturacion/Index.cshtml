@@ -1,0 +1,51 @@
+@model ResultadoPaginado<FacturaListItemDto>
+@using NovaTech.Application.Interfaces
+@{
+    ViewData["Title"] = "Facturas";
+    var filtro = (FacturaFiltroViewModel)ViewBag.Filtro;
+    var clientes = (IReadOnlyList<OpcionCatalogo>)ViewBag.Clientes;
+}
+
+<h2 class="h3 mb-4 text-gray-800">Facturas</h2>
+
+<div class="card shadow mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-2 mb-3">
+            <div class="col-md-2"><label class="form-label small" for="Desde">Desde</label><input type="date" class="form-control" id="Desde" name="Desde" value="@filtro.Desde?.ToString("yyyy-MM-dd")" /></div>
+            <div class="col-md-2"><label class="form-label small" for="Hasta">Hasta</label><input type="date" class="form-control" id="Hasta" name="Hasta" value="@filtro.Hasta?.ToString("yyyy-MM-dd")" /></div>
+            <div class="col-md-3">
+                <label class="form-label small" for="ClienteId">Cliente</label>
+                <select class="form-select" id="ClienteId" name="ClienteId">
+                    <option value="">Todos</option>
+                    @foreach (var c in clientes) { <option value="@c.Id" selected="@(filtro.ClienteId == c.Id)">@c.Texto</option> }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small" for="Estado">Estado</label>
+                <select class="form-select" id="Estado" name="Estado" asp-items="Html.GetEnumSelectList<EstadoFactura>()"><option value="">Todos</option></select>
+            </div>
+            <div class="col-md-2"><label class="form-label small" for="Busqueda">Factura o NCF</label><input class="form-control" id="Busqueda" name="Busqueda" value="@filtro.Busqueda" maxlength="100" /></div>
+            <div class="col-md-1 d-flex align-items-end"><button class="btn btn-primary w-100" type="submit"><i class="bi bi-search"></i></button></div>
+        </form>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead><tr><th>Factura</th><th>NCF</th><th>Fecha</th><th>Cliente</th><th>Pago</th><th>Estado</th><th class="text-end">Total</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var f in Model.Items)
+                {
+                    <tr>
+                        <td>@f.NumeroFactura</td><td>@f.NCF</td>
+                        <td>@NovaTech.Application.Services.HoraDominicana.DesdeUtc(f.FechaEmision).ToString("dd/MM/yyyy")</td>
+                        <td>@f.Cliente</td><td>@f.MetodoPago.Texto()</td>
+                        <td><span class="badge @(f.EstadoFactura == EstadoFactura.Pagada ? "bg-success" : f.EstadoFactura == EstadoFactura.Anulada ? "bg-secondary" : "bg-warning text-dark")">@f.EstadoFactura.Texto()</span></td>
+                        <td class="text-end">RD$ @f.MontoTotal.ToString("N2")</td>
+                        <td class="text-end"><a asp-action="Details" asp-route-id="@f.Id" class="btn btn-sm btn-info text-white" title="Ver / imprimir"><i class="bi bi-printer"></i></a></td>
+                    </tr>
+                }
+                @if (!Model.Items.Any()) { <tr><td colspan="8" class="text-center text-muted py-4">No hay facturas para los filtros seleccionados.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_PaginadorQuery" model="(Model.PaginaActual, Model.TotalPaginas, Model.TotalRegistros)" />
+    </div>
+</div>

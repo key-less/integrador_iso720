@@ -12,4 +12,6 @@ public interface IUsuarioService
     Task<(bool Success, string Message)> ToggleStatusAsync(int id);
     Task<UsuarioAutenticadoDto?> AutenticarAsync(string email, string password);
     Task<UsuarioAutenticadoDto?> ObtenerSesionActivaAsync(int id);
+    Task<bool> EstaBloqueadoAsync(string email);
+    Task<(bool Success, string Message)> DesbloquearAsync(int id);
 }

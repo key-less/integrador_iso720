@@ -5,8 +5,13 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <h2 class="h3 mb-0 text-gray-800">Detalles de Usuario</h2>
-    <div>
-        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary shadow-sm me-2">
+    <div class="d-flex flex-wrap gap-2">
+        <form asp-action="Desbloquear" asp-route-id="@Model.Id" method="post" class="d-inline">
+            <button type="submit" class="btn btn-outline-warning shadow-sm" title="Restablece los intentos fallidos y levanta el bloqueo temporal">
+                <i class="bi bi-unlock me-1"></i> Desbloquear cuenta
+            </button>
+        </form>
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary shadow-sm">
             <i class="bi bi-pencil me-1"></i> Editar
         </a>
         <a asp-action="Index" class="btn btn-secondary shadow-sm">

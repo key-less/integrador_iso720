@@ -1,0 +1,51 @@
+namespace NovaTech.Domain.Constants;
+
+/// <summary>
+/// Catálogo de permisos del sistema. Cada permiso es también el nombre de una política de autorización,
+/// así que un controlador se protege con <c>[Authorize(Policy = Permisos.ClientesEditar)]</c>.
+/// </summary>
+public static class Permisos
+{
+    public const string ClientesVer = "Clientes.Ver";
+    public const string ClientesCrear = "Clientes.Crear";
+    public const string ClientesEditar = "Clientes.Editar";
+    public const string ClientesDesactivar = "Clientes.Desactivar";
+
+    public const string ProductosVer = "Productos.Ver";
+    public const string ProductosCrear = "Productos.Crear";
+    public const string ProductosEditar = "Productos.Editar";
+    public const string ProductosDesactivar = "Productos.Desactivar";
+
+    public const string CategoriasVer = "Categorias.Ver";
+    public const string CategoriasGestionar = "Categorias.Gestionar";
+
+    public const string InventarioVer = "Inventario.Ver";
+
+    public const string VentasCrear = "Ventas.Crear";
+    public const string VentasVerPropias = "Ventas.VerPropias";
+    public const string VentasVerTodas = "Ventas.VerTodas";
+
+    public const string FacturacionVer = "Facturacion.Ver";
+    public const string FacturacionCobrar = "Facturacion.Cobrar";
+
+    public const string ReporteVentas = "Reportes.Ventas";
+    public const string ReporteInventario = "Reportes.Inventario";
+    public const string ReporteProductosVendidos = "Reportes.ProductosVendidos";
+    public const string ReporteCuentasPorCobrar = "Reportes.CuentasPorCobrar";
+    public const string ReportesExportar = "Reportes.Exportar";
+
+    public const string UsuariosGestionar = "Usuarios.Gestionar";
+    public const string RolesVer = "Roles.Ver";
+
+    public static readonly IReadOnlyList<string> Todos =
+    [
+        ClientesVer, ClientesCrear, ClientesEditar, ClientesDesactivar,
+        ProductosVer, ProductosCrear, ProductosEditar, ProductosDesactivar,
+        CategoriasVer, CategoriasGestionar,
+        InventarioVer,
+        VentasCrear, VentasVerPropias, VentasVerTodas,
+        FacturacionVer, FacturacionCobrar,
+        ReporteVentas, ReporteInventario, ReporteProductosVendidos, ReporteCuentasPorCobrar, ReportesExportar,
+        UsuariosGestionar, RolesVer
+    ];
+}

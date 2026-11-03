@@ -16,19 +16,10 @@ public partial class NavegacionYErroresTests : IClassFixture<NovaTechWebFactory>
     public static TheoryData<string> ModulosOperativos => new()
     {
         "historial-creditos",
-        "control-existencias",
-        "alertas-stock",
-        "movimientos-bodega",
-        "ordenes-venta",
-        "consulta-transacciones",
-        "emision-facturas",
-        "cuentas-por-cobrar",
-        "reporte-catalogo",
-        "reporte-clientes",
-        "reporte-inventario"
+        "movimientos-bodega"
     };
 
-    public static TheoryData<string> ModulosAdministracion => new() { "roles-permisos", "parametros-sistema" };
+    public static TheoryData<string> ModulosAdministracion => new() { "parametros-sistema" };
 
     private static string Html(string contenido) => WebUtility.HtmlDecode(contenido);
 
@@ -43,7 +34,7 @@ public partial class NavegacionYErroresTests : IClassFixture<NovaTechWebFactory>
     [InlineData("/Proximamente/modulo-inexistente")]
     public async Task TC11_RecursoInexistente_MuestraVistaAmigableCon404(string ruta)
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
 
         var respuesta = await cliente.GetAsync(ruta);
 
@@ -80,14 +71,14 @@ public partial class NavegacionYErroresTests : IClassFixture<NovaTechWebFactory>
     [MemberData(nameof(ModulosOperativos))]
     public async Task Proximamente_ModuloDiferido_EstaEnElMenuYMuestraPaginaInformativa(string modulo)
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
 
         var inicio = await cliente.GetStringAsync("/");
         var respuesta = await cliente.GetAsync($"/Proximamente/{modulo}");
 
         inicio.Should().Contain($"href=\"/Proximamente/{modulo}\"");
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
-        Html(await respuesta.Content.ReadAsStringAsync()).Should().Contain("Próximamente").And.Contain("Parte 2");
+        Html(await respuesta.Content.ReadAsStringAsync()).Should().Contain("Próximamente").And.Contain("Parte 3");
     }
 
     [Theory]
@@ -175,7 +166,7 @@ public partial class NavegacionYErroresTests : IClassFixture<NovaTechWebFactory>
     [InlineData("/Categorias/ToggleStatus/1")]
     public async Task Post_SinTokenAntiforgery_EsRechazado(string ruta)
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
 
         var respuesta = await cliente.PostAsync(ruta, new FormUrlEncodedContent(new Dictionary<string, string> { ["Id"] = "1", ["Nombre"] = "X" }));
 
@@ -206,7 +197,7 @@ public partial class NavegacionYErroresTests : IClassFixture<NovaTechWebFactory>
     [InlineData("/Clientes/Create")]
     public async Task RecursosCdn_TienenIntegridadSriYCrossOrigin(string ruta)
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
         if (ruta == "/Account/Login") cliente = _factory.CrearCliente();
 
         var html = await cliente.GetStringAsync(ruta);
@@ -219,7 +210,7 @@ public partial class NavegacionYErroresTests : IClassFixture<NovaTechWebFactory>
     [Fact]
     public async Task FormularioCliente_UsaNombresVisiblesYMarcaCamposObligatorios()
     {
-        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
 
         var html = Html(await cliente.GetStringAsync("/Clientes/Create"));
 

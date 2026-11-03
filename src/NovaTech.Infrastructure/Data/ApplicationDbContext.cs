@@ -1,11 +1,21 @@
 using Microsoft.EntityFrameworkCore;
+using NovaTech.Domain.Abstractions;
 using NovaTech.Domain.Entities;
 
 namespace NovaTech.Infrastructure.Data;
 
 public class ApplicationDbContext : DbContext
 {
-    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options) { }
+    public const int LongitudMaximaAuditoria = 256;
+
+    private readonly IUsuarioActual? _usuarioActual;
+
+    // El segundo parámetro es opcional: las pruebas y las herramientas de diseño (dotnet ef) crean el
+    // contexto sin sesión, y en ese caso CreatedBy/ModifiedBy conservan lo que el servicio haya asignado.
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, IUsuarioActual? usuarioActual = null) : base(options)
+    {
+        _usuarioActual = usuarioActual;
+    }
 
     public DbSet<Rol> Roles { get; set; } = null!;
     public DbSet<Usuario> Usuarios { get; set; } = null!;
@@ -17,6 +27,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<DetalleVenta> DetallesVenta { get; set; } = null!;
     public DbSet<Factura> Facturas { get; set; } = null!;
     public DbSet<CuentaPorCobrar> CuentasPorCobrar { get; set; } = null!;
+    public DbSet<RegistroAuditoria> RegistrosAuditoria { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -35,11 +46,14 @@ public class ApplicationDbContext : DbContext
             var builder = modelBuilder.Entity(entidad.ClrType);
             builder.Property(nameof(BaseEntity.CreatedAt)).HasDefaultValueSql("GETUTCDATE()");
             builder.Property(nameof(BaseEntity.IsActive)).HasDefaultValue(true).HasSentinel(true);
+            builder.Property(nameof(BaseEntity.CreatedBy)).HasMaxLength(LongitudMaximaAuditoria);
+            builder.Property(nameof(BaseEntity.ModifiedBy)).HasMaxLength(LongitudMaximaAuditoria);
         }
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        var autor = Truncar(_usuarioActual?.Nombre);
         var entries = ChangeTracker.Entries<BaseEntity>();
         foreach (var entry in entries)
         {
@@ -47,12 +61,17 @@ public class ApplicationDbContext : DbContext
             {
                 entry.Entity.CreatedAt = DateTime.UtcNow;
                 entry.Entity.IsActive = true;
+                if (autor is not null) entry.Entity.CreatedBy = autor;
             }
             else if (entry.State == EntityState.Modified)
             {
                 entry.Entity.ModifiedAt = DateTime.UtcNow;
+                if (autor is not null) entry.Entity.ModifiedBy = autor;
             }
         }
         return base.SaveChangesAsync(cancellationToken);
     }
+
+    private static string? Truncar(string? valor) =>
+        string.IsNullOrWhiteSpace(valor) ? null : valor.Length <= LongitudMaximaAuditoria ? valor : valor[..LongitudMaximaAuditoria];
 }

@@ -1,0 +1,26 @@
+@using NovaTech.Domain.Constants
+@using NovaTech.Web.Security
+@{
+    ViewData["Title"] = "Reportes";
+    var reportes = new[]
+    {
+        (Permisos.ReporteVentas, "Ventas", "Ventas por período", "Ventas facturadas con rupturas y subtotales por cliente, vendedor o mes.", "bi-graph-up-arrow"),
+        (Permisos.ReporteInventario, "Inventario", "Inventario disponible", "Existencias por categoría y valor del inventario a costo.", "bi-boxes"),
+        (Permisos.ReporteProductosVendidos, "ProductosVendidos", "Productos más vendidos", "Ranking de unidades y monto vendido en el período.", "bi-trophy"),
+        (Permisos.ReporteCuentasPorCobrar, "CuentasPorCobrar", "Cuentas por cobrar", "Saldos por cliente y antigüedad de la deuda.", "bi-cash-coin")
+    };
+}
+
+<h2 class="h3 mb-4 text-gray-800">Reportes</h2>
+<div class="row">
+    @foreach (var r in reportes.Where(r => User.TienePermiso(r.Item1)))
+    {
+        <div class="col-md-6 mb-4">
+            <div class="card shadow h-100"><div class="card-body">
+                <h5><i class="bi @r.Item5 me-2 text-primary"></i>@r.Item3</h5>
+                <p class="text-muted">@r.Item4</p>
+                <a asp-action="@r.Item2" class="btn btn-primary">Abrir reporte</a>
+            </div></div>
+        </div>
+    }
+</div>

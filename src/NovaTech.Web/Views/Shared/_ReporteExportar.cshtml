@@ -1,0 +1,20 @@
+@* Botones de exportación: reutilizan los mismos filtros de la URL y solo agregan el formato. *@
+@using NovaTech.Domain.Constants
+@using NovaTech.Web.Security
+@if (User.TienePermiso(Permisos.ReportesExportar))
+{
+    string Enlace(string formato)
+    {
+        var parametros = Context.Request.Query
+            .Where(q => !string.Equals(q.Key, "formato", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(q => q.Value.Select(v => $"{Uri.EscapeDataString(q.Key)}={Uri.EscapeDataString(v ?? string.Empty)}"))
+            .Append($"formato={formato}");
+        return Context.Request.Path + "?" + string.Join("&", parametros);
+    }
+
+    <div class="d-flex gap-2 mb-3 d-print-none">
+        <a class="btn btn-outline-danger" href="@Enlace("Pdf")"><i class="bi bi-file-earmark-pdf me-1"></i> Exportar PDF</a>
+        <a class="btn btn-outline-success" href="@Enlace("Excel")"><i class="bi bi-file-earmark-excel me-1"></i> Exportar Excel</a>
+        <button type="button" class="btn btn-outline-secondary" data-imprimir><i class="bi bi-printer me-1"></i> Imprimir</button>
+    </div>
+}

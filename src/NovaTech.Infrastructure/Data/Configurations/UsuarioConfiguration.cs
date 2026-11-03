@@ -15,6 +15,7 @@ public class UsuarioConfiguration : IEntityTypeConfiguration<Usuario>
         builder.Property(x => x.Email).IsRequired().HasMaxLength(100);
         builder.Property(x => x.PasswordHash).IsRequired().HasMaxLength(256);
         builder.Property(x => x.Telefono).HasMaxLength(20);
+        builder.Property(x => x.IntentosFallidos).HasDefaultValue(0);
         builder.Property(x => x.RowVersion).IsRowVersion();
 
         builder.HasIndex(x => x.Email).IsUnique();

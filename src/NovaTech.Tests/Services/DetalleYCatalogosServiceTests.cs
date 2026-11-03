@@ -139,7 +139,7 @@ public class DetalleYCatalogosServiceTests
         await TestData.DesactivarAsync(context, inactiva);
         await TestData.DesactivarAsync(context, usuarioInactivo);
         await TestData.DesactivarAsync(context, inactivoBajoStock);
-        var sut = new DashboardService(context);
+        var sut = new DashboardService(context, new UsuarioActualFalso { Rol = NovaTech.Domain.Constants.RolesSistema.Administrador });
 
         var resumen = await sut.ObtenerResumenAsync();
 

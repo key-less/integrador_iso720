@@ -8,7 +8,7 @@ public sealed class SqliteTestDbContext : ApplicationDbContext
 {
     private const string RowVersion = nameof(RowVersion);
 
-    public SqliteTestDbContext(DbContextOptions<ApplicationDbContext> options) : base(options) { }
+    public SqliteTestDbContext(DbContextOptions<ApplicationDbContext> options, NovaTech.Domain.Abstractions.IUsuarioActual? usuarioActual = null) : base(options, usuarioActual) { }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

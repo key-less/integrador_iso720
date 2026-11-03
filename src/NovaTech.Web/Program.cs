@@ -2,9 +2,12 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using NovaTech.Application.Interfaces;
+using NovaTech.Application.Options;
 using NovaTech.Application.Seed;
 using NovaTech.Application.Services;
+using NovaTech.Domain.Abstractions;
 using NovaTech.Domain.Constants;
 using NovaTech.Infrastructure.Data;
 using NovaTech.Web.Security;
@@ -36,13 +39,24 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
-    .AddPolicy(PoliticasAutorizacion.AdminOnly, policy => policy.RequireRole(RolesSistema.Administrador));
+    .AddPolicy(PoliticasAutorizacion.AdminOnly, policy => policy.RequireRole(RolesSistema.Administrador))
+    .AddPoliticasDePermisos();
+builder.Services.AddSingleton<IAuthorizationHandler, PermisoHandler>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IUsuarioActual, UsuarioActual>();
+builder.Services.Configure<FacturacionOptions>(builder.Configuration.GetSection(FacturacionOptions.Seccion));
+builder.Services.AddHsts(o => { o.MaxAge = TimeSpan.FromDays(365); o.IncludeSubDomains = true; });
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(connectionString));
+    options.UseSqlServer(connectionString)
+        // Soft-delete (IsActive) en Cliente/Producto con dependientes de historial (Venta, DetalleVenta,
+        // Inventario, CuentaPorCobrar). No se les pone filtro espejo a proposito: una venta o factura
+        // no debe desaparecer porque se desactivo el cliente/producto. Las consultas de esos modulos
+        // deben usar IgnoreQueryFilters() al hacer Include de Cliente/Producto.
+        .ConfigureWarnings(w => w.Ignore(CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)));
 
 builder.Services.AddScoped<IClienteService, ClienteService>();
 builder.Services.AddScoped<IProductoService, ProductoService>();
@@ -50,8 +64,16 @@ builder.Services.AddScoped<ICategoriaService, CategoriaService>();
 builder.Services.AddScoped<IUsuarioService, UsuarioService>();
 builder.Services.AddScoped<IRolService, RolService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<ICatalogoService, CatalogoService>();
+builder.Services.AddScoped<IVentaService, VentaService>();
+builder.Services.AddScoped<IFacturacionService, FacturacionService>();
+builder.Services.AddScoped<IInventarioService, InventarioService>();
+builder.Services.AddScoped<IReporteService, ReporteService>();
+builder.Services.AddScoped<IAuditoriaService, AuditoriaService>();
+builder.Services.AddSingleton<IExportadorReportes, ExportadorReportes>();
 builder.Services.AddScoped<IPasswordHasher, PasswordHasher>();
 builder.Services.AddScoped<AdminSeeder>();
+builder.Services.AddScoped<DatosDemoSeeder>();
 
 var app = builder.Build();
 
@@ -69,8 +91,13 @@ else
 
     var adminSeed = app.Configuration.GetSection(AdminSeedOptions.Seccion).Get<AdminSeedOptions>() ?? new AdminSeedOptions();
     await scope.ServiceProvider.GetRequiredService<AdminSeeder>().SeedAsync(adminSeed);
+
+    // Historial de ventas y usuarios por rol para la demostración; apagado salvo que DatosDemo:Habilitar = true.
+    var datosDemo = app.Configuration.GetSection(DatosDemoOptions.Seccion).Get<DatosDemoOptions>() ?? new DatosDemoOptions();
+    await scope.ServiceProvider.GetRequiredService<DatosDemoSeeder>().SeedAsync(datosDemo);
 }
 
+app.UseMiddleware<EncabezadosSeguridadMiddleware>();
 app.UseStatusCodePagesWithReExecute("/Home/Error/{0}");
 
 app.UseHttpsRedirection();
@@ -86,3 +113,8 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();
+
+// Los top-level statements generan 'internal partial class Program'. net8.0 exige que sea
+// publica para que WebApplicationFactory<Program> (NovaTech.Tests) pueda referenciarla.
+// Patron documentado por Microsoft; en net10.0 es redundante pero no molesta.
+public partial class Program;

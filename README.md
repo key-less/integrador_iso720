@@ -4,6 +4,12 @@
 
 ---
 
+> ### ▶️ ¿Primera vez abriendo el proyecto?
+> Sigue **[`docs/INSTRUCCIONES_APERTURA.md`](docs/INSTRUCCIONES_APERTURA.md)**: requisitos, instalación, credenciales de administrador y solución de problemas.
+> Abre **`NovaTech.sln`** (en la raíz). Funciona en Visual Studio 2022 (.NET 8) y 2026 (.NET 10).
+
+---
+
 ## 🏢 Visión General del Proyecto
 **NovaTech Solutions** es una empresa corporativa que requiere modernizar de forma integral la gestión de sus procesos neurálgicos: clientes, productos, inventario, ventas, facturación y cuentas por cobrar, superando la operativa tradicional basada en procesos manuales y hojas de cálculo dispersas.
 

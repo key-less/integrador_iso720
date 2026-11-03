@@ -1,0 +1,45 @@
+@model ResultadoPaginado<InventarioListItemDto>
+@using NovaTech.Application.Interfaces
+@{
+    ViewData["Title"] = "Control de Existencias";
+    var filtro = (InventarioFiltroViewModel)ViewBag.Filtro;
+    var categorias = (IReadOnlyList<OpcionCatalogo>)ViewBag.Categorias;
+}
+
+<h2 class="h3 mb-4 text-gray-800">Control de Existencias</h2>
+
+<div class="card shadow mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-2 mb-3">
+            <div class="col-md-4"><label class="form-label small" for="Busqueda">Producto o SKU</label><input class="form-control" id="Busqueda" name="Busqueda" value="@filtro.Busqueda" maxlength="100" /></div>
+            <div class="col-md-3">
+                <label class="form-label small" for="CategoriaId">Categoría</label>
+                <select class="form-select" id="CategoriaId" name="CategoriaId">
+                    <option value="">Todas</option>
+                    @foreach (var c in categorias) { <option value="@c.Id" selected="@(filtro.CategoriaId == c.Id)">@c.Texto</option> }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small" for="Estado">Existencia</label>
+                <select class="form-select" id="Estado" name="Estado" asp-items="Html.GetEnumSelectList<EstadoExistencia>()"><option value="">Todas</option></select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary" type="submit"><i class="bi bi-search me-1"></i>Filtrar</button></div>
+        </form>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead><tr><th>SKU</th><th>Producto</th><th>Categoría</th><th class="text-end">Existencia</th><th class="text-end">Reservado</th><th class="text-end">Disponible</th><th class="text-end">Mínimo</th><th>Estado</th></tr></thead>
+                <tbody>
+                @foreach (var i in Model.Items)
+                {
+                    <tr>
+                        <td>@i.CodigoSKU</td><td>@i.Producto</td><td>@i.Categoria</td>
+                        <td class="text-end">@i.CantidadStock</td><td class="text-end">@i.CantidadReservada</td><td class="text-end fw-bold">@i.CantidadDisponible</td><td class="text-end">@i.StockMinimo</td>
+                        <td><span class="badge @(i.Estado == EstadoExistencia.Agotado ? "bg-danger" : i.Estado == EstadoExistencia.Bajo ? "bg-warning text-dark" : "bg-success")">@(i.Estado == EstadoExistencia.Bajo ? "Bajo mínimo" : i.Estado.ToString())</span></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_PaginadorQuery" model="(Model.PaginaActual, Model.TotalPaginas, Model.TotalRegistros)" />
+    </div>
+</div>

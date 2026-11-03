@@ -4,12 +4,13 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using NovaTech.Application.DTOs;
 using NovaTech.Application.Interfaces;
 using NovaTech.Application.Validation;
+using NovaTech.Domain.Constants;
 using NovaTech.Web.Models;
 using NovaTech.Web.Security;
 
 namespace NovaTech.Web.Controllers;
 
-[Authorize(Policy = PoliticasAutorizacion.AdminOnly)]
+[Authorize(Policy = Permisos.UsuariosGestionar)]
 public class UsuariosController : Controller
 {
     private readonly IUsuarioService _usuarioService;
@@ -122,6 +123,16 @@ public class UsuariosController : Controller
         }
 
         return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Desbloquear(int id)
+    {
+        var result = await _usuarioService.DesbloquearAsync(id);
+        TempData[result.Success ? "Success" : "Error"] = result.Message;
+
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     private async Task PopulateRolesDropdown(UsuarioCreateViewModel model)

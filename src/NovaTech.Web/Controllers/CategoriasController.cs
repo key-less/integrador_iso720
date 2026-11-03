@@ -1,11 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NovaTech.Application.DTOs;
 using NovaTech.Application.Interfaces;
 using NovaTech.Application.Validation;
+using NovaTech.Domain.Constants;
 using NovaTech.Web.Models;
 
 namespace NovaTech.Web.Controllers;
 
+[Authorize(Policy = Permisos.CategoriasVer)]
 public class CategoriasController : Controller
 {
     private readonly ICategoriaService _categoriaService;
@@ -29,11 +32,13 @@ public class CategoriasController : Controller
         return View(detalle);
     }
 
+    [Authorize(Policy = Permisos.CategoriasGestionar)]
     public IActionResult Create()
     {
         return View(new CategoriaCreateViewModel());
     }
 
+    [Authorize(Policy = Permisos.CategoriasGestionar)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(CategoriaCreateViewModel model)
@@ -52,6 +57,7 @@ public class CategoriasController : Controller
         return View(model);
     }
 
+    [Authorize(Policy = Permisos.CategoriasGestionar)]
     public async Task<IActionResult> Edit(int id)
     {
         var model = await _categoriaService.GetByIdAsync(id);
@@ -60,6 +66,7 @@ public class CategoriasController : Controller
         return View(model);
     }
 
+    [Authorize(Policy = Permisos.CategoriasGestionar)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(int id, CategoriaEditViewModel model)
@@ -90,6 +97,7 @@ public class CategoriasController : Controller
         return View(model);
     }
 
+    [Authorize(Policy = Permisos.CategoriasGestionar)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ToggleStatus(int id)

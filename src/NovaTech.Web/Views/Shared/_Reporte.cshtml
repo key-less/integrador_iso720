@@ -1,0 +1,69 @@
+@* Renderiza un ReporteTabular: filtros usados, tabla con rupturas y subtotales, total general y grafico de barras CSS. *@
+@using NovaTech.Application.Services
+@model NovaTech.Application.DTOs.ReporteTabular
+@{
+    string Celda(object? valor, int i) => FormatoReporte.Formatear(valor, Model.Columnas[i].Tipo);
+    string Alinea(int i) => FormatoReporte.EsNumerica(Model.Columnas[i].Tipo) ? "text-end" : "";
+    var maximo = Model.Grafico is { Count: > 0 } g ? g.Max(p => p.Valor) : 0m;
+}
+
+<div class="card shadow mb-4" id="reporte">
+    <div class="card-header bg-light">
+        <div class="d-flex justify-content-between flex-wrap">
+            <strong>@Model.Titulo</strong>
+            <small class="text-muted">Generado @FormatoReporte.FechaGeneracion(Model.GeneradoEnUtc) por @Model.GeneradoPor</small>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(Model.Descripcion)) { <div class="small text-muted">@Model.Descripcion</div> }
+        <div class="small mt-1"><strong>Filtros aplicados:</strong> @string.Join(" | ", Model.Filtros.Select(f => $"{f.Etiqueta}: {f.Valor}"))</div>
+        @if (!string.IsNullOrWhiteSpace(Model.Alcance)) { <div class="small text-danger fst-italic">Alcance: @Model.Alcance</div> }
+    </div>
+    <div class="card-body">
+        @if (Model.TotalFilas == 0)
+        {
+            <p class="text-center text-muted py-4 mb-0">No hay datos para los filtros seleccionados.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead class="table-light"><tr>@for (var i = 0; i < Model.Columnas.Count; i++) { <th class="@Alinea(i)">@Model.Columnas[i].Titulo</th> }</tr></thead>
+                    <tbody>
+                    @foreach (var grupo in Model.Grupos)
+                    {
+                        if (!string.IsNullOrWhiteSpace(grupo.Titulo))
+                        {
+                            <tr class="table-secondary"><td colspan="@Model.Columnas.Count" class="fw-bold">@grupo.Titulo</td></tr>
+                        }
+                        foreach (var fila in grupo.Filas)
+                        {
+                            <tr>@for (var i = 0; i < Model.Columnas.Count; i++) { <td class="@Alinea(i)">@Celda(i < fila.Length ? fila[i] : null, i)</td> }</tr>
+                        }
+                        if (grupo.Subtotales is { } sub)
+                        {
+                            <tr class="fw-bold border-top">@for (var i = 0; i < Model.Columnas.Count; i++) { <td class="@Alinea(i)">@Celda(i < sub.Length ? sub[i] : null, i)</td> }</tr>
+                        }
+                    }
+                    </tbody>
+                    @if (Model.TotalGeneral is { } total)
+                    {
+                        <tfoot><tr class="table-light fw-bold">@for (var i = 0; i < Model.Columnas.Count; i++) { <td class="@Alinea(i)">@Celda(i < total.Length ? total[i] : null, i)</td> }</tr></tfoot>
+                    }
+                </table>
+            </div>
+        }
+
+        @if (Model.Grafico is { Count: > 0 } puntos && maximo > 0)
+        {
+            <h6 class="mt-4">@Model.TituloGrafico</h6>
+            foreach (var p in puntos)
+            {
+                var ancho = (int)Math.Round(p.Valor / maximo * 100);
+                <div class="d-flex align-items-center mb-1">
+                    <div class="small text-truncate" style="width: 150px">@p.Etiqueta</div>
+                    <div class="flex-grow-1 bg-light rounded">@if (p.Valor > 0) { <div class="bg-primary rounded small" style="width: @(ancho)%; min-width: 3px">&nbsp;</div> } else { <div class="small">&nbsp;</div> }</div>
+                    <div class="small ps-2" style="width: 120px">@p.Valor.ToString("N2")</div>
+                </div>
+            }
+        }
+    </div>
+</div>

@@ -172,7 +172,13 @@ public class UsuarioService : IUsuarioService
         var emailNormalizado = NormalizadorEmail.Normalizar(email);
         var candidato = await UsuariosConAcceso
             .Where(u => u.Email == emailNormalizado)
-            .Select(u => new { u.PasswordHash, Usuario = new UsuarioAutenticadoDto(u.Id, u.NombreCompleto, u.Email, u.Rol.Nombre) })
+            .Select(u => new
+            {
+                u.PasswordHash,
+                u.IntentosFallidos,
+                u.BloqueadoHastaUtc,
+                Usuario = new UsuarioAutenticadoDto(u.Id, u.NombreCompleto, u.Email, u.Rol.Nombre)
+            })
             .FirstOrDefaultAsync();
 
         if (candidato is null)
@@ -181,7 +187,58 @@ public class UsuarioService : IUsuarioService
             return null;
         }
 
-        return _passwordHasher.VerifyPassword(candidato.PasswordHash, password) ? candidato.Usuario : null;
+        var ahora = DateTime.UtcNow;
+        if (candidato.BloqueadoHastaUtc is { } hasta && hasta > ahora)
+        {
+            // Cuenta bloqueada: se gasta el mismo tiempo de PBKDF2 y se responde igual que ante una clave
+            // incorrecta, para que el bloqueo no sirva para descubrir qué cuentas existen.
+            _passwordHasher.VerifyPassword(_passwordHasher.HashSenuelo, password);
+            return null;
+        }
+
+        var id = candidato.Usuario.Id;
+        if (!_passwordHasher.VerifyPassword(candidato.PasswordHash, password))
+        {
+            await RegistrarIntentoFallidoAsync(id, candidato.IntentosFallidos, ahora);
+            return null;
+        }
+
+        if (candidato.IntentosFallidos > 0 || candidato.BloqueadoHastaUtc is not null)
+        {
+            await _context.Usuarios.Where(u => u.Id == id)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.IntentosFallidos, 0).SetProperty(u => u.BloqueadoHastaUtc, (DateTime?)null));
+        }
+
+        return candidato.Usuario;
+    }
+
+    private async Task RegistrarIntentoFallidoAsync(int id, int intentosPrevios, DateTime ahora)
+    {
+        if (intentosPrevios + 1 >= PoliticaBloqueo.MaximoIntentos)
+        {
+            var hasta = ahora + PoliticaBloqueo.Duracion;
+            await _context.Usuarios.Where(u => u.Id == id)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.IntentosFallidos, 0).SetProperty(u => u.BloqueadoHastaUtc, (DateTime?)hasta));
+            return;
+        }
+
+        await _context.Usuarios.Where(u => u.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.IntentosFallidos, u => u.IntentosFallidos + 1));
+    }
+
+    public async Task<bool> EstaBloqueadoAsync(string email)
+    {
+        var emailNormalizado = NormalizadorEmail.Normalizar(email);
+        var ahora = DateTime.UtcNow;
+        return await TodosLosUsuarios.AsNoTracking().AnyAsync(u => u.Email == emailNormalizado && u.BloqueadoHastaUtc > ahora);
+    }
+
+    public async Task<(bool Success, string Message)> DesbloquearAsync(int id)
+    {
+        var filas = await TodosLosUsuarios.Where(u => u.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.IntentosFallidos, 0).SetProperty(u => u.BloqueadoHastaUtc, (DateTime?)null));
+
+        return filas == 0 ? (false, "Usuario no encontrado.") : (true, "Cuenta desbloqueada.");
     }
 
     public async Task<UsuarioAutenticadoDto?> ObtenerSesionActivaAsync(int id) =>

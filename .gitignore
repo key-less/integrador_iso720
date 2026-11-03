@@ -41,3 +41,6 @@ appsettings.Local.json
 
 # Knowledge graph output (local tooling)
 graphify-out/
+
+# Dependencias de los generadores de entregables (npm install en docs/entregables/_generador)
+node_modules/

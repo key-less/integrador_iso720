@@ -1,11 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using NovaTech.Application.DTOs;
 using NovaTech.Application.Interfaces;
 using NovaTech.Application.Validation;
+using NovaTech.Domain.Constants;
 
 namespace NovaTech.Web.Controllers;
 
+[Authorize(Policy = Permisos.ProductosVer)]
 public class ProductosController : Controller
 {
     private readonly IProductoService _productoService;
@@ -26,6 +29,7 @@ public class ProductosController : Controller
         return View(result);
     }
 
+    [Authorize(Policy = Permisos.ProductosCrear)]
     public async Task<IActionResult> Create()
     {
         var model = new ProductoCreateViewModel();
@@ -33,6 +37,7 @@ public class ProductosController : Controller
         return View(model);
     }
 
+    [Authorize(Policy = Permisos.ProductosCrear)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(ProductoCreateViewModel model)
@@ -55,6 +60,7 @@ public class ProductosController : Controller
         return View(model);
     }
 
+    [Authorize(Policy = Permisos.ProductosEditar)]
     public async Task<IActionResult> Edit(int id)
     {
         var model = await _productoService.GetByIdAsync(id);
@@ -64,6 +70,7 @@ public class ProductosController : Controller
         return View(model);
     }
 
+    [Authorize(Policy = Permisos.ProductosEditar)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(int id, ProductoEditViewModel model)
@@ -106,6 +113,7 @@ public class ProductosController : Controller
         return View(model);
     }
 
+    [Authorize(Policy = Permisos.ProductosDesactivar)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ToggleStatus(int id)

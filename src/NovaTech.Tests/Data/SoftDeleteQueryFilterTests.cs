@@ -17,7 +17,7 @@ public class SoftDeleteQueryFilterTests
     {
         using var context = TestDbContextFactory.Create();
 
-        context.Model.FindEntityType(entidad)!.GetDeclaredQueryFilters().Should().NotBeEmpty();
+        context.Model.FindEntityType(entidad)!.ContarFiltrosGlobales().Should().BeGreaterThan(0);
     }
 
     [Theory]
@@ -30,7 +30,7 @@ public class SoftDeleteQueryFilterTests
     {
         using var context = TestDbContextFactory.Create();
 
-        context.Model.FindEntityType(entidad)!.GetDeclaredQueryFilters().Should().BeEmpty();
+        context.Model.FindEntityType(entidad)!.ContarFiltrosGlobales().Should().Be(0);
     }
 
     [Fact]

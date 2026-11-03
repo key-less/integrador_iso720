@@ -9,16 +9,21 @@ public static class DbInitializer
 {
     public static async Task SeedAsync(ApplicationDbContext context)
     {
-        if (!await context.Roles.IgnoreQueryFilters().AnyAsync())
+        // Idempotente: en una base creada en la Parte 1 (sin Supervisor) agrega solo los roles que faltan.
+        var rolesRequeridos = new (string Nombre, string Descripcion)[]
         {
-            var roles = new List<Rol>
-            {
-                new Rol { Nombre = RolesSistema.Administrador, Descripcion = "Acceso total al sistema" },
-                new Rol { Nombre = "Vendedor", Descripcion = "Gestión de ventas y clientes" },
-                new Rol { Nombre = "Almacen", Descripcion = "Gestión de inventario" },
-                new Rol { Nombre = "Facturacion", Descripcion = "Gestión de facturas y cobros" }
-            };
-            await context.Roles.AddRangeAsync(roles);
+            (RolesSistema.Administrador, "Acceso total al sistema"),
+            (RolesSistema.Supervisor, "Supervisa ventas, inventario, cobros y reportes de todo el equipo"),
+            (RolesSistema.Vendedor, "Registra ventas y gestiona clientes; solo ve sus propias ventas"),
+            (RolesSistema.Almacen, "Consulta de inventario y existencias"),
+            (RolesSistema.Facturacion, "Gestión de facturas y cobros")
+        };
+
+        var existentes = await context.Roles.IgnoreQueryFilters().Select(r => r.Nombre).ToListAsync();
+        var faltantes = rolesRequeridos.Where(r => !existentes.Contains(r.Nombre)).ToList();
+        if (faltantes.Count > 0)
+        {
+            await context.Roles.AddRangeAsync(faltantes.Select(r => new Rol { Nombre = r.Nombre, Descripcion = r.Descripcion }));
             await context.SaveChangesAsync();
         }
 

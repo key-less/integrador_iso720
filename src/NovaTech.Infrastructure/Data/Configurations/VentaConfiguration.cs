@@ -26,6 +26,10 @@ public class VentaConfiguration : IEntityTypeConfiguration<Venta>
         builder.Property(x => x.EstadoVenta).IsRequired().HasConversion<string>().HasMaxLength(20);
 
         builder.HasIndex(x => x.NumeroVenta).IsUnique();
+        // Idempotencia: la clave es opcional, pero cuando existe no puede repetirse. El filtro permite
+        // varias ventas sin clave (datos históricos). La restricción única es la barrera final contra
+        // dos solicitudes simultáneas con la misma clave.
+        builder.HasIndex(x => x.ClaveOperacion).IsUnique().HasFilter("[ClaveOperacion] IS NOT NULL");
 
         builder.HasMany(x => x.Detalles)
                .WithOne(x => x.Venta)

@@ -1,0 +1,58 @@
+@model ResultadoPaginado<CuentaPorCobrarListItemDto>
+@using NovaTech.Application.Interfaces
+@{
+    ViewData["Title"] = "Cuentas por Cobrar";
+    var filtro = (CuentaPorCobrarFiltroViewModel)ViewBag.Filtro;
+    var clientes = (IReadOnlyList<OpcionCatalogo>)ViewBag.Clientes;
+}
+
+<h2 class="h3 mb-4 text-gray-800">Cuentas por Cobrar</h2>
+
+<div class="card shadow mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-2 mb-3">
+            <div class="col-md-4">
+                <label class="form-label small" for="ClienteId">Cliente</label>
+                <select class="form-select" id="ClienteId" name="ClienteId">
+                    <option value="">Todos</option>
+                    @foreach (var c in clientes) { <option value="@c.Id" selected="@(filtro.ClienteId == c.Id)">@c.Texto</option> }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small" for="Estado">Estado</label>
+                <select class="form-select" id="Estado" name="Estado" asp-items="Html.GetEnumSelectList<EstadoCuenta>()"><option value="">Todos</option></select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary" type="submit"><i class="bi bi-search me-1"></i>Filtrar</button></div>
+        </form>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead><tr><th>Factura</th><th>Cliente</th><th>Vence</th><th class="text-end">Original</th><th class="text-end">Saldo</th><th>Estado</th><th style="width:260px">Registrar pago</th></tr></thead>
+                <tbody>
+                @foreach (var c in Model.Items)
+                {
+                    <tr>
+                        <td><a asp-action="Details" asp-route-id="@c.FacturaId">@c.NumeroFactura</a></td>
+                        <td>@c.Cliente</td>
+                        <td>@c.FechaVencimiento.ToString("dd/MM/yyyy")@(c.DiasVencida > 0 ? $" ({c.DiasVencida} d)" : "")</td>
+                        <td class="text-end">@c.MontoOriginal.ToString("N2")</td>
+                        <td class="text-end fw-bold">@c.SaldoPendiente.ToString("N2")</td>
+                        <td><span class="badge @(c.EstadoCuenta == EstadoCuenta.Saldada ? "bg-success" : c.EstadoCuenta == EstadoCuenta.Vencida ? "bg-danger" : "bg-secondary")">@c.EstadoCuenta.Texto()</span></td>
+                        <td>
+                            @if (c.SaldoPendiente > 0)
+                            {
+                                <form asp-action="RegistrarPago" method="post" class="d-flex gap-1">
+                                    <input type="hidden" name="CuentaId" value="@c.Id" />
+                                    <input type="number" name="Monto" class="form-control form-control-sm" min="0.01" max="@c.SaldoPendiente.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.01" required aria-label="Monto del pago" />
+                                    <button class="btn btn-sm btn-success" type="submit">Cobrar</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Items.Any()) { <tr><td colspan="7" class="text-center text-muted py-4">No hay cuentas por cobrar.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_PaginadorQuery" model="(Model.PaginaActual, Model.TotalPaginas, Model.TotalRegistros)" />
+    </div>
+</div>

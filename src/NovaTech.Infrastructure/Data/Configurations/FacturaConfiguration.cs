@@ -19,6 +19,9 @@ public class FacturaConfiguration : IEntityTypeConfiguration<Factura>
         builder.Property(x => x.EstadoFactura).IsRequired().HasConversion<string>().HasMaxLength(20);
 
         builder.HasIndex(x => x.NumeroFactura).IsUnique();
+        // Un NCF no puede emitirse dos veces; las facturas sin NCF (consumo interno) quedan fuera del índice.
+        builder.HasIndex(x => x.NCF).IsUnique().HasFilter("[NCF] IS NOT NULL");
+        builder.HasIndex(x => x.FechaEmision);
 
         builder.HasOne(x => x.CuentaPorCobrar)
                .WithOne(x => x.Factura)

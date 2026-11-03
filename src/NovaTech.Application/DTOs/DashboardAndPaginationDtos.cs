@@ -9,6 +9,13 @@ public class DashboardViewModel
     public int TotalCategorias { get; set; }
     public int TotalUsuarios { get; set; }
     public IEnumerable<ProductoListItemDto> ProductosBajoStock { get; set; } = new List<ProductoListItemDto>();
+
+    /// <summary>Ventas facturadas del mes en curso (hora dominicana); un vendedor solo cuenta las suyas.</summary>
+    public int VentasMesCantidad { get; set; }
+    public decimal VentasMesTotal { get; set; }
+
+    public decimal SaldoPorCobrar { get; set; }
+    public int CuentasVencidas { get; set; }
 }
 
 public class ConsultaListado

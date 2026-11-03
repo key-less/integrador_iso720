@@ -1,0 +1,137 @@
+using System.ComponentModel.DataAnnotations;
+using NovaTech.Domain.Enums;
+
+namespace NovaTech.Application.DTOs;
+
+public class VentaLineaViewModel
+{
+    [Display(Name = "Producto")]
+    [Required(ErrorMessage = "Seleccione un producto")]
+    [Range(1, int.MaxValue, ErrorMessage = "Seleccione un producto")]
+    public int ProductoId { get; set; }
+
+    [Display(Name = "Cantidad")]
+    [Required(ErrorMessage = "La cantidad es obligatoria")]
+    [Range(1, 9999, ErrorMessage = "La cantidad debe estar entre 1 y 9999")]
+    public int Cantidad { get; set; } = 1;
+
+    [Display(Name = "Descuento (%)")]
+    [Range(0, 100, ErrorMessage = "El descuento debe estar entre 0 y 100 %")]
+    public decimal DescuentoPorcentaje { get; set; }
+}
+
+public class VentaCreateViewModel : IValidatableObject
+{
+    public const int MaximoLineas = 50;
+    public const int MaximoDiasCredito = 120;
+
+    /// <summary>Se genera al abrir el formulario y viaja oculta: es la clave de idempotencia de la venta.</summary>
+    [Required]
+    public Guid ClaveOperacion { get; set; } = Guid.NewGuid();
+
+    [Display(Name = "Cliente")]
+    [Required(ErrorMessage = "Seleccione un cliente")]
+    [Range(1, int.MaxValue, ErrorMessage = "Seleccione un cliente")]
+    public int ClienteId { get; set; }
+
+    [Display(Name = "Método de pago")]
+    [Required(ErrorMessage = "El método de pago es obligatorio")]
+    public MetodoPago MetodoPago { get; set; } = MetodoPago.Efectivo;
+
+    [Display(Name = "Días de crédito")]
+    [Range(1, MaximoDiasCredito, ErrorMessage = "Los días de crédito deben estar entre 1 y 120")]
+    public int DiasCredito { get; set; } = 30;
+
+    public List<VentaLineaViewModel> Lineas { get; set; } = [];
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (Lineas.Count == 0)
+        {
+            yield return new ValidationResult("Agregue al menos un producto a la venta", [nameof(Lineas)]);
+        }
+
+        if (Lineas.Count > MaximoLineas)
+        {
+            yield return new ValidationResult($"Una venta no puede tener más de {MaximoLineas} líneas", [nameof(Lineas)]);
+        }
+
+        if (Lineas.GroupBy(l => l.ProductoId).Any(g => g.Count() > 1))
+        {
+            yield return new ValidationResult("Un producto no puede repetirse en la misma venta; ajuste su cantidad", [nameof(Lineas)]);
+        }
+    }
+}
+
+public record ClienteVentaDto(int Id, string NombreCompleto, string NumeroDocumento, decimal LimiteCredito, decimal SaldoPendiente, bool TieneCuentasVencidas)
+{
+    public decimal CreditoDisponible => Math.Max(0, LimiteCredito - SaldoPendiente);
+}
+
+public record ProductoVentaDto(int Id, string CodigoSKU, string Nombre, decimal PrecioUnitario, int Disponible);
+
+public record FormularioVentaDto(IReadOnlyList<ClienteVentaDto> Clientes, IReadOnlyList<ProductoVentaDto> Productos, decimal TasaItbis, decimal DescuentoMaximoPorcentaje);
+
+public record ResultadoVenta(bool Exito, string Mensaje, int? VentaId = null, string? NumeroVenta = null, string? NumeroFactura = null, bool EsReintento = false);
+
+public record VentaListItemDto(
+    int Id,
+    string NumeroVenta,
+    string? NumeroFactura,
+    DateTime FechaVenta,
+    string Cliente,
+    string Vendedor,
+    MetodoPago? MetodoPago,
+    EstadoVenta EstadoVenta,
+    decimal TotalGeneral);
+
+public record VentaLineaDetalleDto(string CodigoSKU, string Producto, int Cantidad, decimal PrecioUnitario, decimal Descuento, decimal SubTotalLinea);
+
+public record VentaDetalleDto(
+    int Id,
+    string NumeroVenta,
+    DateTime FechaVenta,
+    string Cliente,
+    string DocumentoCliente,
+    string Vendedor,
+    EstadoVenta EstadoVenta,
+    decimal SubTotal,
+    decimal DescuentoTotal,
+    decimal ImpuestoTotal,
+    decimal TotalGeneral,
+    int? FacturaId,
+    string? NumeroFactura,
+    IReadOnlyList<VentaLineaDetalleDto> Lineas);
+
+public class VentaFiltroViewModel : IValidatableObject
+{
+    [Display(Name = "Desde")]
+    public DateOnly? Desde { get; set; }
+
+    [Display(Name = "Hasta")]
+    public DateOnly? Hasta { get; set; }
+
+    [Display(Name = "Cliente")]
+    public int? ClienteId { get; set; }
+
+    [Display(Name = "Vendedor")]
+    public int? VendedorId { get; set; }
+
+    [Display(Name = "Estado")]
+    public EstadoVenta? Estado { get; set; }
+
+    [StringLength(ConsultaListado.LongitudBusquedaMaxima)]
+    [Display(Name = "Buscar")]
+    public string? Busqueda { get; set; }
+
+    public int Pagina { get; set; } = 1;
+    public int TamanoPagina { get; set; } = ConsultaListado.TamanoPaginaPorDefecto;
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (Desde is { } d && Hasta is { } h && d > h)
+        {
+            yield return new ValidationResult("La fecha inicial no puede ser posterior a la fecha final", [nameof(Desde)]);
+        }
+    }
+}

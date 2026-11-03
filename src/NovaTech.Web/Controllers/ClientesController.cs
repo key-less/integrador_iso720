@@ -1,11 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NovaTech.Application.DTOs;
 using NovaTech.Application.Interfaces;
 using NovaTech.Application.Validation;
+using NovaTech.Domain.Constants;
 using NovaTech.Web.Models;
 
 namespace NovaTech.Web.Controllers;
 
+[Authorize(Policy = Permisos.ClientesVer)]
 public class ClientesController : Controller
 {
     private readonly IClienteService _clienteService;
@@ -21,11 +24,13 @@ public class ClientesController : Controller
         return View(new ListadoViewModel<ClienteListItemDto>(consulta, resultado));
     }
 
+    [Authorize(Policy = Permisos.ClientesCrear)]
     public IActionResult Create()
     {
         return View(new ClienteCreateViewModel());
     }
 
+    [Authorize(Policy = Permisos.ClientesCrear)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(ClienteCreateViewModel model)
@@ -44,6 +49,7 @@ public class ClientesController : Controller
         return View(model);
     }
 
+    [Authorize(Policy = Permisos.ClientesEditar)]
     public async Task<IActionResult> Edit(int id)
     {
         var model = await _clienteService.GetByIdAsync(id);
@@ -52,6 +58,7 @@ public class ClientesController : Controller
         return View(model);
     }
 
+    [Authorize(Policy = Permisos.ClientesEditar)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(int id, ClienteEditViewModel model)
@@ -90,6 +97,7 @@ public class ClientesController : Controller
         return View(model);
     }
 
+    [Authorize(Policy = Permisos.ClientesDesactivar)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ToggleStatus(int id)

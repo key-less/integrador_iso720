@@ -1,5 +1,6 @@
 @using System.Security.Claims
 @using NovaTech.Domain.Constants
+@using NovaTech.Web.Security
 @{
     var controladorActual = ViewContext.RouteData.Values["controller"]?.ToString();
     var seccionProximamente = ModulosProximamente.Buscar(ViewContext.RouteData.Values["modulo"]?.ToString())?.Seccion;
@@ -11,8 +12,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - NovaTech Solutions</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <link rel="stylesheet" href="~/css/site.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
     <div class="d-flex" id="wrapper">
@@ -26,40 +28,88 @@
                     <i class="bi bi-house-door me-2"></i>Inicio
                 </a>
 
-                @{ var clientesAbierto = controladorActual == "Clientes" || seccionProximamente == "Clientes"; }
-                <a href="#clientesSubmenu" data-bs-toggle="collapse" aria-expanded="@(clientesAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(clientesAbierto ? "active-menu" : null)">
-                    <span><i class="bi bi-people me-2"></i>Clientes</span>
-                    <i class="bi bi-chevron-down small"></i>
-                </a>
-                <div class="collapse @(clientesAbierto ? "show" : null)" id="clientesSubmenu">
-                    <ul class="nav flex-column ms-3">
-                        <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Clientes" asp-action="Index">Listado y Consulta General</a></li>
-                        <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Clientes" asp-action="Create">Registrar Nuevo Cliente</a></li>
-                        <partial name="_EnlaceProximamente" model="ModulosProximamente.HistorialCreditos" />
-                    </ul>
-                </div>
-
-                @{ var productosAbierto = controladorActual is "Productos" or "Categorias"; }
-                <a href="#productosSubmenu" data-bs-toggle="collapse" aria-expanded="@(productosAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(productosAbierto ? "active-menu" : null)">
-                    <span><i class="bi bi-box-seam me-2"></i>Productos</span>
-                    <i class="bi bi-chevron-down small"></i>
-                </a>
-                <div class="collapse @(productosAbierto ? "show" : null)" id="productosSubmenu">
-                    <ul class="nav flex-column ms-3">
-                        <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Productos" asp-action="Index">Catálogo y Búsqueda Avanzada</a></li>
-                        <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Productos" asp-action="Create">Alta de Producto</a></li>
-                        <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Categorias" asp-action="Index">Categorías de Productos</a></li>
-                    </ul>
-                </div>
-
-                <partial name="_SeccionProximamente" model='new SeccionMenu("Inventario", "inventarioSubmenu", "bi-clipboard-data", [ModulosProximamente.ControlExistencias, ModulosProximamente.AlertasStock, ModulosProximamente.MovimientosBodega])' />
-                <partial name="_SeccionProximamente" model='new SeccionMenu("Ventas", "ventasSubmenu", "bi-cart3", [ModulosProximamente.OrdenesVenta, ModulosProximamente.ConsultaTransacciones])' />
-                <partial name="_SeccionProximamente" model='new SeccionMenu("Facturación", "facturacionSubmenu", "bi-receipt", [ModulosProximamente.EmisionFacturas, ModulosProximamente.CuentasPorCobrar])' />
-                <partial name="_SeccionProximamente" model='new SeccionMenu("Reportes", "reportesSubmenu", "bi-graph-up", [ModulosProximamente.ReporteCatalogo, ModulosProximamente.ReporteClientes, ModulosProximamente.ReporteInventario])' />
-
-                @if (User.IsInRole(RolesSistema.Administrador))
+                @if (User.TienePermiso(Permisos.ClientesVer))
                 {
-                    var adminAbierto = controladorActual == "Usuarios" || seccionProximamente == "Administración";
+                    var clientesAbierto = controladorActual == "Clientes" || seccionProximamente == "Clientes";
+                    <a href="#clientesSubmenu" data-bs-toggle="collapse" aria-expanded="@(clientesAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(clientesAbierto ? "active-menu" : null)">
+                        <span><i class="bi bi-people me-2"></i>Clientes</span>
+                        <i class="bi bi-chevron-down small"></i>
+                    </a>
+                    <div class="collapse @(clientesAbierto ? "show" : null)" id="clientesSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Clientes" asp-action="Index">Listado y Consulta General</a></li>
+                            @if (User.TienePermiso(Permisos.ClientesCrear)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Clientes" asp-action="Create">Registrar Nuevo Cliente</a></li> }
+                            <partial name="_EnlaceProximamente" model="ModulosProximamente.HistorialCreditos" />
+                        </ul>
+                    </div>
+                }
+
+                @if (User.TienePermiso(Permisos.ProductosVer) || User.TienePermiso(Permisos.CategoriasVer))
+                {
+                    var productosAbierto = controladorActual is "Productos" or "Categorias";
+                    <a href="#productosSubmenu" data-bs-toggle="collapse" aria-expanded="@(productosAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(productosAbierto ? "active-menu" : null)">
+                        <span><i class="bi bi-box-seam me-2"></i>Productos</span>
+                        <i class="bi bi-chevron-down small"></i>
+                    </a>
+                    <div class="collapse @(productosAbierto ? "show" : null)" id="productosSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            @if (User.TienePermiso(Permisos.ProductosVer)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Productos" asp-action="Index">Catálogo y Búsqueda Avanzada</a></li> }
+                            @if (User.TienePermiso(Permisos.ProductosCrear)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Productos" asp-action="Create">Alta de Producto</a></li> }
+                            @if (User.TienePermiso(Permisos.CategoriasVer)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Categorias" asp-action="Index">Categorías de Productos</a></li> }
+                        </ul>
+                    </div>
+                }
+
+                @if (User.TienePermiso(Permisos.InventarioVer))
+                {
+                    var invAbierto = controladorActual == "Inventario" || seccionProximamente == "Inventario";
+                    <a href="#inventarioSubmenu" data-bs-toggle="collapse" aria-expanded="@(invAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(invAbierto ? "active-menu" : null)">
+                        <span><i class="bi bi-clipboard-data me-2"></i>Inventario</span><i class="bi bi-chevron-down small"></i>
+                    </a>
+                    <div class="collapse @(invAbierto ? "show" : null)" id="inventarioSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Inventario" asp-action="Index">Control de Existencias</a></li>
+                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Inventario" asp-action="Index" asp-route-Estado="Bajo">Alertas de Stock Mínimo</a></li>
+                            <partial name="_EnlaceProximamente" model="ModulosProximamente.MovimientosBodega" />
+                        </ul>
+                    </div>
+                }
+
+                @if (User.TienePermiso(Permisos.VentasVerPropias))
+                {
+                    var ventasAbierto = controladorActual == "Ventas";
+                    <a href="#ventasSubmenu" data-bs-toggle="collapse" aria-expanded="@(ventasAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(ventasAbierto ? "active-menu" : null)">
+                        <span><i class="bi bi-cart3 me-2"></i>Ventas</span><i class="bi bi-chevron-down small"></i>
+                    </a>
+                    <div class="collapse @(ventasAbierto ? "show" : null)" id="ventasSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            @if (User.TienePermiso(Permisos.VentasCrear)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Ventas" asp-action="Create">Registrar Venta</a></li> }
+                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Ventas" asp-action="Index">Consulta de Ventas</a></li>
+                        </ul>
+                    </div>
+                }
+
+                @if (User.TienePermiso(Permisos.FacturacionVer))
+                {
+                    var factAbierto = controladorActual == "Facturacion";
+                    <a href="#facturacionSubmenu" data-bs-toggle="collapse" aria-expanded="@(factAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(factAbierto ? "active-menu" : null)">
+                        <span><i class="bi bi-receipt me-2"></i>Facturación</span><i class="bi bi-chevron-down small"></i>
+                    </a>
+                    <div class="collapse @(factAbierto ? "show" : null)" id="facturacionSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="Index">Facturas</a></li>
+                            @if (User.TienePermiso(Permisos.FacturacionCobrar)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="CuentasPorCobrar">Cuentas por Cobrar</a></li> }
+                        </ul>
+                    </div>
+                }
+
+                <a asp-controller="Reportes" asp-action="Index" class="list-group-item list-group-item-action bg-transparent text-white @(controladorActual == "Reportes" ? "active-menu" : null)">
+                    <i class="bi bi-graph-up me-2"></i>Reportes
+                </a>
+
+                @if (User.TienePermiso(Permisos.UsuariosGestionar))
+                {
+                    var adminAbierto = controladorActual is "Usuarios" or "Permisos" || seccionProximamente == "Administración";
                     <a href="#adminSubmenu" data-bs-toggle="collapse" aria-expanded="@(adminAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(adminAbierto ? "active-menu" : null)">
                         <span><i class="bi bi-gear me-2"></i>Administración</span>
                         <i class="bi bi-chevron-down small"></i>
@@ -67,7 +117,7 @@
                     <div class="collapse @(adminAbierto ? "show" : null)" id="adminSubmenu">
                         <ul class="nav flex-column ms-3">
                             <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Usuarios" asp-action="Index">Gestión de Usuarios</a></li>
-                            <partial name="_EnlaceProximamente" model="ModulosProximamente.RolesPermisos" />
+                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Permisos" asp-action="Index">Roles y Permisos</a></li>
                             <partial name="_EnlaceProximamente" model="ModulosProximamente.ParametrosSistema" />
                         </ul>
                     </div>
@@ -130,12 +180,7 @@
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script>
-        $("#menu-toggle").click(function (e) {
-            e.preventDefault();
-            $("#wrapper").toggleClass("toggled");
-        });
-    </script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
