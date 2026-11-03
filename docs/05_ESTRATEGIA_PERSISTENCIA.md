@@ -124,8 +124,10 @@ En `Development`, la aplicación también aplica las migraciones al arrancar (`M
 `appsettings.json` solo contiene una cadena de **autenticación integrada** a LocalDB, sin credenciales:
 
 ```text
-Server=(localdb)\mssqllocaldb;Database=NovaTechDb;Trusted_Connection=True;MultipleActiveResultSets=true
+Server=(localdb)\mssqllocaldb;Database=NovaTechDb;Trusted_Connection=True
 ```
+
+No se activa `MultipleActiveResultSets`: la aplicación no abre dos lectores a la vez sobre la misma conexión, y con MARS activo EF Core desactiva los *savepoints* de las transacciones (advertencia `30004`), que la Parte 2 usa en el registro de ventas y cobros.
 
 Una cadena con usuario y contraseña (SQL Server o Docker) **nunca se guarda en el repositorio**. En desarrollo va en user-secrets y en otros entornos en una variable de entorno:
 

@@ -9,6 +9,8 @@ END;
 GO
 
 BEGIN TRANSACTION;
+GO
+
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261001011057_InitialCreate'
@@ -27,6 +29,7 @@ BEGIN
         CONSTRAINT [PK_Categorias] PRIMARY KEY ([Id])
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -53,6 +56,7 @@ BEGIN
         CONSTRAINT [CK_Clientes_LimiteCredito] CHECK ([LimiteCredito] >= 0)
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -72,6 +76,7 @@ BEGIN
         CONSTRAINT [PK_Roles] PRIMARY KEY ([Id])
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -100,6 +105,7 @@ BEGIN
         CONSTRAINT [FK_Productos_Categorias_CategoriaId] FOREIGN KEY ([CategoriaId]) REFERENCES [Categorias] ([Id]) ON DELETE NO ACTION
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -123,6 +129,7 @@ BEGIN
         CONSTRAINT [FK_Usuarios_Roles_RolId] FOREIGN KEY ([RolId]) REFERENCES [Roles] ([Id]) ON DELETE NO ACTION
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -149,6 +156,7 @@ BEGIN
         CONSTRAINT [FK_Inventarios_Productos_ProductoId] FOREIGN KEY ([ProductoId]) REFERENCES [Productos] ([Id]) ON DELETE NO ACTION
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -180,6 +188,7 @@ BEGIN
         CONSTRAINT [FK_Ventas_Usuarios_UsuarioId] FOREIGN KEY ([UsuarioId]) REFERENCES [Usuarios] ([Id]) ON DELETE NO ACTION
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -207,6 +216,7 @@ BEGIN
         CONSTRAINT [FK_DetalleVentas_Ventas_VentaId] FOREIGN KEY ([VentaId]) REFERENCES [Ventas] ([Id]) ON DELETE NO ACTION
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -233,6 +243,7 @@ BEGIN
         CONSTRAINT [FK_Facturas_Ventas_VentaId] FOREIGN KEY ([VentaId]) REFERENCES [Ventas] ([Id]) ON DELETE NO ACTION
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -260,6 +271,7 @@ BEGIN
         CONSTRAINT [FK_CuentasPorCobrar_Facturas_FacturaId] FOREIGN KEY ([FacturaId]) REFERENCES [Facturas] ([Id]) ON DELETE NO ACTION
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -268,6 +280,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE UNIQUE INDEX [IX_Categorias_Nombre] ON [Categorias] ([Nombre]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -276,6 +289,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_Clientes_NombreCompleto_Email_IsActive] ON [Clientes] ([NombreCompleto], [Email], [IsActive]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -284,6 +298,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE UNIQUE INDEX [IX_Clientes_NumeroDocumento] ON [Clientes] ([NumeroDocumento]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -292,6 +307,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_CuentasPorCobrar_ClienteId] ON [CuentasPorCobrar] ([ClienteId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -300,6 +316,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE UNIQUE INDEX [IX_CuentasPorCobrar_FacturaId] ON [CuentasPorCobrar] ([FacturaId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -308,6 +325,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_DetalleVentas_ProductoId] ON [DetalleVentas] ([ProductoId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -316,6 +334,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_DetalleVentas_VentaId] ON [DetalleVentas] ([VentaId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -324,6 +343,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE UNIQUE INDEX [IX_Facturas_NumeroFactura] ON [Facturas] ([NumeroFactura]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -332,6 +352,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE UNIQUE INDEX [IX_Facturas_VentaId] ON [Facturas] ([VentaId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -340,6 +361,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE UNIQUE INDEX [IX_Inventarios_ProductoId] ON [Inventarios] ([ProductoId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -348,6 +370,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_Productos_CategoriaId] ON [Productos] ([CategoriaId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -356,6 +379,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE UNIQUE INDEX [IX_Productos_CodigoSKU] ON [Productos] ([CodigoSKU]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -364,6 +388,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_Productos_Nombre_CategoriaId_IsActive] ON [Productos] ([Nombre], [CategoriaId], [IsActive]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -372,6 +397,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE UNIQUE INDEX [IX_Roles_Nombre] ON [Roles] ([Nombre]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -380,6 +406,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE UNIQUE INDEX [IX_Usuarios_Email] ON [Usuarios] ([Email]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -388,6 +415,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_Usuarios_RolId] ON [Usuarios] ([RolId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -396,6 +424,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_Ventas_ClienteId] ON [Ventas] ([ClienteId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -404,6 +433,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE UNIQUE INDEX [IX_Ventas_NumeroVenta] ON [Ventas] ([NumeroVenta]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -412,6 +442,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_Ventas_UsuarioId] ON [Ventas] ([UsuarioId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -419,8 +450,417 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261001011057_InitialCreate', N'10.0.12');
+    VALUES (N'20261001011057_InitialCreate', N'8.0.11');
 END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var0 sysname;
+    SELECT @var0 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Ventas]') AND [c].[name] = N'ModifiedBy');
+    IF @var0 IS NOT NULL EXEC(N'ALTER TABLE [Ventas] DROP CONSTRAINT [' + @var0 + '];');
+    ALTER TABLE [Ventas] ALTER COLUMN [ModifiedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var1 sysname;
+    SELECT @var1 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Ventas]') AND [c].[name] = N'CreatedBy');
+    IF @var1 IS NOT NULL EXEC(N'ALTER TABLE [Ventas] DROP CONSTRAINT [' + @var1 + '];');
+    ALTER TABLE [Ventas] ALTER COLUMN [CreatedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    ALTER TABLE [Ventas] ADD [ClaveOperacion] uniqueidentifier NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var2 sysname;
+    SELECT @var2 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Usuarios]') AND [c].[name] = N'ModifiedBy');
+    IF @var2 IS NOT NULL EXEC(N'ALTER TABLE [Usuarios] DROP CONSTRAINT [' + @var2 + '];');
+    ALTER TABLE [Usuarios] ALTER COLUMN [ModifiedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var3 sysname;
+    SELECT @var3 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Usuarios]') AND [c].[name] = N'CreatedBy');
+    IF @var3 IS NOT NULL EXEC(N'ALTER TABLE [Usuarios] DROP CONSTRAINT [' + @var3 + '];');
+    ALTER TABLE [Usuarios] ALTER COLUMN [CreatedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    ALTER TABLE [Usuarios] ADD [BloqueadoHastaUtc] datetime2 NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    ALTER TABLE [Usuarios] ADD [IntentosFallidos] int NOT NULL DEFAULT 0;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var4 sysname;
+    SELECT @var4 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Roles]') AND [c].[name] = N'ModifiedBy');
+    IF @var4 IS NOT NULL EXEC(N'ALTER TABLE [Roles] DROP CONSTRAINT [' + @var4 + '];');
+    ALTER TABLE [Roles] ALTER COLUMN [ModifiedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var5 sysname;
+    SELECT @var5 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Roles]') AND [c].[name] = N'CreatedBy');
+    IF @var5 IS NOT NULL EXEC(N'ALTER TABLE [Roles] DROP CONSTRAINT [' + @var5 + '];');
+    ALTER TABLE [Roles] ALTER COLUMN [CreatedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var6 sysname;
+    SELECT @var6 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Productos]') AND [c].[name] = N'ModifiedBy');
+    IF @var6 IS NOT NULL EXEC(N'ALTER TABLE [Productos] DROP CONSTRAINT [' + @var6 + '];');
+    ALTER TABLE [Productos] ALTER COLUMN [ModifiedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var7 sysname;
+    SELECT @var7 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Productos]') AND [c].[name] = N'CreatedBy');
+    IF @var7 IS NOT NULL EXEC(N'ALTER TABLE [Productos] DROP CONSTRAINT [' + @var7 + '];');
+    ALTER TABLE [Productos] ALTER COLUMN [CreatedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var8 sysname;
+    SELECT @var8 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Inventarios]') AND [c].[name] = N'ModifiedBy');
+    IF @var8 IS NOT NULL EXEC(N'ALTER TABLE [Inventarios] DROP CONSTRAINT [' + @var8 + '];');
+    ALTER TABLE [Inventarios] ALTER COLUMN [ModifiedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var9 sysname;
+    SELECT @var9 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Inventarios]') AND [c].[name] = N'CreatedBy');
+    IF @var9 IS NOT NULL EXEC(N'ALTER TABLE [Inventarios] DROP CONSTRAINT [' + @var9 + '];');
+    ALTER TABLE [Inventarios] ALTER COLUMN [CreatedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var10 sysname;
+    SELECT @var10 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Facturas]') AND [c].[name] = N'ModifiedBy');
+    IF @var10 IS NOT NULL EXEC(N'ALTER TABLE [Facturas] DROP CONSTRAINT [' + @var10 + '];');
+    ALTER TABLE [Facturas] ALTER COLUMN [ModifiedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var11 sysname;
+    SELECT @var11 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Facturas]') AND [c].[name] = N'CreatedBy');
+    IF @var11 IS NOT NULL EXEC(N'ALTER TABLE [Facturas] DROP CONSTRAINT [' + @var11 + '];');
+    ALTER TABLE [Facturas] ALTER COLUMN [CreatedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var12 sysname;
+    SELECT @var12 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[DetalleVentas]') AND [c].[name] = N'ModifiedBy');
+    IF @var12 IS NOT NULL EXEC(N'ALTER TABLE [DetalleVentas] DROP CONSTRAINT [' + @var12 + '];');
+    ALTER TABLE [DetalleVentas] ALTER COLUMN [ModifiedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var13 sysname;
+    SELECT @var13 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[DetalleVentas]') AND [c].[name] = N'CreatedBy');
+    IF @var13 IS NOT NULL EXEC(N'ALTER TABLE [DetalleVentas] DROP CONSTRAINT [' + @var13 + '];');
+    ALTER TABLE [DetalleVentas] ALTER COLUMN [CreatedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var14 sysname;
+    SELECT @var14 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[CuentasPorCobrar]') AND [c].[name] = N'ModifiedBy');
+    IF @var14 IS NOT NULL EXEC(N'ALTER TABLE [CuentasPorCobrar] DROP CONSTRAINT [' + @var14 + '];');
+    ALTER TABLE [CuentasPorCobrar] ALTER COLUMN [ModifiedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var15 sysname;
+    SELECT @var15 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[CuentasPorCobrar]') AND [c].[name] = N'CreatedBy');
+    IF @var15 IS NOT NULL EXEC(N'ALTER TABLE [CuentasPorCobrar] DROP CONSTRAINT [' + @var15 + '];');
+    ALTER TABLE [CuentasPorCobrar] ALTER COLUMN [CreatedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var16 sysname;
+    SELECT @var16 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Clientes]') AND [c].[name] = N'ModifiedBy');
+    IF @var16 IS NOT NULL EXEC(N'ALTER TABLE [Clientes] DROP CONSTRAINT [' + @var16 + '];');
+    ALTER TABLE [Clientes] ALTER COLUMN [ModifiedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var17 sysname;
+    SELECT @var17 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Clientes]') AND [c].[name] = N'CreatedBy');
+    IF @var17 IS NOT NULL EXEC(N'ALTER TABLE [Clientes] DROP CONSTRAINT [' + @var17 + '];');
+    ALTER TABLE [Clientes] ALTER COLUMN [CreatedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var18 sysname;
+    SELECT @var18 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Categorias]') AND [c].[name] = N'ModifiedBy');
+    IF @var18 IS NOT NULL EXEC(N'ALTER TABLE [Categorias] DROP CONSTRAINT [' + @var18 + '];');
+    ALTER TABLE [Categorias] ALTER COLUMN [ModifiedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    DECLARE @var19 sysname;
+    SELECT @var19 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Categorias]') AND [c].[name] = N'CreatedBy');
+    IF @var19 IS NOT NULL EXEC(N'ALTER TABLE [Categorias] DROP CONSTRAINT [' + @var19 + '];');
+    ALTER TABLE [Categorias] ALTER COLUMN [CreatedBy] nvarchar(256) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    CREATE TABLE [RegistrosAuditoria] (
+        [Id] int NOT NULL IDENTITY,
+        [FechaUtc] datetime2 NOT NULL DEFAULT (GETUTCDATE()),
+        [UsuarioId] int NULL,
+        [UsuarioNombre] nvarchar(256) NULL,
+        [Accion] nvarchar(60) NOT NULL,
+        [Entidad] nvarchar(60) NOT NULL,
+        [EntidadId] nvarchar(60) NULL,
+        [Detalle] nvarchar(1000) NULL,
+        [DireccionIp] nvarchar(45) NULL,
+        CONSTRAINT [PK_RegistrosAuditoria] PRIMARY KEY ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Ventas_ClaveOperacion] ON [Ventas] ([ClaveOperacion]) WHERE [ClaveOperacion] IS NOT NULL');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    CREATE INDEX [IX_Facturas_FechaEmision] ON [Facturas] ([FechaEmision]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Facturas_NCF] ON [Facturas] ([NCF]) WHERE [NCF] IS NOT NULL');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    CREATE INDEX [IX_RegistrosAuditoria_Entidad_EntidadId] ON [RegistrosAuditoria] ([Entidad], [EntidadId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    CREATE INDEX [IX_RegistrosAuditoria_FechaUtc] ON [RegistrosAuditoria] ([FechaUtc]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102134421_Parte2_SeguridadVentasAuditoria'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261102134421_Parte2_SeguridadVentasAuditoria', N'8.0.11');
+END;
+GO
 
 COMMIT;
 GO

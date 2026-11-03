@@ -64,12 +64,12 @@ De acuerdo con las especificaciones oficiales de la materia ISO-720, a continuac
 * [x] **6. Código Fuente de la Aplicación ASP.NET Core 10:**
   * Solución C# compilable sin errores, con inyección de dependencias y migraciones listas para ejecutar.
   * `src/NovaTech.slnx` compila con 0 errores y 0 advertencias. Incluye la migración `InitialCreate` y el script idempotente [`docs/script.sql`](script.sql), y toda la suite de pruebas pasa. La matriz de la sección 1 se ejecutó contra LocalDB y los 11 casos quedaron aprobados.
-* [ ] **7. Documento Técnico Consolidado (PDF / Word):**
-  * Compilación estructurada de los documentos técnicos para entrega al docente.
-* [ ] **8. Evidencias de Ejecución y Pruebas Funcionales:**
-  * Capturas de pantalla de cada CRUD (Crear, Listar, Modificar, Desactivar) y demostración de búsquedas con filtros.
-* [ ] **9. Presentación Corta y Guión de Demostración:**
-  * Diapositivas ejecutivas y guión de defensa técnica del equipo ante el docente.
+* [x] **7. Documento Técnico Consolidado (PDF / Word):**
+  * Compilación estructurada de los documentos técnicos para entrega al docente: [`entregables/Documento_Tecnico_NovaTech_ISO720.docx`](entregables/Documento_Tecnico_NovaTech_ISO720.docx). Incluye portada UNAPEC, equipo y roles, los documentos 01 a 07, conclusiones y el anexo de evidencias.
+* [x] **8. Evidencias de Ejecución y Pruebas Funcionales:**
+  * Capturas de pantalla de cada CRUD (Crear, Listar, Modificar, Desactivar) y demostración de búsquedas con filtros en [`evidencias/`](evidencias/), tomadas el 01/10/2026 y comentadas en el Anexo A del documento técnico. El `PasswordHash` del TC-10 está en `evidencias/43_usuarios_passwordhash_TC10.txt`.
+* [x] **9. Presentación Corta y Guión de Demostración:**
+  * Diapositivas ejecutivas en [`entregables/Presentacion_NovaTech_ISO720.pptx`](entregables/Presentacion_NovaTech_ISO720.pptx) y guión de defensa por rol en [`entregables/Guion_Demostracion_NovaTech.md`](entregables/Guion_Demostracion_NovaTech.md).
 
 ---
 

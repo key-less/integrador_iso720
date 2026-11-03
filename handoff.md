@@ -1,21 +1,38 @@
+# Project Handoff — NovaTech (ISO720 Integrador, Parte 2)
+
+## Parte 2 (2026-11-03) — estado
+
+- **Código completo y probado**: 398 pruebas verdes en net8.0 **y** net10.0 (el SDK 10.0.303 ya está instalado; `global.json` fija 8.0.100 con `latestFeature`, así que para net10.0 hay que usar un `global.json` temporal con 10.0.100). Build sin advertencias, `dotnet format --verify-no-changes` limpio, sin paquetes vulnerables.
+- **Docs**: `docs/08`, `docs/09` (TC-12..TC-46), `docs/INSTRUCCIONES_APERTURA.md` §7 (datos de demostración). Entregables generados con `_generador/build_doc_parte2.js` (informe, con Anexo A de evidencias) y `_generador/build_deck_parte2.js` (`Presentacion_Parte2_NovaTech_ISO720.pptx`, 13 diapositivas con notas por presentador).
+- **Evidencias**: `docs/evidencias/60`-`86` (dashboards por rol, venta, factura, cobro parcial, inventario, 4 reportes, matriz de permisos, acceso denegado, PDF/Excel exportados).
+- **Datos de demostración**: `Seed/DatosDemoSeeder.cs`, activado por `DatosDemo:Habilitar` + `DatosDemo:PasswordUsuarios` (user-secrets; `scripts/setup-dev.ps1 -DatosDemo`). Crea usuarios por rol, ~40 ventas retrofechadas en 90 días pasando por `VentaService`/`FacturacionService`, cobros y dos productos bajo el mínimo. Solo corre si hay ≤ 5 ventas. En esta máquina está activo y la base `NovaTechDb` se recreó con esos datos.
+- **Migración**: `Parte2_SeguridadVentasAuditoria` (aplicada en LocalDB; `docs/script.sql` regenerado).
+- **Decisión**: se mantuvo cookie + PBKDF2 (no Identity); se agregó bloqueo de cuenta, RBAC por permisos (`MatrizPermisos`), auditoría automática y `RegistrosAuditoria`.
+- **Correcciones de la revisión del 2026-11-03**: menú, dashboard y listados de la Parte 1 ahora respetan permisos (antes Almacén/Facturación/Vendedor veían enlaces que daban Acceso denegado; `MenuPorRolTests`); dashboard con indicadores de la Parte 2 (`DashboardIndicadoresTests`); enums con texto legible (`EnumTexto.Texto()` + `[Display]`); `venta.js` ya no marca errores al abrir y detecta crédito por valor, no por texto; `asp-append-version` en JS/CSS locales (había caché de JS viejo); sin MARS en la cadena de conexión (desactivaba los savepoints); `System.Security.Cryptography.Pkcs` 10.0.14 fijado en net10.0; favicon.
+- **SQLite vs SQL Server**: SQLite no suma ni ordena `decimal` en SQL; las agregaciones monetarias se hacen en memoria (ver `VentaService`, `ReporteService`, `DashboardService`). No reintroducir `Sum`/`OrderBy` sobre decimales en consultas que corran en las pruebas.
+- **Ajustar a gusto del equipo** (`NovaTech.Application/Validation/PoliticaVentas.cs`): descuento máximo por rol y regla de crédito.
+
 # Project Handoff — NovaTech (ISO720 Integrador, Parte 1)
 
 Stack: ASP.NET Core 10 MVC, EF Core 10.0.12 (SQL Server / LocalDB), xUnit 2.9 + FluentAssertions 7.2.
-Layout: `src/NovaTech.{Domain,Application,Infrastructure,Web,Tests}`, solution `src/NovaTech.slnx`. Docs live in `docs/` (01-07, `script.sql`, `roles/`).
+Layout: `src/NovaTech.{Domain,Application,Infrastructure,Web,Tests}`. Two solution files hold the same 5 projects: `NovaTech.sln` at the repo root (classic format, opens in Visual Studio 2017-2026 — this is the one to hand to teammates) and `src/NovaTech.slnx` (XML format, Visual Studio 2026 / CLI only). Docs live in `docs/` (01-07, `script.sql`, `roles/`).
 User decisions (binding): LocalDB; keep the Application → Infrastructure dependency (do not invert); minimal cookie auth in Parte 1 (Identity in Parte 2); FluentAssertions 7.x; enums stored as strings; admin seed credentials only from configuration/user-secrets; docs follow the code.
 
 ## Current State
 
 - **Parte 1 code is complete (deliverable 6 done).** Plan steps 1-9 are finished. What remains are deliverables 7-9 (consolidated document, screenshots, presentation) and Parte 2.
-- **Build**: `dotnet build src/NovaTech.slnx --no-incremental` → 0 errors, 0 warnings.
-- **Tests**: `dotnet test src/NovaTech.slnx` → **331 passed, 0 failed**. Services, validation and model tests run on SQLite in-memory, so unique indexes, FKs and CHECKs are enforced. HTTP integration tests use `WebApplicationFactory` (`Tests/Integracion`). Test names carry the `docs/07` TC id (`TC01_…` to `TC11_…`).
+- **Build**: `dotnet build NovaTech.sln --no-incremental` → 0 errors, 0 warnings, for both target frameworks. The projects multi-target `net8.0;net10.0` (`src/Directory.Build.props`) so the solution also opens in Visual Studio 2022; see `docs/INSTRUCCIONES_APERTURA.md`.
+- **Tests**: `dotnet test NovaTech.sln` → **331 passed, 0 failed on each target framework** (662 total; pass `--framework net8.0` or `net10.0` to run just one). Services, validation and model tests run on SQLite in-memory, so unique indexes, FKs and CHECKs are enforced. HTTP integration tests use `WebApplicationFactory` (`Tests/Integracion`). Test names carry the `docs/07` TC id (`TC01_…` to `TC11_…`).
 - **Functional matrix (`docs/07` §1)**: on 2026-10-01, TC-01 to TC-11 were run over HTTP against LocalDB (curl with cookie jar + antiforgery token, results cross-checked with `sqlcmd`). **All 11 are Aprobado.** Evidence is in `docs/07` §1.2, and checklist item 6 is ticked.
-- **Formatting**: `dotnet format src/NovaTech.slnx --verify-no-changes` is clean for whitespace, style and analyzers at default severity. `.editorconfig` sits at the repo root.
+- **Formatting**: `dotnet format NovaTech.sln --verify-no-changes` is clean for whitespace, style and analyzers at default severity. `.editorconfig` sits at the repo root.
 - **Dependencies**: `dotnet list package --vulnerable --include-transitive` → no vulnerable packages. `--deprecated` flags only `xunit 2.9.3` (Legacy; the successor is `xunit.v3`).
 - **Database**: migration `InitialCreate`; `has-pending-model-changes` → none. `docs/script.sql` matches a freshly generated idempotent script. In Development, `Program.cs` runs `MigrateAsync()`, `DbInitializer.SeedAsync()` and `AdminSeeder.SeedAsync()`.
 - **LocalDB instance (repaired 2026-10-01)**: `(localdb)\MSSQLLocalDB` now runs on SQL Server 2025 LocalDB 17.0.1000.7, and `appsettings.json` works as-is with no overrides. `NovaTechDb` was created fresh with `database update` (clean seed, no TC run data). The temporary instance `(localdb)\NovaTech` was dropped and deleted.
-- **Admin login**: `Seed:AdminEmail` = `admin@novatech.com`. `Seed:AdminPassword` is a random, policy-compliant value stored in user-secrets on this machine; read it with `dotnet user-secrets list --project src/NovaTech.Web`. On a new machine, run `scripts/setup-dev.ps1` (see How to run).
-- **Git**: only the original docs commit exists. `src/`, `handoff.md`, `.editorconfig`, `docs/script.sql` and the doc edits are uncommitted (no commit by instruction).
+- **Admin login**: `Seed:AdminEmail` = `admin@novatech.com`, `Seed:AdminPassword` = `NovaTech#2026` (shared team dev credential, documented in `docs/INSTRUCCIONES_APERTURA.md` §7). It lives in user-secrets on each machine, never in the repo; read it with `dotnet user-secrets list --project src/NovaTech.Web`. On a new machine, run `scripts/setup-dev.ps1` (see How to run).
+- **Git**: 8 commits exist (docs foundation, solution setup, data, application, web, tests, docs alignment, setup script). Uncommitted: `docs/evidencias/`, `docs/entregables/`, the checklist edit in `docs/07` and this file. `git status` also lists `src/NovaTech.Domain/Enums/TipoMovimientoInventario.cs` and `src/NovaTech.Web/Views/{Facturacion,Inventario,Reportes,Ventas}/` as untracked, although S6 below says they were removed; check whether they are leftovers before committing. The nested `ISO720_Integrador/ISO720_Integrador/` folder is an untracked copy.
+- **Deliverables 7-9 (done 2026-10-01)**: `docs/entregables/Documento_Tecnico_NovaTech_ISO720.docx` (57 pages; the table of contents is a Word field, so accept the "update fields" prompt on open), `Presentacion_NovaTech_ISO720.pptx` (12 slides, speaker notes per presenter) and `Guion_Demostracion_NovaTech.md`. Screenshots are in `docs/evidencias/` (34 files, including `43_usuarios_passwordhash_TC10.txt`). Checklist items 7-9 in `docs/07` are ticked.
+- **Team (group work)**: Yessel Encarnacion (A00117375) leads. The role assignment of the others is a proposal that still needs the team's confirmation: Emmanuel Tejeda (A00117713) Front-End, Saul Enrique (A00117028) Back-End, Jose Vasquez (A00115558) database, Kevin De Los Santos (A00116290) testing and Railinzon Amansio (A00113580) documentation, the last two sharing role 5. Professor: Arnaldo Abreu. Change the `EQUIPO` array in the document generator and the `team` array in the deck generator (both live in the session scratchpad, not in the repo) and in the guion table if it changes.
+- **This machine (2026-10-01)**: the .NET runtime `Microsoft.NETCore.App 10.0.12` had disappeared and `dotnet test` aborted; it was reinstalled with `winget install Microsoft.DotNet.Runtime.10 --version 10.0.12`. User-secrets were empty, so `scripts/setup-dev.ps1 -GenerarPassword -OmitirBaseDatos` generated a new admin password (read it with `dotnet user-secrets list --project src/NovaTech.Web`). `NovaTechDb` was dropped and recreated with `database update` after the screenshots, so it is migrated but unseeded until the app starts once.
 
 ### How to run (local)
 First time on a machine (PowerShell). The script stores the admin credentials in user-secrets (sent over stdin, never on the command line or in the repo), starts `MSSQLLocalDB` and applies migrations:
@@ -23,12 +40,14 @@ First time on a machine (PowerShell). The script stores the admin credentials in
 ./scripts/setup-dev.ps1                  # prompts for the admin password (hidden input, policy-checked)
 ./scripts/setup-dev.ps1 -GenerarPassword # generates a 20-char compliant password and shows it once
 ./scripts/setup-dev.ps1 -OmitirBaseDatos # credentials only
+./scripts/setup-dev.ps1 -Framework net10.0 # run migrations on net10.0 instead of the net8.0 default
 ```
 Every run after that:
 ```bash
-dotnet run --project src/NovaTech.Web --launch-profile https   # https://localhost:7180
+# --framework is now required: the project multi-targets net8.0 and net10.0.
+dotnet run --project src/NovaTech.Web --framework net8.0 --launch-profile https   # https://localhost:7180
 ```
-`AdminSeeder` creates the admin only when that email does not exist yet, so changing the secret later does not change the password of an existing admin. To reset it, `dotnet ef database drop -f -p src/NovaTech.Infrastructure -s src/NovaTech.Web`, then run the app again.
+`AdminSeeder` creates the admin only when that email does not exist yet, so changing the secret later does not change the password of an existing admin. To reset it, `dotnet ef database drop -f -p src/NovaTech.Infrastructure -s src/NovaTech.Web --framework net8.0`, then run the app again.
 Stop the app before building again: a running `NovaTech.Web.exe` locks `bin/` and breaks the next build.
 
 ## Failures & Root Causes
@@ -126,12 +145,10 @@ Stop the app before building again: a running `NovaTech.Web.exe` locks `bin/` an
 
 ## Next Steps
 
-1. **Before the demo**: reset the DB (`dotnet ef database drop -f -p src/NovaTech.Infrastructure -s src/NovaTech.Web`, then `database update`) so the seed is pristine. Optionally repair `MSSQLLocalDB` (install SQL Server 2025 Express LocalDB, or recreate the instance and re-attach `VerticeGestion.mdf`) so that `appsettings.json` works without the override.
-2. **Commit**: `git add src/ handoff.md .editorconfig docs/ .gitignore` as atomic commits, which were not made by instruction.
-3. **Deliverable 7, consolidated document (PDF/Word)**: UNAPEC cover; merge `docs/01-07`; export the Mermaid MER and architecture diagrams as images; add the TC matrix with the §1.2 evidence and conclusions.
-4. **Deliverable 8, execution evidence**: screenshots of each CRUD (Create, List, Edit, Deactivate) for Clientes, Productos, Categorías and Usuarios; searches with filters (TC-07, TC-08); the TC-02/03/06/09 error messages; the TC-11 page; login and the Administración menu by role; and the `PasswordHash` in SSMS (TC-10).
-5. **Deliverable 9, presentation and demo script**: executive slides plus a per-role defense script (`docs/roles/*`), following the golden path above.
-6. **Parte 2**:
+1. **Before the demo**: reset the DB (`dotnet ef database drop -f -p src/NovaTech.Infrastructure -s src/NovaTech.Web`, then `database update`) so the seed is pristine. The `MSSQLLocalDB` repair is already done.
+2. **Commit**: the new `docs/evidencias/`, `docs/entregables/` and edits as atomic commits, after deciding what to do with the untracked leftovers listed under Git.
+3. **Pending polish on deliverables 7-9**: replace `[LOGO UNAPEC]` on the cover with the real logo image; confirm the role assignment; decide whether the docs should say "Tecnología Open Source II" (as the cover does, per the team) or keep "Tecnologías Propietarias y Open Source II" (as `docs/01` and `docs/roles/*` do); export the .docx to PDF from Word after updating the table of contents; rehearse the demo with the guion.
+4. **Parte 2**:
    - Security: ASP.NET Core Identity (lockout, password reset, roles/claims, 2FA), replacing the custom cookie auth and keeping `PasswordHasher` compatibility, or forcing a reset on migration.
    - Auditing: fill `CreatedBy`/`ModifiedBy`.
    - Transactions: sales with atomic inventory updates (add an inventory-movement type when movements are modeled), invoicing, accounts receivable.
