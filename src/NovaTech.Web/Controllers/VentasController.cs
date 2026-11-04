@@ -60,4 +60,15 @@ public class VentasController : Controller
         ViewBag.Formulario = await _ventas.ObtenerFormularioAsync();
         return View(model);
     }
+
+    [Authorize(Policy = Permisos.VentasAnular)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Anular(int id, string? motivo)
+    {
+        var resultado = await _ventas.AnularAsync(id, motivo ?? string.Empty);
+        TempData[resultado.Exito ? "Success" : "Error"] = resultado.Mensaje;
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
 }

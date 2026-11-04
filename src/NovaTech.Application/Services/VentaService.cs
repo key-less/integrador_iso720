@@ -252,6 +252,104 @@ public class VentaService : IVentaService
         return new ResultadoVenta(true, $"Venta {venta.NumeroVenta} registrada y facturada ({factura.NumeroFactura}).", venta.Id, venta.NumeroVenta, factura.NumeroFactura);
     }
 
+    public async Task<ResultadoVenta> AnularAsync(int id, string motivo)
+    {
+        motivo = motivo?.Trim() ?? string.Empty;
+        if (motivo.Length is 0 or > 200) return new ResultadoVenta(false, "El motivo de la anulación es obligatorio (máximo 200 caracteres).");
+
+        var venta = await _context.Ventas
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .AlcanceDeVentas(_usuario)
+            .Where(v => v.Id == id)
+            .Select(v => new
+            {
+                v.Id,
+                v.NumeroVenta,
+                v.EstadoVenta,
+                NumeroFactura = v.Factura != null ? v.Factura.NumeroFactura : null,
+                Lineas = v.Detalles.Select(d => new { d.ProductoId, d.Cantidad }).ToList()
+            })
+            .FirstOrDefaultAsync();
+
+        if (venta is null) return new ResultadoVenta(false, "La venta no existe.");
+        if (venta.EstadoVenta == EstadoVenta.Anulada) return new ResultadoVenta(false, $"La venta {venta.NumeroVenta} ya estaba anulada.");
+
+        var cuenta = await _context.CuentasPorCobrar
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(c => c.Factura.VentaId == id)
+            .Select(c => new { c.Id, c.UltimoPago })
+            .FirstOrDefaultAsync();
+
+        const string mensajeConCobros = "La venta tiene cobros registrados y no se puede anular; primero debe resolverse el dinero recibido.";
+        if (cuenta?.UltimoPago is not null) return new ResultadoVenta(false, mensajeConCobros);
+
+        await using var transaccion = await _context.Database.BeginTransactionAsync();
+        var ahora = DateTime.UtcNow;
+
+        // UPDATE condicionado: de dos anulaciones simultáneas solo una afecta la fila y devuelve el inventario.
+        var filas = await _context.Ventas
+            .IgnoreQueryFilters()
+            .Where(v => v.Id == id && v.EstadoVenta != EstadoVenta.Anulada)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(v => v.EstadoVenta, EstadoVenta.Anulada)
+                .SetProperty(v => v.ModifiedAt, ahora)
+                .SetProperty(v => v.ModifiedBy, _usuario.Nombre));
+
+        if (filas == 0)
+        {
+            await transaccion.RollbackAsync();
+            return new ResultadoVenta(false, $"La venta {venta.NumeroVenta} ya estaba anulada.");
+        }
+
+        await _context.Facturas
+            .IgnoreQueryFilters()
+            .Where(f => f.VentaId == id)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(f => f.EstadoFactura, EstadoFactura.Anulada)
+                .SetProperty(f => f.ModifiedAt, ahora)
+                .SetProperty(f => f.ModifiedBy, _usuario.Nombre));
+
+        if (cuenta is not null)
+        {
+            // Sin cobros previos (condición repetida en el UPDATE por si entra uno ahora): el saldo deja de contar para el crédito del cliente.
+            var cuentas = await _context.CuentasPorCobrar
+                .IgnoreQueryFilters()
+                .Where(c => c.Id == cuenta.Id && c.UltimoPago == null)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(c => c.SaldoPendiente, 0m)
+                    .SetProperty(c => c.EstadoCuenta, EstadoCuenta.Saldada)
+                    .SetProperty(c => c.ModifiedAt, ahora)
+                    .SetProperty(c => c.ModifiedBy, _usuario.Nombre));
+
+            if (cuentas == 0)
+            {
+                await transaccion.RollbackAsync();
+                return new ResultadoVenta(false, mensajeConCobros);
+            }
+        }
+
+        foreach (var linea in venta.Lineas.OrderBy(l => l.ProductoId))
+        {
+            var cantidad = linea.Cantidad;
+            await _context.Inventarios
+                .Where(i => i.ProductoId == linea.ProductoId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(i => i.CantidadStock, i => i.CantidadStock + cantidad)
+                    .SetProperty(i => i.UltimaActualizacion, ahora)
+                    .SetProperty(i => i.ModifiedAt, ahora)
+                    .SetProperty(i => i.ModifiedBy, _usuario.Nombre));
+        }
+
+        _context.RegistrosAuditoria.Add(AuditoriaService.Crear(_usuario, "VentaAnulada", nameof(Venta), venta.NumeroVenta,
+            $"Factura {venta.NumeroFactura}, {venta.Lineas.Sum(l => l.Cantidad)} unidad(es) devueltas al inventario. Motivo: {motivo}"));
+        await _context.SaveChangesAsync();
+        await transaccion.CommitAsync();
+
+        return new ResultadoVenta(true, $"Venta {venta.NumeroVenta} anulada; el inventario fue devuelto.", venta.Id, venta.NumeroVenta, venta.NumeroFactura);
+    }
+
     private DetalleVenta CalcularLinea(VentaLineaViewModel linea, Producto producto)
     {
         var bruto = Redondear(linea.Cantidad * producto.PrecioUnitario);

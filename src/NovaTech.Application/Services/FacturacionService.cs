@@ -113,7 +113,7 @@ public class FacturacionService : IFacturacionService
     {
         await ActualizarEstadosAsync();
 
-        var query = _context.CuentasPorCobrar.IgnoreQueryFilters().AsNoTracking().AsQueryable();
+        var query = _context.CuentasPorCobrar.IgnoreQueryFilters().AsNoTracking().Where(c => c.Factura.EstadoFactura != EstadoFactura.Anulada);
         if (filtro.ClienteId is { } clienteId) query = query.Where(c => c.ClienteId == clienteId);
         if (filtro.Estado is { } estado) query = query.Where(c => c.EstadoCuenta == estado);
 

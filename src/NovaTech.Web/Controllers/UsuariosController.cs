@@ -135,6 +135,36 @@ public class UsuariosController : Controller
         return RedirectToAction(nameof(Details), new { id });
     }
 
+    public async Task<IActionResult> RestablecerPassword(int id)
+    {
+        var detalle = await _usuarioService.GetDetalleAsync(id);
+        if (detalle == null) return NotFound();
+
+        return View(new RestablecerPasswordViewModel { Id = id, NombreUsuario = detalle.NombreCompleto });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RestablecerPassword(RestablecerPasswordViewModel model)
+    {
+        if (ModelState.IsValid)
+        {
+            var result = await _usuarioService.RestablecerPasswordAsync(model.Id, model.PasswordNueva);
+            if (result.Success)
+            {
+                TempData["Success"] = result.Message;
+                return RedirectToAction(nameof(Details), new { id = model.Id });
+            }
+
+            ModelState.AddModelError(string.Empty, result.Message);
+        }
+
+        var detalle = await _usuarioService.GetDetalleAsync(model.Id);
+        if (detalle == null) return NotFound();
+
+        return View(new RestablecerPasswordViewModel { Id = model.Id, NombreUsuario = detalle.NombreCompleto });
+    }
+
     private async Task PopulateRolesDropdown(UsuarioCreateViewModel model)
     {
         model.Roles = await RolesAsync(model.RolId);

@@ -11,6 +11,9 @@
                 <i class="bi bi-unlock me-1"></i> Desbloquear cuenta
             </button>
         </form>
+        <a asp-action="RestablecerPassword" asp-route-id="@Model.Id" class="btn btn-outline-secondary shadow-sm">
+            <i class="bi bi-key me-1"></i> Restablecer contraseña
+        </a>
         <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary shadow-sm">
             <i class="bi bi-pencil me-1"></i> Editar
         </a>

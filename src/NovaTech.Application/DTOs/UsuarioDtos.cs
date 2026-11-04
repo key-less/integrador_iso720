@@ -65,6 +65,40 @@ public class UsuarioEditViewModel
     public SelectList? Roles { get; set; }
 }
 
+public class CambiarPasswordViewModel
+{
+    [Display(Name = "Contraseña actual")]
+    [Required(ErrorMessage = "La contraseña actual es obligatoria")]
+    public string PasswordActual { get; set; } = string.Empty;
+
+    [Display(Name = "Contraseña nueva")]
+    [Required(ErrorMessage = "La contraseña nueva es obligatoria")]
+    [PasswordPolicy]
+    public string PasswordNueva { get; set; } = string.Empty;
+
+    [Display(Name = "Confirmar contraseña nueva")]
+    [Required(ErrorMessage = "Debe confirmar la contraseña")]
+    [Compare(nameof(PasswordNueva), ErrorMessage = "Las contraseñas no coinciden")]
+    public string ConfirmarPassword { get; set; } = string.Empty;
+}
+
+public class RestablecerPasswordViewModel
+{
+    public int Id { get; set; }
+
+    public string? NombreUsuario { get; set; }
+
+    [Display(Name = "Contraseña nueva")]
+    [Required(ErrorMessage = "La contraseña nueva es obligatoria")]
+    [PasswordPolicy]
+    public string PasswordNueva { get; set; } = string.Empty;
+
+    [Display(Name = "Confirmar contraseña nueva")]
+    [Required(ErrorMessage = "Debe confirmar la contraseña")]
+    [Compare(nameof(PasswordNueva), ErrorMessage = "Las contraseñas no coinciden")]
+    public string ConfirmarPassword { get; set; } = string.Empty;
+}
+
 public record UsuarioListItemDto(
     int Id,
     string NombreCompleto,

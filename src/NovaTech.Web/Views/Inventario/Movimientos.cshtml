@@ -1,0 +1,37 @@
+@model ResultadoPaginado<MovimientoListItemDto>
+@{
+    ViewData["Title"] = "Movimientos de Bodega";
+    string Etiqueta(string accion) => accion switch
+    {
+        "EntradaInventario" => "Entrada",
+        "SalidaInventario" => "Salida",
+        "VentaRegistrada" => "Venta",
+        "VentaAnulada" => "Anulación de venta",
+        _ => accion
+    };
+}
+
+<h2 class="h3 mb-2 text-gray-800">Movimientos de Bodega</h2>
+<p class="text-muted">Entradas, salidas, ventas y anulaciones, con el usuario que las registró. Para registrar una entrada o salida, use el botón <i class="bi bi-arrow-left-right" aria-hidden="true"></i> de cada producto en Control de Existencias.</p>
+
+<div class="card shadow mb-4">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead><tr><th>Fecha</th><th>Tipo</th><th>Usuario</th><th>Detalle</th></tr></thead>
+                <tbody>
+                @foreach (var m in Model.Items)
+                {
+                    <tr>
+                        <td class="text-nowrap">@NovaTech.Application.Services.HoraDominicana.DesdeUtc(m.FechaUtc).ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@Etiqueta(m.Accion)</td>
+                        <td>@m.Usuario</td>
+                        <td>@m.Detalle</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_PaginadorQuery" model="(Model.PaginaActual, Model.TotalPaginas, Model.TotalRegistros)" />
+    </div>
+</div>

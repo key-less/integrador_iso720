@@ -20,10 +20,12 @@ public static class Permisos
     public const string CategoriasGestionar = "Categorias.Gestionar";
 
     public const string InventarioVer = "Inventario.Ver";
+    public const string InventarioGestionar = "Inventario.Gestionar";
 
     public const string VentasCrear = "Ventas.Crear";
     public const string VentasVerPropias = "Ventas.VerPropias";
     public const string VentasVerTodas = "Ventas.VerTodas";
+    public const string VentasAnular = "Ventas.Anular";
 
     public const string FacturacionVer = "Facturacion.Ver";
     public const string FacturacionCobrar = "Facturacion.Cobrar";
@@ -42,8 +44,8 @@ public static class Permisos
         ClientesVer, ClientesCrear, ClientesEditar, ClientesDesactivar,
         ProductosVer, ProductosCrear, ProductosEditar, ProductosDesactivar,
         CategoriasVer, CategoriasGestionar,
-        InventarioVer,
-        VentasCrear, VentasVerPropias, VentasVerTodas,
+        InventarioVer, InventarioGestionar,
+        VentasCrear, VentasVerPropias, VentasVerTodas, VentasAnular,
         FacturacionVer, FacturacionCobrar,
         ReporteVentas, ReporteInventario, ReporteProductosVendidos, ReporteCuentasPorCobrar, ReportesExportar,
         UsuariosGestionar, RolesVer

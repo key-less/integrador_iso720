@@ -24,11 +24,6 @@ public static class ModulosProximamente
         "Consulta del uso del límite de crédito y los saldos de cada cliente a partir de sus ventas a crédito.",
         "bi-clock-history", Parte2);
 
-    public static readonly ModuloProximamente MovimientosBodega = new(
-        "movimientos-bodega", "Movimientos de Bodega", "Inventario",
-        "Registro de entradas, salidas y ajustes de inventario con trazabilidad por usuario.",
-        "bi-arrow-left-right", Parte2);
-
     public static readonly ModuloProximamente ParametrosSistema = new(
         "parametros-sistema", "Parámetros del Sistema", "Administración",
         "Configuración general: impuestos, secuencias de NCF y datos de la empresa.",
@@ -36,7 +31,7 @@ public static class ModulosProximamente
 
     public static IReadOnlyList<ModuloProximamente> Todos { get; } =
     [
-        HistorialCreditos, MovimientosBodega, ParametrosSistema
+        HistorialCreditos, ParametrosSistema
     ];
 
     public static ModuloProximamente? Buscar(string? slug) =>

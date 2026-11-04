@@ -296,7 +296,7 @@ public class ReporteService : IReporteService
     public async Task<ReporteTabular> CuentasPorCobrarAsync(ReporteCuentasPorCobrarFiltro filtro)
     {
         var hoy = HoraDominicana.Hoy();
-        var query = _context.CuentasPorCobrar.IgnoreQueryFilters().AsNoTracking().AsQueryable();
+        var query = _context.CuentasPorCobrar.IgnoreQueryFilters().AsNoTracking().Where(c => c.Factura.EstadoFactura != EstadoFactura.Anulada);
 
         if (filtro.Desde is { } desde) { var inicio = HoraDominicana.InicioUtc(desde); query = query.Where(c => c.Factura.FechaEmision >= inicio); }
         if (filtro.Hasta is { } hasta) { var fin = HoraDominicana.FinExclusivoUtc(hasta); query = query.Where(c => c.Factura.FechaEmision < fin); }

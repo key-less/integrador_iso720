@@ -14,4 +14,6 @@ public interface IUsuarioService
     Task<UsuarioAutenticadoDto?> ObtenerSesionActivaAsync(int id);
     Task<bool> EstaBloqueadoAsync(string email);
     Task<(bool Success, string Message)> DesbloquearAsync(int id);
+    Task<(bool Success, string Message)> CambiarPasswordAsync(int id, string actual, string nueva);
+    Task<(bool Success, string Message)> RestablecerPasswordAsync(int id, string nueva);
 }

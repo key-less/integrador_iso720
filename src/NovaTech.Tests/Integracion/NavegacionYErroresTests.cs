@@ -15,8 +15,7 @@ public partial class NavegacionYErroresTests : IClassFixture<NovaTechWebFactory>
 
     public static TheoryData<string> ModulosOperativos => new()
     {
-        "historial-creditos",
-        "movimientos-bodega"
+        "historial-creditos"
     };
 
     public static TheoryData<string> ModulosAdministracion => new() { "parametros-sistema" };

@@ -241,6 +241,49 @@ public class UsuarioService : IUsuarioService
         return filas == 0 ? (false, "Usuario no encontrado.") : (true, "Cuenta desbloqueada.");
     }
 
+    public async Task<(bool Success, string Message)> CambiarPasswordAsync(int id, string actual, string nueva)
+    {
+        if (!PasswordPolicy.Cumple(nueva)) return (false, PasswordPolicy.Mensaje);
+        if (actual == nueva) return (false, "La contraseña nueva debe ser distinta de la actual.");
+
+        var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Id == id);
+        if (usuario == null) return (false, "Usuario no encontrado.");
+
+        var ahora = DateTime.UtcNow;
+        if (usuario.BloqueadoHastaUtc > ahora) return (false, "La cuenta está bloqueada temporalmente por intentos fallidos.");
+
+        if (!_passwordHasher.VerifyPassword(usuario.PasswordHash, actual))
+        {
+            // Cuenta como intento fallido: una sesión robada no debe poder probar claves sin límite.
+            await RegistrarIntentoFallidoAsync(id, usuario.IntentosFallidos, ahora);
+            return (false, "La contraseña actual es incorrecta.");
+        }
+
+        AsignarPassword(usuario, nueva, ahora);
+        await _context.SaveChangesAsync();
+        return (true, "Contraseña actualizada.");
+    }
+
+    public async Task<(bool Success, string Message)> RestablecerPasswordAsync(int id, string nueva)
+    {
+        if (!PasswordPolicy.Cumple(nueva)) return (false, PasswordPolicy.Mensaje);
+
+        var usuario = await TodosLosUsuarios.FirstOrDefaultAsync(u => u.Id == id);
+        if (usuario == null) return (false, "Usuario no encontrado.");
+
+        AsignarPassword(usuario, nueva, DateTime.UtcNow);
+        await _context.SaveChangesAsync();
+        return (true, "Contraseña restablecida. El usuario ya puede entrar con la clave nueva.");
+    }
+
+    private void AsignarPassword(Usuario usuario, string nueva, DateTime ahora)
+    {
+        usuario.PasswordHash = _passwordHasher.HashPassword(nueva);
+        usuario.IntentosFallidos = 0;
+        usuario.BloqueadoHastaUtc = null;
+        usuario.ModifiedAt = ahora;
+    }
+
     public async Task<UsuarioAutenticadoDto?> ObtenerSesionActivaAsync(int id) =>
         await UsuariosConAcceso
             .Where(u => u.Id == id)

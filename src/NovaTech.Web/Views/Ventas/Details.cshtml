@@ -1,6 +1,10 @@
 @model VentaDetalleDto
+@using NovaTech.Domain.Constants
+@using NovaTech.Domain.Enums
+@using NovaTech.Web.Security
 @{
     ViewData["Title"] = "Detalle de Venta";
+    var anulada = Model.EstadoVenta == EstadoVenta.Anulada;
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
@@ -20,7 +24,7 @@
             <dt class="col-md-3 text-muted">Cliente</dt><dd class="col-md-9">@Model.Cliente (@Model.DocumentoCliente)</dd>
             <dt class="col-md-3 text-muted">Vendedor</dt><dd class="col-md-9">@Model.Vendedor</dd>
             <dt class="col-md-3 text-muted">Fecha</dt><dd class="col-md-9">@NovaTech.Application.Services.HoraDominicana.DesdeUtc(Model.FechaVenta).ToString("dd/MM/yyyy HH:mm")</dd>
-            <dt class="col-md-3 text-muted">Estado</dt><dd class="col-md-9 mb-0"><span class="badge bg-success">@Model.EstadoVenta.Texto()</span></dd>
+            <dt class="col-md-3 text-muted">Estado</dt><dd class="col-md-9 mb-0"><span class="badge @(anulada ? "bg-secondary" : "bg-success")">@Model.EstadoVenta.Texto()</span></dd>
         </dl>
     </div>
 </div>
@@ -43,3 +47,22 @@
         </table>
     </div>
 </div>
+
+@if (!anulada && User.TienePermiso(Permisos.VentasAnular))
+{
+    <div class="card shadow mb-4 border-danger">
+        <div class="card-body">
+            <h3 class="h6 text-danger"><i class="bi bi-x-octagon me-1"></i>Anular venta</h3>
+            <p class="small text-muted">Anula la venta y la factura, devuelve los productos al inventario y libera el crédito del cliente. No se puede anular una venta con cobros registrados.</p>
+            <form asp-action="Anular" asp-route-id="@Model.Id" method="post" class="row g-2">
+                <div class="col-md-9">
+                    <label class="form-label small" for="motivo">Motivo</label>
+                    <input class="form-control" id="motivo" name="motivo" required maxlength="200" />
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-outline-danger w-100">Anular venta</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}

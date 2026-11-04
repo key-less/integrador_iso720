@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using NovaTech.Application.DTOs;
 using NovaTech.Application.Interfaces;
 using NovaTech.Web.Models;
 using NovaTech.Web.Security;
@@ -66,6 +67,32 @@ public class AccountController : Controller
         _logger.LogInformation("Cierre de sesión del usuario {UsuarioId} desde {Ip}.", id, IpCliente());
 
         return RedirectToAction(nameof(Login));
+    }
+
+    [HttpGet]
+    public IActionResult CambiarPassword() => View(new CambiarPasswordViewModel());
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CambiarPassword(CambiarPasswordViewModel model)
+    {
+        if (SesionUsuario.ObtenerId(User) is not { } id) return Challenge();
+
+        if (ModelState.IsValid)
+        {
+            var (success, message) = await _usuarioService.CambiarPasswordAsync(id, model.PasswordActual, model.PasswordNueva);
+            if (success)
+            {
+                _logger.LogInformation("Cambio de contraseña del usuario {UsuarioId} desde {Ip}.", id, IpCliente());
+                TempData["Success"] = message;
+                return LocalRedirect("/");
+            }
+
+            _logger.LogWarning("Cambio de contraseña rechazado para el usuario {UsuarioId} desde {Ip}.", id, IpCliente());
+            ModelState.AddModelError(string.Empty, message);
+        }
+
+        return View(new CambiarPasswordViewModel());
     }
 
     [HttpGet]

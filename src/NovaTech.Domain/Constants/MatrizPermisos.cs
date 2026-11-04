@@ -16,8 +16,8 @@ public static class MatrizPermisos
                 Permisos.ClientesVer, Permisos.ClientesCrear, Permisos.ClientesEditar,
                 Permisos.ProductosVer, Permisos.ProductosCrear, Permisos.ProductosEditar,
                 Permisos.CategoriasVer, Permisos.CategoriasGestionar,
-                Permisos.InventarioVer,
-                Permisos.VentasCrear, Permisos.VentasVerPropias, Permisos.VentasVerTodas,
+                Permisos.InventarioVer, Permisos.InventarioGestionar,
+                Permisos.VentasCrear, Permisos.VentasVerPropias, Permisos.VentasVerTodas, Permisos.VentasAnular,
                 Permisos.FacturacionVer, Permisos.FacturacionCobrar,
                 Permisos.ReporteVentas, Permisos.ReporteInventario, Permisos.ReporteProductosVendidos,
                 Permisos.ReporteCuentasPorCobrar, Permisos.ReportesExportar
@@ -37,7 +37,8 @@ public static class MatrizPermisos
             // Roles heredados de la Parte 1: se conservan con alcance mínimo.
             [RolesSistema.Almacen] = new HashSet<string>
             {
-                Permisos.ProductosVer, Permisos.CategoriasVer, Permisos.InventarioVer, Permisos.ReporteInventario
+                Permisos.ProductosVer, Permisos.CategoriasVer, Permisos.InventarioVer, Permisos.InventarioGestionar,
+                Permisos.ReporteInventario
             },
 
             [RolesSistema.Facturacion] = new HashSet<string>
