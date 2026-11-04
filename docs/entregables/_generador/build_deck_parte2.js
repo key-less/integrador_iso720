@@ -1,5 +1,5 @@
 // Presentación de la Parte 2 (seguridad, reportería y procesos de negocio).
-// Mismo estilo que build_deck.js (Parte 1); las capturas salen de docs/evidencias (60-86).
+// Mismo estilo que build_deck.js (Parte 1); las capturas salen de docs/evidencias (60-93).
 const pptxgen = require('pptxgenjs');
 const fs = require('fs');
 const path = require('path');
@@ -79,7 +79,7 @@ s = pres.addSlide(); s.background = { color: C.white };
 title(s, 'Autenticación y protección');
 bullets(s, [
   ['Contraseñas:', 'PBKDF2-HMAC-SHA256 con 600 000 iteraciones y sal; nunca en claro.'],
-  ['Bloqueo:', '5 intentos fallidos bloquean la cuenta 15 minutos; el administrador puede desbloquear.'],
+  ['Bloqueo:', '5 intentos fallidos bloquean la cuenta 15 minutos; el administrador puede desbloquear o restablecer la clave.'],
   ['Mensaje único:', '"Email o contraseña incorrectos" exista o no el usuario, con el mismo tiempo de respuesta.'],
   ['Sesión:', 'cookie HttpOnly, Secure, SameSite=Strict; se revoca si el usuario se desactiva o cambia de rol.'],
   ['Aplicación:', 'HTTPS + HSTS, antiforgery global, CSP sin unsafe-inline, solo consultas parametrizadas (EF Core).'],
@@ -171,7 +171,21 @@ fit(s, EVID + '67_cuentas_por_cobrar.png', 4.6, 1.15, 5.0, 3.8);
 who(s, 'Presenta: Jose Vasquez (Base de datos)');
 s.addNotes('Presenta: Jose. Rol Facturación y Supervisor cobran; el Vendedor solo ve sus facturas. En la demo se registra un abono y después el saldo (captura 68).');
 
-// ---------- 9. Reportes ----------
+// ---------- 9. Bodega y anulación ----------
+s = pres.addSlide(); s.background = { color: C.white };
+title(s, 'Bodega y anulación de ventas');
+bullets(s, [
+  ['Entradas y salidas:', 'con cantidad y motivo; una salida no puede superar lo disponible.'],
+  ['Trazabilidad:', 'Movimientos de Bodega muestra quién y cuándo, junto con ventas y anulaciones.'],
+  ['Anular una venta:', 'venta y factura Anuladas, inventario devuelto y crédito liberado, en una transacción.'],
+  ['Con cobros, no:', 'una venta con pagos registrados se rechaza; primero se resuelve el dinero.'],
+  ['Permisos:', 'Almacén mueve inventario; solo Supervisor y Administrador anulan.'],
+], 0.5, 1.2, 4.6, 3.8, 13);
+fit(s, EVID + '88_inventario_movimientos_bodega.png', 5.3, 1.15, 4.3, 3.8);
+who(s, 'Presenta: Jose Vasquez (Base de datos)');
+s.addNotes('Presenta: Jose. Un producto nuevo nace con existencia 0: la entrada de bodega cierra ese ciclo. Se usa el mismo UPDATE condicionado de la venta. No se creó tabla nueva: RegistrosAuditoria ya guarda usuario, fecha, IP y detalle. Las notas de crédito quedan fuera de esta entrega.');
+
+// ---------- 10. Reportes ----------
 s = pres.addSlide(); s.background = { color: C.white };
 title(s, 'Cuatro reportes, un mismo modelo');
 const reps = [
@@ -189,7 +203,7 @@ fit(s, EVID + '76b_reporte_ventas_pantalla.png', 5.9, 1.15, 3.7, 3.8);
 who(s, 'Presenta: Emmanuel Tejeda (Front-End)');
 s.addNotes('Presenta: Emmanuel. Cada reporte muestra los filtros aplicados, quién lo generó y cuándo. El vendedor solo ve sus propias ventas en los reportes (alcance por fila).');
 
-// ---------- 10. Exportación ----------
+// ---------- 11. Exportación ----------
 s = pres.addSlide(); s.background = { color: C.light };
 title(s, 'Exportación segura a PDF y Excel');
 bullets(s, [
@@ -203,10 +217,10 @@ fit(s, EVID + '79_reporte_cuentas_por_cobrar.png', 5.7, 1.15, 3.9, 3.8);
 who(s, 'Presenta: Railinzon Amansio (Documentación)');
 s.addNotes('Presenta: Railinzon. Se descartó SSRS/Crystal: el reporte comparte autorización, validación y auditoría con la aplicación. Ejemplos exportados en docs/evidencias/85_reporte_ventas_exportado.pdf y .xlsx.');
 
-// ---------- 11. Calidad ----------
+// ---------- 12. Calidad ----------
 s = pres.addSlide(); s.background = { color: C.navy };
 title(s, 'Calidad verificada', true);
-const stats = [['398', 'pruebas automatizadas\nen net8.0 y net10.0'], ['35', 'casos nuevos de la\nmatriz (TC-12 a TC-46)'], ['0', 'errores y advertencias\nal compilar'], ['0', 'paquetes NuGet con\nvulnerabilidades']];
+const stats = [['425', 'pruebas automatizadas\nen net8.0 y net10.0'], ['43', 'casos nuevos de la\nmatriz (TC-12 a TC-54)'], ['0', 'errores y advertencias\nal compilar'], ['0', 'paquetes NuGet con\nvulnerabilidades']];
 stats.forEach((t, i) => {
   const x = 0.5 + i * 2.28;
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 1.35, w: 2.1, h: 2.4, fill: { color: '2E3D63' }, line: { color: '2E3D63' }, rectRadius: 0.1 });
@@ -217,7 +231,7 @@ s.addText('Transacciones, concurrencia e idempotencia probadas sobre SQLite en m
 who(s, 'Presenta: Kevin De Los Santos (Testing)', true);
 s.addNotes('Presenta: Kevin. Matriz completa en docs/09_MATRIZ_PRUEBAS_PARTE2.md. Comandos: dotnet test NovaTech.sln --framework net8.0. Se corrigió además una dependencia transitiva vulnerable (System.Security.Cryptography.Pkcs) en net10.0.');
 
-// ---------- 12. Demo ----------
+// ---------- 13. Demo ----------
 s = pres.addSlide(); s.background = { color: C.white };
 title(s, 'Demostración en vivo');
 const demo = [
@@ -226,20 +240,22 @@ const demo = [
   ['Sin existencia', 'Vender más de lo disponible: no cambia nada'],
   ['Supervisor', 'Cuatro reportes con filtros; exportar a PDF y Excel'],
   ['Facturación', 'Abono parcial y luego el saldo: cuenta Saldada'],
+  ['Almacén', 'Entrada de bodega; se ve en Existencias y en Movimientos'],
+  ['Anulación', 'Sin cobros: el inventario vuelve. Con cobros: se rechaza'],
   ['Bloqueo', 'Cinco contraseñas erróneas bloquean la cuenta'],
 ];
 demo.forEach((t, i) => {
-  const y = 1.2 + i * 0.6;
+  const y = 1.15 + i * 0.49;
   badge(s, i + 1, 0.5, y, 0.4);
   s.addText([{ text: t[0] + '  ', options: { bold: true, color: C.navy } }, { text: t[1], options: { color: C.grey } }], { x: 1.1, y, w: 8.3, h: 0.4, fontFace: F, fontSize: 14, valign: 'middle', margin: 0, isTextBox: true });
 });
 who(s, 'Conduce: Kevin De Los Santos · datos de demostración con scripts/setup-dev.ps1 -DatosDemo');
 s.addNotes('Antes de empezar: base con datos de demostración (unas 40 ventas en tres meses, cuentas vencidas y dos productos bajo el mínimo). Usuarios: supervisor@, vendedor@, almacen@, facturacion@novatech.com con la contraseña del entorno de desarrollo.');
 
-// ---------- 13. Cierre ----------
+// ---------- 14. Cierre ----------
 s = pres.addSlide(); s.background = { color: C.navy };
 title(s, 'Siguiente: Parte 3', true);
-const next = ['Módulos marcados "Próximamente": movimientos de bodega, historial de créditos, parámetros del sistema', 'Anulación de ventas y notas de crédito', 'Restablecimiento de contraseña y segundo factor de autenticación'];
+const next = ['Web APIs RESTful seguras con JWT', 'Mensajería empresarial para eventos de facturación y stock bajo (patrón Outbox)', 'Mejoras: historial de créditos, parámetros del sistema, notas de crédito y segundo factor'];
 s.addText(next.map((t, i) => ({ text: t, options: { bullet: true, breakLine: i < next.length - 1 } })), { x: 0.5, y: 1.3, w: 9, h: 2.4, fontFace: F, fontSize: 16, color: C.white, valign: 'top', paraSpaceAfter: 10, margin: 0, isTextBox: true });
 s.addText('Gracias. ¿Preguntas?', { x: 0.5, y: 3.9, w: 9, h: 0.8, fontFace: FH, fontSize: 32, bold: true, color: '7FE0B0', margin: 0, isTextBox: true });
 who(s, 'Cierra: Yessel Encarnacion (líder)', true);

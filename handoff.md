@@ -1,10 +1,19 @@
 # Project Handoff — NovaTech (ISO720 Integrador, Parte 2)
 
+## Cierre de la Parte 2 (2026-11-04)
+
+- **Agregado**: entradas y salidas de bodega (`InventarioService.RegistrarMovimientoAsync`, permiso `Inventario.Gestionar`, pantallas `Inventario/Movimiento` y `Inventario/Movimientos`), anulación de ventas (`VentaService.AnularAsync`, permiso `Ventas.Anular`) y contraseñas (`Account/CambiarPassword`, `Usuarios/RestablecerPassword`). TC-47 a TC-54 en `docs/09`. Sin migración: los movimientos se guardan en `RegistrosAuditoria`.
+- **Límites conocidos**: no se anula una venta con cobros (faltan notas de crédito); cambiar la contraseña no cierra las otras sesiones abiertas del usuario; no hay recuperación por correo ni 2FA.
+- **Entregables regenerados**: informe `.docx` y `.pdf` con el logo real (`_generador/assets/logo_unapec.png`), presentación de 14 diapositivas y `Reparto_Exposicion_Parte2_ISO720.md` (propuesta).
+- **Trampa de npm en esta máquina**: `C:\claude` tiene `package.json`, así que `npm install` dentro de `_generador` modifica `C:\claude\node_modules`. Instalar los paquetes en otra carpeta y usar `NODE_PATH` (ver `_generador/README.md`). Si ya pasó, `npm ci` en `C:\claude` lo restaura desde el lockfile.
+- **Base local**: la base de demostración de esta máquina tiene dos ventas de prueba anuladas (V-2026-000043 y V-2026-000026) y una entrada de 15 unidades de SKU-NET-001.
+- **Pendiente**: Parte 3 (API REST con JWT y mensajería); no hay código. Sin remoto de git; `master` sigue sin integrar la Parte 2.
+
 ## Parte 2 (2026-11-03) — estado
 
-- **Código completo y probado**: 398 pruebas verdes en net8.0 **y** net10.0 (el SDK 10.0.303 ya está instalado; `global.json` fija 8.0.100 con `latestFeature`, así que para net10.0 hay que usar un `global.json` temporal con 10.0.100). Build sin advertencias, `dotnet format --verify-no-changes` limpio, sin paquetes vulnerables.
-- **Docs**: `docs/08`, `docs/09` (TC-12..TC-46), `docs/INSTRUCCIONES_APERTURA.md` §7 (datos de demostración). Entregables generados con `_generador/build_doc_parte2.js` (informe, con Anexo A de evidencias) y `_generador/build_deck_parte2.js` (`Presentacion_Parte2_NovaTech_ISO720.pptx`, 13 diapositivas con notas por presentador).
-- **Evidencias**: `docs/evidencias/60`-`86` (dashboards por rol, venta, factura, cobro parcial, inventario, 4 reportes, matriz de permisos, acceso denegado, PDF/Excel exportados).
+- **Código completo y probado** (cifras actualizadas el 2026-11-04): 425 pruebas verdes en net8.0 **y** net10.0 (el SDK 10.0.303 ya está instalado; `global.json` fija 8.0.100 con `latestFeature`, así que para net10.0 hay que usar un `global.json` temporal con 10.0.100). Build sin advertencias, `dotnet format --verify-no-changes` limpio, sin paquetes vulnerables.
+- **Docs**: `docs/08`, `docs/09` (TC-12..TC-54), `docs/INSTRUCCIONES_APERTURA.md` §7 (datos de demostración). Entregables generados con `_generador/build_doc_parte2.js` (informe, con Anexo A de evidencias) y `_generador/build_deck_parte2.js` (`Presentacion_Parte2_NovaTech_ISO720.pptx`, 14 diapositivas con notas por presentador).
+- **Evidencias**: `docs/evidencias/60`-`93` (dashboards por rol, venta, factura, cobro parcial, inventario, movimientos, anulación, contraseñas, 4 reportes, matriz de permisos, acceso denegado, PDF/Excel exportados).
 - **Datos de demostración**: `Seed/DatosDemoSeeder.cs`, activado por `DatosDemo:Habilitar` + `DatosDemo:PasswordUsuarios` (user-secrets; `scripts/setup-dev.ps1 -DatosDemo`). Crea usuarios por rol, ~40 ventas retrofechadas en 90 días pasando por `VentaService`/`FacturacionService`, cobros y dos productos bajo el mínimo. Solo corre si hay ≤ 5 ventas. En esta máquina está activo y la base `NovaTechDb` se recreó con esos datos.
 - **Migración**: `Parte2_SeguridadVentasAuditoria` (aplicada en LocalDB; `docs/script.sql` regenerado).
 - **Decisión**: se mantuvo cookie + PBKDF2 (no Identity); se agregó bloqueo de cuenta, RBAC por permisos (`MatrizPermisos`), auditoría automática y `RegistrosAuditoria`.

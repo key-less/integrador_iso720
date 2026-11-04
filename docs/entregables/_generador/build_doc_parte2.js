@@ -259,7 +259,7 @@ function cover() {
     ['Railinzon Amansio', 'A00113580'],
   ];
   return [
-    c('[LOGO UNAPEC]', { bold: true, size: 32, before: 480, after: 1200 }),
+    image(path.resolve(__dirname, 'assets/logo_unapec.png'), 360, 120),
     label('Tema:'),
     c('Proyecto Integrador, Parte 2: Seguridad, Reportería y Procesos de Negocio de NovaTech Solutions (Informe Técnico)', { bold: true }),
     label('Asignatura:'),
@@ -321,6 +321,14 @@ const EVIDENCIAS_PARTE2 = [
   ['Inventario', [
     ['70_inventario_existencias', 'Control de existencias: existencia, reservado, disponible y mínimo'],
     ['71_inventario_alertas_stock', 'Alertas de stock mínimo: un producto bajo el mínimo y uno agotado'],
+    ['87_inventario_movimiento_formulario', 'Almacén registra una entrada con cantidad y motivo'],
+    ['88_inventario_movimientos_bodega', 'Movimientos de Bodega: entradas, ventas y anulaciones con su usuario'],
+  ]],
+  ['Anulación de ventas y contraseñas', [
+    ['90_venta_detalle_anular', 'Detalle de una venta con la opción de anular (Supervisor)'],
+    ['91_venta_anulada', 'Venta anulada: el inventario se devolvió y la venta queda en estado Anulada'],
+    ['92_cambiar_contrasena', 'Cambio de contraseña desde el menú del usuario'],
+    ['93_restablecer_contrasena_admin', 'Restablecimiento de contraseña por el administrador'],
   ]],
   ['Reportes y exportación', [
     ['75_reportes_indice', 'Índice de reportes filtrado por los permisos del usuario'],
@@ -333,7 +341,7 @@ const EVIDENCIAS_PARTE2 = [
 
 function anexoEvidencias() {
   const out = [h(HeadingLevel.HEADING_1, 'Anexo A. Evidencias de ejecución', true),
-    body('Capturas tomadas el 03/11/2026 sobre la aplicación en ejecución (`https://localhost:7180`, entorno Development, SQL Server 2025 LocalDB) con los datos de demostración (`scripts/setup-dev.ps1 -DatosDemo`): usuarios por rol, unas 40 ventas entre agosto y noviembre, cobros completos y parciales, cuentas vencidas y dos productos bajo el mínimo. Los reportes exportados están en `docs/evidencias/85_reporte_ventas_exportado.pdf` y `.xlsx`. Las evidencias de la Parte 1 están en el documento técnico de la Parte 1.')];
+    body('Capturas tomadas el 03/11/2026 y el 04/11/2026 sobre la aplicación en ejecución (`https://localhost:7180`, entorno Development, SQL Server 2025 LocalDB) con los datos de demostración (`scripts/setup-dev.ps1 -DatosDemo`): usuarios por rol, unas 40 ventas entre agosto y noviembre, cobros completos y parciales, cuentas vencidas y dos productos bajo el mínimo. Los reportes exportados están en `docs/evidencias/85_reporte_ventas_exportado.pdf` y `.xlsx`. Las evidencias de la Parte 1 están en el documento técnico de la Parte 1.')];
   for (const [grupo, items] of EVIDENCIAS_PARTE2) {
     out.push(h(HeadingLevel.HEADING_2, grupo));
     for (const [f, cap] of items) {
@@ -350,14 +358,14 @@ function conclusiones() {
     body('Estado verificado al cierre de la Parte 2:'),
     ...[
       '**Compilación:** la solución compila sin errores ni advertencias en net8.0 y net10.0, y `dotnet format --verify-no-changes` no reporta cambios.',
-      '**Pruebas automatizadas:** 398 pruebas aprobadas y ninguna fallida en cada framework (las de la Parte 1 más las nuevas: permisos, bloqueo de cuenta, venta, rollback, idempotencia, crédito, reportes, exportación, acceso HTTP, encabezados, indicadores del dashboard e interfaz por rol).',
+      '**Pruebas automatizadas:** 425 pruebas aprobadas y ninguna fallida en cada framework (las de la Parte 1 más las nuevas: permisos, bloqueo de cuenta, venta, rollback, idempotencia, crédito, reportes, exportación, acceso HTTP, encabezados, indicadores del dashboard, interfaz por rol, movimientos de bodega, anulación de ventas y contraseñas).',
       '**Dependencias:** ningún paquete vulnerable; se fijó `System.Security.Cryptography.Pkcs` 10.0.14 en net10.0 porque la versión transitiva de SqlClient tenía dos avisos de seguridad.',
       '**Recorrido por roles:** con los cinco roles se visitaron todos los enlaces del menú, del dashboard y de los listados; ninguno termina en error ni en Acceso denegado, y la consola del navegador no registra errores.',
       '**Base de datos:** migración `Parte2_SeguridadVentasAuditoria` aplicada sobre SQL Server LocalDB; incluye bloqueo de cuenta, clave de idempotencia, índice único de NCF, tabla de auditoría y columnas de auditoría limitadas a 256 caracteres.',
-      '**Prueba de humo en SQL Server real:** inicio de sesión, apertura de los cuatro reportes, venta a crédito con 5 % de descuento, reenvío con la misma clave (sin duplicar), cobro parcial de la cuenta por cobrar y exportación a PDF y Excel, todo con respuesta correcta.',
+      '**Prueba de humo en SQL Server real:** inicio de sesión, apertura de los cuatro reportes, venta a crédito con 5 % de descuento, reenvío con la misma clave (sin duplicar), cobro parcial de la cuenta por cobrar, exportación a PDF y Excel, entrada y salida de bodega, anulación de ventas de contado y a crédito, rechazo de la anulación con cobros y cambio de contraseña, todo con respuesta correcta.',
     ].map(bullet),
     h(HeadingLevel.HEADING_2, 'Alcance pendiente para la Parte 3'),
-    body('Servicios web (API REST) y mensajería empresarial para integrar ventas, inventario y facturación con otros sistemas (la Unidad VI introduce el patrón Outbox como puente). También quedan como mejoras: movimientos de bodega, historial de créditos, anulación de ventas y migración a `xunit.v3`.'),
+    body('Servicios web (API REST) y mensajería empresarial para integrar ventas, inventario y facturación con otros sistemas (la Unidad VI introduce el patrón Outbox como puente). También quedan como mejoras: historial de créditos, parámetros del sistema, notas de crédito, recuperación de contraseña por correo y migración a `xunit.v3`.'),
   ];
 }
 

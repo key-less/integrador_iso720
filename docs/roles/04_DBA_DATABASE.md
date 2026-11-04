@@ -40,7 +40,7 @@ El **Responsable de Base de Datos** es el arquitecto del modelo de datos, la int
    * Construir el inicializador de base de datos con roles, usuario administrador, categorías, productos e inventario de muestra.
 
 ### Visión para Partes 2 y 3
-* **Parte 2:** Configuración de tablas de Identity (ASP.NET Core Identity), optimización de vistas o consultas complejas para reportes gerenciales.
+* **Parte 2:** Columnas de bloqueo de cuenta, tabla de auditoría e índices de idempotencia, optimización de vistas o consultas complejas para reportes gerenciales.
 * **Parte 3:** Transacciones distribuidas o aislamiento de esquemas para servicios web y tablas de eventos/outbox para mensajería empresarial.
 
 ---

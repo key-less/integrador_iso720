@@ -25,7 +25,7 @@ Para el sistema **NovaTech Enterprise Core System**, se ha seleccionado de maner
 1. **Desarrollo Greenfield (Desde Cero):** NovaTech Solutions opera actualmente con hojas de cálculo y procesos manuales; no existe una base de datos corporativa previa que deba preservarse. Code First permite diseñar un modelo conceptual limpio y normalizado.
 2. **Evolución Acumulativa del Proyecto (Partes 1, 2 y 3):**
    * En la **Parte 1** se generan las entidades maestras iniciales.
-   * En la **Parte 2** se ampliarán propiedades para autenticación (Identity) y reportería sin romper la base existente gracias a las migraciones acumulativas.
+   * En la **Parte 2** se ampliaron propiedades para bloqueo de cuenta, idempotencia y auditoría sin romper la base existente gracias a las migraciones acumulativas.
    * En la **Parte 3** se añadirán colas de mensajería y tablas para idempotencia de eventos.
 3. **Reproducibilidad y Trabajo Colaborativo en Equipo:** Cada desarrollador del equipo (Front-End, Back-End, DBA, QA) puede levantar el esquema completo y exacto de la base de datos en su máquina local ejecutando un único comando:
    ```bash

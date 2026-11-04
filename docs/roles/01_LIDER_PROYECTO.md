@@ -21,7 +21,7 @@ El **Líder o Coordinador del Proyecto** es el arquitecto principal y director t
 5. **Preparación de Entrega y Defensa:** Organizar el documento técnico final y entrenar al equipo para responder preguntas del docente durante la demostración en vivo.
 
 ### Visión para Partes 2 y 3
-* **Parte 2:** Supervisar la implementación de ASP.NET Core Identity, auditoría de seguridad, reportería e integración de transacciones complejas.
+* **Parte 2:** Supervisar el refuerzo de la autenticación y los permisos por rol, auditoría de seguridad, reportería e integración de transacciones complejas.
 * **Parte 3:** Guiar la exposición de APIs RESTful seguras con JWT y el desacoplamiento mediante mensajería empresarial (RabbitMQ / Azure Service Bus).
 
 ---

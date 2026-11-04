@@ -118,7 +118,7 @@ NovaTech.sln
 ├── NovaTech.Infrastructure   (EF Core, migraciones)
 ├── NovaTech.Application      (servicios y reglas de negocio)
 ├── NovaTech.Web              (MVC: controladores y vistas)  ← proyecto de arranque
-└── NovaTech.Tests            (331 pruebas automatizadas)
+└── NovaTech.Tests            (425 pruebas automatizadas)
 ```
 
 ### Configura el proyecto de arranque
@@ -222,7 +222,7 @@ a arrancar la aplicación.
 dotnet test --framework net8.0
 ```
 
-Deben pasar **331 de 331**. Dentro de Visual Studio: menú **Prueba** → **Explorador de pruebas** → **Ejecutar todas**.
+Deben pasar **425 de 425**. Dentro de Visual Studio: menú **Prueba** → **Explorador de pruebas** → **Ejecutar todas**.
 
 ---
 
@@ -272,7 +272,7 @@ hasta `net8.0`:
 - `net8.0` → EF Core **8.0.11**
 - `net10.0` → EF Core **10.0.12**
 
-Las 331 pruebas pasan en ambos frameworks. Las dos diferencias de API entre EF 8 y EF 10
+Las 425 pruebas pasan en ambos frameworks. Las dos diferencias de API entre EF 8 y EF 10
 están aisladas en `src/NovaTech.Tests/Helpers/QueryFilterCompat.cs` y en un bloque
 `#if NET10_0_OR_GREATER` dentro de `src/NovaTech.Tests/Integracion/NovaTechWebFactory.cs`.
 

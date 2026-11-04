@@ -47,7 +47,7 @@ Diseñar, desarrollar, asegurar e integrar una aplicación corporativa distribui
 | **Oficial de Facturación y Crédito** | Gestiona los comprobantes fiscales, cobranzas y estado de cuenta de clientes. | Consulta de Clientes, emisión de Facturas y seguimiento de Cuentas por Cobrar. |
 | **Vendedor / Ejecutivo de Cuentas** | Realiza cotizaciones, búsquedas de productos y registros de clientes. | Búsqueda de Productos, registro de Clientes y emisión de Ventas. |
 
-> **Implementación en la Parte 1:** la semilla crea 4 roles: `Administrador`, `Vendedor`, `Almacen` y `Facturacion`. El perfil "Gerente de Ventas / Comercial" no tiene rol propio en esta fase y se agregará con ASP.NET Core Identity en la Parte 2. Por ahora la autorización distingue dos casos: cualquier usuario autenticado puede usar Clientes, Productos y Categorías, y solo `Administrador` puede usar Usuarios y Administración.
+> **Implementación en la Parte 1:** la semilla crea 4 roles: `Administrador`, `Vendedor`, `Almacen` y `Facturacion`. El perfil "Gerente de Ventas / Comercial" no tenía rol propio en esa fase. La Parte 2 agregó el rol `Supervisor` y una matriz de permisos por rol (ver `docs/08`).
 
 ---
 
@@ -73,14 +73,14 @@ Diseñar, desarrollar, asegurar e integrar una aplicación corporativa distribui
 * Batería de pruebas funcionales, validaciones de datos (Data Annotations / ModelState) y manejo controlado de excepciones.
 
 ### 5.2 Alcance de Fases Posteriores
-* **Parte 2 (Unidades IV, V, VI):** ASP.NET Core Identity, autenticación y autorización por roles/claims, reportería avanzada (PDF, Excel, Dashboards gráficos) y lógica transaccional de ventas con actualización atómica de inventario.
+* **Parte 2 (Unidades IV, V, VI):** autenticación por cookie reforzada (se decidió no migrar a ASP.NET Core Identity; ver `docs/08` §1.1), autorización por roles y permisos, reportería avanzada (PDF, Excel, Dashboards gráficos) y lógica transaccional de ventas con actualización atómica de inventario.
 * **Parte 3 (Unidades VII, VIII):** Exposición de Web APIs RESTful seguras con JWT, integración de mensajería asíncrona empresarial (Message Broker / RabbitMQ o Azure Service Bus) para eventos de facturación y stock bajo.
 
 ---
 
 ## 6. Limitaciones del Sistema (Parte 1)
 * La persistencia transaccional del módulo de Ventas y Facturación quedará modelada en la base de datos, pero su flujo operativo completo (cobro en pasarela y timbrado) se desarrollará en las Partes 2 y 3.
-* En esta primera entrega la autenticación es mínima: cookie de sesión propia con usuarios de la tabla `Usuarios` y contraseñas PBKDF2, más `[Authorize]` global y la política `AdminOnly`. No incluye bloqueo por intentos fallidos, recuperación de contraseña ni 2FA. Todo eso llega con la migración a ASP.NET Core Identity en la Unidad IV (Parte 2).
+* En esta primera entrega la autenticación es mínima: cookie de sesión propia con usuarios de la tabla `Usuarios` y contraseñas PBKDF2, más `[Authorize]` global y la política `AdminOnly`. No incluía bloqueo por intentos fallidos ni cambio de contraseña; ambos se agregaron en la Parte 2 sobre el mismo esquema. La recuperación por correo y el 2FA quedan fuera del alcance actual.
 
 ---
 

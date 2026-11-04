@@ -114,13 +114,13 @@ Atiende al usuario a través de HTTP:
 * **Recursos estáticos:** `wwwroot/css/site.css`. Bootstrap 5, Bootstrap Icons, jQuery y jquery-validate se cargan desde CDN con versión fija y *Subresource Integrity* (`integrity` + `crossorigin`).
 
 ### 3.5 Seguridad: Autenticación y Autorización (Parte 1)
-* **Autenticación por cookie** (`CookieAuthenticationDefaults`), sin ASP.NET Core Identity, que llega en la Parte 2. `AccountController.Login` valida contra la tabla `Usuarios` con `PasswordHasher`. Solo entran usuarios activos con rol activo, y todos los fallos muestran el mismo mensaje: *"Email o contraseña incorrectos."*.
+* **Autenticación por cookie** (`CookieAuthenticationDefaults`), sin ASP.NET Core Identity (la Parte 2 confirmó esta decisión; ver `docs/08` §1.1). `AccountController.Login` valida contra la tabla `Usuarios` con `PasswordHasher`. Solo entran usuarios activos con rol activo, y todos los fallos muestran el mismo mensaje: *"Email o contraseña incorrectos."*.
 * **Cookie `NovaTech.Auth`:** `HttpOnly`, `Secure` (`SecurePolicy.Always`), `SameSite=Strict`, 30 minutos con expiración deslizante. `ValidacionSesionCookieEvents` vuelve a validar el usuario en cada petición, así que desactivarlo o cambiarle el rol cierra su sesión de inmediato.
 * **Autorización:** `FallbackPolicy` exige usuario autenticado en toda la aplicación. `[AllowAnonymous]` solo está en Login, AccessDenied y las páginas de error. La política `AdminOnly` (rol `Administrador`) protege `UsuariosController` y los módulos de Administración.
 * **Protección CSRF:** `AutoValidateAntiforgeryTokenAttribute` global, más `[ValidateAntiForgeryToken]` en cada POST.
 * **Open redirect:** `ReturnUrl` solo se usa si `Url.IsLocalUrl` lo acepta.
 * **Bitácora de seguridad:** `ILogger` registra los inicios de sesión exitosos y fallidos (con IP), los cierres de sesión, los accesos denegados y las sesiones revocadas.
-* **Limitaciones conocidas (Parte 1):** no hay bloqueo por intentos fallidos, limitación de tasa ni recuperación de contraseña. Se cubren con Identity en la Parte 2.
+* **Limitaciones conocidas (Parte 1):** no había bloqueo por intentos fallidos, limitación de tasa ni cambio de contraseña. La Parte 2 agregó el bloqueo de cuenta, el cambio y el restablecimiento de contraseña; la limitación de tasa por IP y la recuperación por correo siguen pendientes.
 
 ---
 

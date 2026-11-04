@@ -7,7 +7,9 @@ Regeneran los entregables de la carpeta superior a partir de `docs/`, `docs/evid
 | `build_doc.js` | `Documento_Tecnico_NovaTech_ISO720.docx` (Parte 1) |
 | `build_deck.js` | `Presentacion_NovaTech_ISO720.pptx` (Parte 1) |
 | `build_doc_parte2.js` | `Informe_Tecnico_Parte2_NovaTech_ISO720.docx` |
-| `build_deck_parte2.js` | `Presentacion_Parte2_NovaTech_ISO720.pptx` (capturas 60-86) |
+| `build_deck_parte2.js` | `Presentacion_Parte2_NovaTech_ISO720.pptx` (capturas 60-93) |
+
+Antes de `npm install`, comprueba con `npm prefix` que apunte a esta carpeta. Si una carpeta superior tiene `package.json`, npm la modifica a ella; en ese caso instala los paquetes en otra carpeta y define `NODE_PATH` con la ruta de su `node_modules`.
 
 ```powershell
 cd docs/entregables/_generador

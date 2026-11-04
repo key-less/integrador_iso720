@@ -17,6 +17,8 @@ Este documento describe lo construido en la Parte 2 (Unidades IV, V y VI) sobre 
 | Bloqueo de cuenta | 5 intentos fallidos bloquean la cuenta 15 minutos (`PoliticaBloqueo`). Un inicio correcto reinicia el contador. El administrador puede desbloquear desde el detalle del usuario. |
 | Redirección | Solo a URLs locales (`Url.IsLocalUrl`), lo que evita *open redirect*. |
 | Revocación | Si el usuario se desactiva o cambia de rol, su sesión se invalida en la siguiente solicitud (`ValidacionSesionCookieEvents`). |
+| Cambio de contraseña | Cada usuario la cambia desde su menú indicando la actual; una clave actual incorrecta cuenta como intento fallido. La nueva cumple `PasswordPolicy`. |
+| Restablecimiento | El administrador asigna una clave nueva desde el detalle del usuario, lo que también levanta el bloqueo. No hay recuperación por correo. |
 
 **Decisión:** se mantuvo la autenticación por cookie y PBKDF2 de la Parte 1 en lugar de migrar a ASP.NET Core Identity. La Parte 2 no exige Identity, la migración habría obligado a reemplazar la tabla `Usuarios` y a reiniciar las contraseñas existentes, y el hash actual ya cumple las recomendaciones de OWASP. Se añadieron los controles que faltaban (bloqueo, permisos, auditoría).
 
@@ -35,9 +37,11 @@ Cada permiso es también una política de ASP.NET Core. La matriz vive en un sol
 | Categorías: ver | Sí | Sí | Sí |
 | Categorías: gestionar | Sí | Sí | No |
 | Inventario: ver | Sí | Sí | Sí |
+| Inventario: registrar movimientos | Sí | Sí | No |
 | Ventas: crear | Sí | Sí | Sí |
 | Ventas: ver propias | Sí | Sí | Sí |
 | Ventas: ver todas | Sí | Sí | No |
+| Ventas: anular | Sí | Sí | No |
 | Facturas: ver | Sí | Sí | Sí (solo las propias) |
 | Cuentas por cobrar: ver y cobrar | Sí | Sí | No |
 | Reporte de ventas | Sí | Sí | Sí (solo sus ventas) |
@@ -48,7 +52,7 @@ Cada permiso es también una política de ASP.NET Core. La matriz vive en un sol
 | Usuarios: gestionar | Sí | No | No |
 | Roles y permisos: ver | Sí | No | No |
 
-Los roles `Almacen` y `Facturacion`, heredados de la Parte 1, se conservan con permisos mínimos.
+Los roles `Almacen` y `Facturacion`, heredados de la Parte 1, se conservan con permisos mínimos. `Almacen` además registra los movimientos de inventario.
 
 **Niveles de control aplicados** (Unidad 4.5):
 - *Rol y permiso:* `[Authorize(Policy = Permisos.X)]` en cada controlador y acción. Ocultar el menú es solo cortesía de interfaz.
@@ -134,12 +138,25 @@ Todo ocurre en **una transacción**; si cualquier paso falla se revierte complet
 | Numeración duplicada | Índices únicos en venta, factura y NCF; ante colisión se revierte y se reintenta (máximo 3 veces). |
 | Cobro simultáneo de una cuenta | UPDATE condicionado al saldo; solo uno se aplica. |
 | Cuentas vencidas sin actualizar | `ExecuteUpdate` set-based al consultar las cuentas, sin proceso nocturno. |
+| Salida de bodega mayor a lo disponible | UPDATE condicionado, igual que en la venta. |
+| Anular dos veces la misma venta | UPDATE condicionado al estado; solo una anulación devuelve el inventario. |
+| Anular mientras entra un cobro | UPDATE de la cuenta condicionado a que no tenga pagos; si llegó uno, se revierte toda la anulación. |
 
 ### 3.3 Cobros
 
 El rol Facturación, el Supervisor o el Administrador registran pagos parciales o totales sobre una cuenta. Al saldarse, la cuenta pasa a *Saldada* y la factura a *Pagada*. Cada pago queda en la auditoría.
 
-### 3.4 Dónde está cada regla
+### 3.4 Movimientos de bodega
+
+Un producto nuevo nace con existencia 0. Desde *Inventario > Control de Existencias*, los roles Almacén, Supervisor y Administrador registran una **entrada** (compra, recepción) o una **salida** (merma, ajuste) con cantidad y motivo obligatorio. Cada movimiento es una transacción que actualiza el inventario y deja el registro en `RegistrosAuditoria`. La pantalla *Movimientos de Bodega* muestra esas operaciones junto con las ventas y las anulaciones. No se creó una tabla nueva: la auditoría ya guarda usuario, fecha, IP y detalle.
+
+### 3.5 Anulación de ventas
+
+El Supervisor o el Administrador anulan una venta desde su detalle, indicando un motivo. En una transacción, la venta y la factura pasan a *Anulada*, los productos vuelven al inventario, la cuenta por cobrar queda en saldo 0 (se libera el crédito del cliente) y se registra la auditoría. Las ventas anuladas no cuentan en el dashboard, los reportes ni cuentas por cobrar.
+
+**No se puede anular una venta con cobros registrados**, porque habría que resolver el dinero recibido. Las notas de crédito y las devoluciones parciales quedan fuera de esta entrega.
+
+### 3.6 Dónde está cada regla
 
 | Regla | Ubicación | Motivo |
 | :--- | :--- | :--- |

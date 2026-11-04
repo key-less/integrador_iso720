@@ -1,7 +1,7 @@
 # Matriz de pruebas de la Parte 2
 ## Proyecto Integrador ISO-720 · NovaTech Solutions
 
-Las pruebas automatizadas se ejecutan con `dotnet test NovaTech.sln --framework net8.0` sobre SQLite en memoria (servicios) y `WebApplicationFactory` (HTTP). Resultado al cierre de esta entrega: **394 aprobadas, 0 fallidas** (331 de la Parte 1 más las nuevas).
+Las pruebas automatizadas se ejecutan con `dotnet test NovaTech.sln --framework net8.0` sobre SQLite en memoria (servicios) y `WebApplicationFactory` (HTTP). Resultado al cierre de esta entrega: **425 aprobadas, 0 fallidas** (331 de la Parte 1 más las nuevas).
 
 | ID | Área | Caso | Resultado esperado | Prueba |
 | :--- | :--- | :--- | :--- | :--- |
@@ -40,6 +40,14 @@ Las pruebas automatizadas se ejecutan con `dotnet test NovaTech.sln --framework 
 | TC-44 | Auditoría | Guardar y modificar un registro con sesión | `CreatedBy` y `ModifiedBy` con el usuario | `AuditoriaAutomaticaTests` |
 | TC-45 | Dashboard | Ventas del mes y saldo por cobrar con dos vendedores y una venta del mes anterior | El vendedor solo suma las suyas del mes; el saldo incluye la cuenta vencida | `DashboardIndicadoresTests` |
 | TC-46 | Interfaz por rol | Almacén y Vendedor abren el dashboard y los listados | No se muestran enlaces ni botones sin permiso (Clientes, Editar, Desactivar, Alta de producto) | `MenuPorRolTests` |
+| TC-47 | Bodega | Entrada a un producto con existencia 0; Vendedor lo intenta por POST | La existencia sube, queda auditada y el producto se puede vender; el Vendedor es rechazado | `InventarioYAnulacionTests`, `OperacionesParte2Tests` |
+| TC-48 | Bodega | Salida mayor a lo disponible; cantidad 0 o negativa | Rechazada sin cambios ni auditoría | `InventarioYAnulacionTests`, `OperacionesParte2Tests` |
+| TC-49 | Anulación | Anular venta de contado y a crédito; Vendedor lo intenta por POST | Venta y factura *Anuladas*, inventario devuelto, saldo liberado; el Vendedor es rechazado | `InventarioYAnulacionTests`, `OperacionesParte2Tests` |
+| TC-50 | Anulación | Anular dos veces la misma venta | El inventario se devuelve una sola vez | `InventarioYAnulacionTests` |
+| TC-51 | Anulación | Venta a crédito con un cobro registrado | Rechazada; venta e inventario intactos | `InventarioYAnulacionTests` |
+| TC-52 | Contraseña | Cambio con clave actual correcta e incorrecta | Con la correcta cambia; con la incorrecta no cambia y cuenta como intento fallido | `CambioPasswordTests`, `OperacionesParte2Tests` |
+| TC-53 | Contraseña | Clave nueva fuera de la política o igual a la actual | Rechazada | `CambioPasswordTests` |
+| TC-54 | Contraseña | El administrador restablece una clave; el Vendedor lo intenta | La clave cambia y se levanta el bloqueo; el Vendedor es rechazado | `CambioPasswordTests`, `OperacionesParte2Tests` |
 
 ## Verificación manual sugerida para la demostración
 
@@ -49,5 +57,7 @@ Las pruebas automatizadas se ejecutan con `dotnet test NovaTech.sln --framework 
 4. Entrar como Supervisor, generar los cuatro reportes con filtros y exportar a PDF y Excel.
 5. Registrar un pago parcial y luego el saldo, y ver la cuenta pasar a *Saldada*.
 6. Comparar el dashboard de Administrador, Vendedor y Almacén: cada uno ve solo sus indicadores y accesos (capturas `60` y `81`-`84` en `docs/evidencias`).
+7. Entrar como Almacén y registrar una entrada; ver el cambio en *Control de Existencias* y en *Movimientos de Bodega*.
+8. Entrar como Supervisor y anular una venta sin cobros: el inventario vuelve. Intentar lo mismo con una venta con cobros: se rechaza.
 
 Con los datos de demostración activos (`scripts/setup-dev.ps1 -DatosDemo`), los reportes ya muestran tres meses de ventas, cuentas al día, vencidas y saldadas, y dos productos bajo el mínimo.
