@@ -17,8 +17,8 @@ public static class MatrizPermisos
                 Permisos.ProductosVer, Permisos.ProductosCrear, Permisos.ProductosEditar,
                 Permisos.CategoriasVer, Permisos.CategoriasGestionar,
                 Permisos.InventarioVer, Permisos.InventarioGestionar,
-                Permisos.VentasCrear, Permisos.VentasVerPropias, Permisos.VentasVerTodas, Permisos.VentasAnular,
-                Permisos.FacturacionVer, Permisos.FacturacionCobrar,
+                Permisos.VentasCrear, Permisos.VentasVerPropias, Permisos.VentasVerTodas,
+                Permisos.FacturacionVer, Permisos.FacturacionCobrar, Permisos.FacturacionEmitir, Permisos.FacturacionNotaCredito,
                 Permisos.ReporteVentas, Permisos.ReporteInventario, Permisos.ReporteProductosVendidos,
                 Permisos.ReporteCuentasPorCobrar, Permisos.ReportesExportar
             },
@@ -29,7 +29,7 @@ public static class MatrizPermisos
                 Permisos.ProductosVer, Permisos.CategoriasVer,
                 Permisos.InventarioVer,
                 Permisos.VentasCrear, Permisos.VentasVerPropias,
-                Permisos.FacturacionVer,
+                Permisos.FacturacionVer, Permisos.FacturacionEmitir,
                 Permisos.ReporteVentas, Permisos.ReporteInventario, Permisos.ReporteProductosVendidos,
                 Permisos.ReportesExportar
             },

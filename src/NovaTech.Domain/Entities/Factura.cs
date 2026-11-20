@@ -15,4 +15,6 @@ public class Factura : BaseEntity
 
     public Venta Venta { get; set; } = null!;
     public CuentaPorCobrar? CuentaPorCobrar { get; set; }
+    public ICollection<ComprobanteElectronico> Comprobantes { get; set; } = new HashSet<ComprobanteElectronico>();
+    public ICollection<NotaCredito> NotasCredito { get; set; } = new HashSet<NotaCredito>();
 }

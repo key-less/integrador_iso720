@@ -15,6 +15,10 @@ public class Venta : BaseEntity
     public decimal DescuentoTotal { get; set; }
     public decimal TotalGeneral { get; set; }
     public EstadoVenta EstadoVenta { get; set; } = EstadoVenta.Pendiente;
+    /// <summary>Forma de pago elegida en la prefactura; la factura la copia al emitirse.</summary>
+    public MetodoPago MetodoPago { get; set; } = MetodoPago.Efectivo;
+    public int DiasCredito { get; set; }
+    public byte[] RowVersion { get; set; } = [];
 
     public Cliente Cliente { get; set; } = null!;
     public Usuario Usuario { get; set; } = null!;

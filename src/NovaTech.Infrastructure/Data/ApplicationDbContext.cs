@@ -28,6 +28,11 @@ public class ApplicationDbContext : DbContext
     public DbSet<Factura> Facturas { get; set; } = null!;
     public DbSet<CuentaPorCobrar> CuentasPorCobrar { get; set; } = null!;
     public DbSet<RegistroAuditoria> RegistrosAuditoria { get; set; } = null!;
+    public DbSet<ComprobanteElectronico> ComprobantesElectronicos { get; set; } = null!;
+    public DbSet<Secuencia> Secuencias { get; set; } = null!;
+    public DbSet<NotaCredito> NotasCredito { get; set; } = null!;
+    public DbSet<DetalleNotaCredito> DetallesNotaCredito { get; set; } = null!;
+    public DbSet<Pago> Pagos { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

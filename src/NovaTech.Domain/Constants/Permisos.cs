@@ -25,10 +25,13 @@ public static class Permisos
     public const string VentasCrear = "Ventas.Crear";
     public const string VentasVerPropias = "Ventas.VerPropias";
     public const string VentasVerTodas = "Ventas.VerTodas";
-    public const string VentasAnular = "Ventas.Anular";
 
     public const string FacturacionVer = "Facturacion.Ver";
     public const string FacturacionCobrar = "Facturacion.Cobrar";
+    /// <summary>Convertir una prefactura en factura electrónica, reenviarla a la DGII y descargar su XML.</summary>
+    public const string FacturacionEmitir = "Facturacion.Emitir";
+    /// <summary>Corregir o anular una factura emitida con una nota de crédito, y reemitir un comprobante rechazado.</summary>
+    public const string FacturacionNotaCredito = "Facturacion.NotaCredito";
 
     public const string ReporteVentas = "Reportes.Ventas";
     public const string ReporteInventario = "Reportes.Inventario";
@@ -45,8 +48,8 @@ public static class Permisos
         ProductosVer, ProductosCrear, ProductosEditar, ProductosDesactivar,
         CategoriasVer, CategoriasGestionar,
         InventarioVer, InventarioGestionar,
-        VentasCrear, VentasVerPropias, VentasVerTodas, VentasAnular,
-        FacturacionVer, FacturacionCobrar,
+        VentasCrear, VentasVerPropias, VentasVerTodas,
+        FacturacionVer, FacturacionCobrar, FacturacionEmitir, FacturacionNotaCredito,
         ReporteVentas, ReporteInventario, ReporteProductosVendidos, ReporteCuentasPorCobrar, ReportesExportar,
         UsuariosGestionar, RolesVer
     ];

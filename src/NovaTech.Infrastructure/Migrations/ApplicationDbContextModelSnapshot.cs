@@ -160,6 +160,100 @@ namespace NovaTech.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NovaTech.Domain.Entities.ComprobanteElectronico", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CodigoSeguridad")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .HasColumnType("nvarchar(6)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("ENcf")
+                        .IsRequired()
+                        .HasMaxLength(13)
+                        .HasColumnType("nvarchar(13)");
+
+                    b.Property<bool>("EsResumen")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("EstadoDgii")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("FacturaId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FechaFirma")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaRespuesta")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaVencimientoSecuencia")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("MensajeDgii")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int?>("NotaCreditoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TipoEcf")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TrackId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("XmlFirmado")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ENcf")
+                        .IsUnique();
+
+                    b.HasIndex("FacturaId");
+
+                    b.HasIndex("NotaCreditoId");
+
+                    b.ToTable("ComprobantesElectronicos", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ComprobantesElectronicos_Origen", "([FacturaId] IS NOT NULL AND [NotaCreditoId] IS NULL) OR ([FacturaId] IS NULL AND [NotaCreditoId] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("NovaTech.Domain.Entities.CuentaPorCobrar", b =>
                 {
                     b.Property<int>("Id")
@@ -227,6 +321,61 @@ namespace NovaTech.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NovaTech.Domain.Entities.DetalleNotaCredito", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("DetalleVentaId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Importe")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("NotaCreditoId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DetalleVentaId");
+
+                    b.HasIndex("NotaCreditoId");
+
+                    b.ToTable("DetalleNotasCredito", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DetalleNotasCredito_Cantidad", "[Cantidad] > 0");
+
+                            t.HasCheckConstraint("CK_DetalleNotasCredito_Importe", "[Importe] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("NovaTech.Domain.Entities.DetalleVenta", b =>
                 {
                     b.Property<int>("Id")
@@ -250,6 +399,11 @@ namespace NovaTech.Infrastructure.Migrations
                     b.Property<decimal>("Descuento")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0.00m);
+
+                    b.Property<decimal>("DescuentoPorcentaje")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(5,2)")
                         .HasDefaultValue(0.00m);
 
                     b.Property<bool>("IsActive")
@@ -287,6 +441,8 @@ namespace NovaTech.Infrastructure.Migrations
                             t.HasCheckConstraint("CK_DetalleVentas_Cantidad", "[Cantidad] > 0");
 
                             t.HasCheckConstraint("CK_DetalleVentas_Descuento", "[Descuento] >= 0");
+
+                            t.HasCheckConstraint("CK_DetalleVentas_DescuentoPorcentaje", "[DescuentoPorcentaje] >= 0 AND [DescuentoPorcentaje] <= 100");
 
                             t.HasCheckConstraint("CK_DetalleVentas_PrecioUnitario", "[PrecioUnitario] >= 0");
                         });
@@ -382,16 +538,6 @@ namespace NovaTech.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("CantidadDisponible")
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("int")
-                        .HasComputedColumnSql("[CantidadStock] - [CantidadReservada]", false);
-
-                    b.Property<int>("CantidadReservada")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
-
                     b.Property<int>("CantidadStock")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -443,9 +589,154 @@ namespace NovaTech.Infrastructure.Migrations
 
                     b.ToTable("Inventarios", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Inventarios_CantidadReservada", "[CantidadReservada] >= 0");
-
                             t.HasCheckConstraint("CK_Inventarios_CantidadStock", "[CantidadStock] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("NovaTech.Domain.Entities.NotaCredito", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<bool>("EsTotal")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("FacturaId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Fecha")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<decimal>("Monto")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("MontoItbis")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NCF")
+                        .HasMaxLength(19)
+                        .HasColumnType("nvarchar(19)");
+
+                    b.Property<string>("NumeroNota")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal>("SaldoAFavor")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FacturaId");
+
+                    b.HasIndex("NumeroNota")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("NotasCredito", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_NotasCredito_Monto", "[Monto] > 0");
+
+                            t.HasCheckConstraint("CK_NotasCredito_MontoItbis", "[MontoItbis] >= 0");
+
+                            t.HasCheckConstraint("CK_NotasCredito_SaldoAFavor", "[SaldoAFavor] >= 0 AND [SaldoAFavor] <= [Monto]");
+                        });
+                });
+
+            modelBuilder.Entity("NovaTech.Domain.Entities.Pago", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("CuentaPorCobrarId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Fecha")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("MetodoPago")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<decimal>("Monto")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Referencia")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int?>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CuentaPorCobrarId");
+
+                    b.ToTable("Pagos", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Pagos_Monto", "[Monto] > 0");
                         });
                 });
 
@@ -634,6 +925,89 @@ namespace NovaTech.Infrastructure.Migrations
                     b.ToTable("Roles", (string)null);
                 });
 
+            modelBuilder.Entity("NovaTech.Domain.Entities.Secuencia", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Clave")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTime?>("FechaVencimiento")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("Hasta")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Siguiente")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Clave")
+                        .IsUnique();
+
+                    b.ToTable("Secuencias", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Secuencias_Siguiente", "[Siguiente] >= 1");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Clave = "E31",
+                            FechaVencimiento = new DateTime(2027, 12, 31, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Hasta = 5000L,
+                            Siguiente = 1L
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Clave = "E32",
+                            FechaVencimiento = new DateTime(2027, 12, 31, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Hasta = 5000L,
+                            Siguiente = 1L
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Clave = "E34",
+                            FechaVencimiento = new DateTime(2027, 12, 31, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Hasta = 5000L,
+                            Siguiente = 1L
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Clave = "P",
+                            Siguiente = 1L
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Clave = "V",
+                            Siguiente = 1L
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Clave = "F",
+                            Siguiente = 1L
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Clave = "NC",
+                            Siguiente = 1L
+                        });
+                });
+
             modelBuilder.Entity("NovaTech.Domain.Entities.Usuario", b =>
                 {
                     b.Property<int>("Id")
@@ -737,6 +1111,9 @@ namespace NovaTech.Infrastructure.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasDefaultValue(0.00m);
 
+                    b.Property<int>("DiasCredito")
+                        .HasColumnType("int");
+
                     b.Property<string>("EstadoVenta")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -755,6 +1132,11 @@ namespace NovaTech.Infrastructure.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
+                    b.Property<string>("MetodoPago")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2");
 
@@ -766,6 +1148,12 @@ namespace NovaTech.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<decimal>("SubTotal")
                         .HasColumnType("decimal(18,2)");
@@ -801,6 +1189,23 @@ namespace NovaTech.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NovaTech.Domain.Entities.ComprobanteElectronico", b =>
+                {
+                    b.HasOne("NovaTech.Domain.Entities.Factura", "Factura")
+                        .WithMany("Comprobantes")
+                        .HasForeignKey("FacturaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("NovaTech.Domain.Entities.NotaCredito", "NotaCredito")
+                        .WithMany("Comprobantes")
+                        .HasForeignKey("NotaCreditoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Factura");
+
+                    b.Navigation("NotaCredito");
+                });
+
             modelBuilder.Entity("NovaTech.Domain.Entities.CuentaPorCobrar", b =>
                 {
                     b.HasOne("NovaTech.Domain.Entities.Cliente", "Cliente")
@@ -818,6 +1223,25 @@ namespace NovaTech.Infrastructure.Migrations
                     b.Navigation("Cliente");
 
                     b.Navigation("Factura");
+                });
+
+            modelBuilder.Entity("NovaTech.Domain.Entities.DetalleNotaCredito", b =>
+                {
+                    b.HasOne("NovaTech.Domain.Entities.DetalleVenta", "DetalleVenta")
+                        .WithMany()
+                        .HasForeignKey("DetalleVentaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NovaTech.Domain.Entities.NotaCredito", "NotaCredito")
+                        .WithMany("Detalles")
+                        .HasForeignKey("NotaCreditoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DetalleVenta");
+
+                    b.Navigation("NotaCredito");
                 });
 
             modelBuilder.Entity("NovaTech.Domain.Entities.DetalleVenta", b =>
@@ -859,6 +1283,36 @@ namespace NovaTech.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Producto");
+                });
+
+            modelBuilder.Entity("NovaTech.Domain.Entities.NotaCredito", b =>
+                {
+                    b.HasOne("NovaTech.Domain.Entities.Factura", "Factura")
+                        .WithMany("NotasCredito")
+                        .HasForeignKey("FacturaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NovaTech.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Factura");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("NovaTech.Domain.Entities.Pago", b =>
+                {
+                    b.HasOne("NovaTech.Domain.Entities.CuentaPorCobrar", "CuentaPorCobrar")
+                        .WithMany("Pagos")
+                        .HasForeignKey("CuentaPorCobrarId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CuentaPorCobrar");
                 });
 
             modelBuilder.Entity("NovaTech.Domain.Entities.Producto", b =>
@@ -914,9 +1368,25 @@ namespace NovaTech.Infrastructure.Migrations
                     b.Navigation("Ventas");
                 });
 
+            modelBuilder.Entity("NovaTech.Domain.Entities.CuentaPorCobrar", b =>
+                {
+                    b.Navigation("Pagos");
+                });
+
             modelBuilder.Entity("NovaTech.Domain.Entities.Factura", b =>
                 {
+                    b.Navigation("Comprobantes");
+
                     b.Navigation("CuentaPorCobrar");
+
+                    b.Navigation("NotasCredito");
+                });
+
+            modelBuilder.Entity("NovaTech.Domain.Entities.NotaCredito", b =>
+                {
+                    b.Navigation("Comprobantes");
+
+                    b.Navigation("Detalles");
                 });
 
             modelBuilder.Entity("NovaTech.Domain.Entities.Producto", b =>

@@ -865,3 +865,373 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    ALTER TABLE [Inventarios] DROP CONSTRAINT [CK_Inventarios_CantidadReservada];
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    DECLARE @var20 sysname;
+    SELECT @var20 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Inventarios]') AND [c].[name] = N'CantidadDisponible');
+    IF @var20 IS NOT NULL EXEC(N'ALTER TABLE [Inventarios] DROP CONSTRAINT [' + @var20 + '];');
+    ALTER TABLE [Inventarios] DROP COLUMN [CantidadDisponible];
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    DECLARE @var21 sysname;
+    SELECT @var21 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Inventarios]') AND [c].[name] = N'CantidadReservada');
+    IF @var21 IS NOT NULL EXEC(N'ALTER TABLE [Inventarios] DROP CONSTRAINT [' + @var21 + '];');
+    ALTER TABLE [Inventarios] DROP COLUMN [CantidadReservada];
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    ALTER TABLE [Ventas] ADD [DiasCredito] int NOT NULL DEFAULT 0;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    ALTER TABLE [Ventas] ADD [MetodoPago] nvarchar(30) NOT NULL DEFAULT N'Efectivo';
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    ALTER TABLE [Ventas] ADD [RowVersion] rowversion NOT NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    ALTER TABLE [DetalleVentas] ADD [DescuentoPorcentaje] decimal(5,2) NOT NULL DEFAULT 0.0;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    CREATE TABLE [NotasCredito] (
+        [Id] int NOT NULL IDENTITY,
+        [FacturaId] int NOT NULL,
+        [NumeroNota] nvarchar(30) NOT NULL,
+        [NCF] nvarchar(19) NULL,
+        [Fecha] datetime2 NOT NULL DEFAULT (GETUTCDATE()),
+        [Motivo] nvarchar(200) NOT NULL,
+        [Monto] decimal(18,2) NOT NULL,
+        [MontoItbis] decimal(18,2) NOT NULL,
+        [EsTotal] bit NOT NULL,
+        [SaldoAFavor] decimal(18,2) NOT NULL,
+        [UsuarioId] int NOT NULL,
+        [IsActive] bit NOT NULL DEFAULT CAST(1 AS bit),
+        [CreatedAt] datetime2 NOT NULL DEFAULT (GETUTCDATE()),
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAt] datetime2 NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        CONSTRAINT [PK_NotasCredito] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_NotasCredito_Monto] CHECK ([Monto] > 0),
+        CONSTRAINT [CK_NotasCredito_MontoItbis] CHECK ([MontoItbis] >= 0),
+        CONSTRAINT [CK_NotasCredito_SaldoAFavor] CHECK ([SaldoAFavor] >= 0 AND [SaldoAFavor] <= [Monto]),
+        CONSTRAINT [FK_NotasCredito_Facturas_FacturaId] FOREIGN KEY ([FacturaId]) REFERENCES [Facturas] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_NotasCredito_Usuarios_UsuarioId] FOREIGN KEY ([UsuarioId]) REFERENCES [Usuarios] ([Id]) ON DELETE NO ACTION
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    CREATE TABLE [Pagos] (
+        [Id] int NOT NULL IDENTITY,
+        [CuentaPorCobrarId] int NOT NULL,
+        [Fecha] datetime2 NOT NULL DEFAULT (GETUTCDATE()),
+        [Monto] decimal(18,2) NOT NULL,
+        [MetodoPago] nvarchar(30) NOT NULL,
+        [Referencia] nvarchar(60) NULL,
+        [UsuarioId] int NULL,
+        [IsActive] bit NOT NULL DEFAULT CAST(1 AS bit),
+        [CreatedAt] datetime2 NOT NULL DEFAULT (GETUTCDATE()),
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAt] datetime2 NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        CONSTRAINT [PK_Pagos] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_Pagos_Monto] CHECK ([Monto] > 0),
+        CONSTRAINT [FK_Pagos_CuentasPorCobrar_CuentaPorCobrarId] FOREIGN KEY ([CuentaPorCobrarId]) REFERENCES [CuentasPorCobrar] ([Id]) ON DELETE NO ACTION
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    CREATE TABLE [Secuencias] (
+        [Id] int NOT NULL IDENTITY,
+        [Clave] nvarchar(10) NOT NULL,
+        [Siguiente] bigint NOT NULL,
+        [Hasta] bigint NULL,
+        [FechaVencimiento] datetime2 NULL,
+        CONSTRAINT [PK_Secuencias] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_Secuencias_Siguiente] CHECK ([Siguiente] >= 1)
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    CREATE TABLE [ComprobantesElectronicos] (
+        [Id] int NOT NULL IDENTITY,
+        [FacturaId] int NULL,
+        [NotaCreditoId] int NULL,
+        [TipoEcf] nvarchar(20) NOT NULL,
+        [ENcf] nvarchar(13) NOT NULL,
+        [FechaVencimientoSecuencia] datetime2 NOT NULL,
+        [XmlFirmado] nvarchar(max) NOT NULL,
+        [CodigoSeguridad] nvarchar(6) NOT NULL,
+        [FechaFirma] datetime2 NOT NULL,
+        [EsResumen] bit NOT NULL,
+        [EstadoDgii] nvarchar(20) NOT NULL,
+        [TrackId] nvarchar(64) NULL,
+        [MensajeDgii] nvarchar(500) NULL,
+        [FechaRespuesta] datetime2 NULL,
+        [IsActive] bit NOT NULL DEFAULT CAST(1 AS bit),
+        [CreatedAt] datetime2 NOT NULL DEFAULT (GETUTCDATE()),
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAt] datetime2 NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        CONSTRAINT [PK_ComprobantesElectronicos] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_ComprobantesElectronicos_Origen] CHECK (([FacturaId] IS NOT NULL AND [NotaCreditoId] IS NULL) OR ([FacturaId] IS NULL AND [NotaCreditoId] IS NOT NULL)),
+        CONSTRAINT [FK_ComprobantesElectronicos_Facturas_FacturaId] FOREIGN KEY ([FacturaId]) REFERENCES [Facturas] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ComprobantesElectronicos_NotasCredito_NotaCreditoId] FOREIGN KEY ([NotaCreditoId]) REFERENCES [NotasCredito] ([Id]) ON DELETE NO ACTION
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    CREATE TABLE [DetalleNotasCredito] (
+        [Id] int NOT NULL IDENTITY,
+        [NotaCreditoId] int NOT NULL,
+        [DetalleVentaId] int NOT NULL,
+        [Cantidad] int NOT NULL,
+        [Importe] decimal(18,2) NOT NULL,
+        [IsActive] bit NOT NULL DEFAULT CAST(1 AS bit),
+        [CreatedAt] datetime2 NOT NULL DEFAULT (GETUTCDATE()),
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAt] datetime2 NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        CONSTRAINT [PK_DetalleNotasCredito] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_DetalleNotasCredito_Cantidad] CHECK ([Cantidad] > 0),
+        CONSTRAINT [CK_DetalleNotasCredito_Importe] CHECK ([Importe] >= 0),
+        CONSTRAINT [FK_DetalleNotasCredito_DetalleVentas_DetalleVentaId] FOREIGN KEY ([DetalleVentaId]) REFERENCES [DetalleVentas] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_DetalleNotasCredito_NotasCredito_NotaCreditoId] FOREIGN KEY ([NotaCreditoId]) REFERENCES [NotasCredito] ([Id]) ON DELETE NO ACTION
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'Id', N'Clave', N'FechaVencimiento', N'Hasta', N'Siguiente') AND [object_id] = OBJECT_ID(N'[Secuencias]'))
+        SET IDENTITY_INSERT [Secuencias] ON;
+    EXEC(N'INSERT INTO [Secuencias] ([Id], [Clave], [FechaVencimiento], [Hasta], [Siguiente])
+    VALUES (1, N''E31'', ''2027-12-31T00:00:00.0000000'', CAST(5000 AS bigint), CAST(1 AS bigint)),
+    (2, N''E32'', ''2027-12-31T00:00:00.0000000'', CAST(5000 AS bigint), CAST(1 AS bigint)),
+    (3, N''E34'', ''2027-12-31T00:00:00.0000000'', CAST(5000 AS bigint), CAST(1 AS bigint)),
+    (4, N''P'', NULL, NULL, CAST(1 AS bigint)),
+    (5, N''V'', NULL, NULL, CAST(1 AS bigint)),
+    (6, N''F'', NULL, NULL, CAST(1 AS bigint)),
+    (7, N''NC'', NULL, NULL, CAST(1 AS bigint))');
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'Id', N'Clave', N'FechaVencimiento', N'Hasta', N'Siguiente') AND [object_id] = OBJECT_ID(N'[Secuencias]'))
+        SET IDENTITY_INSERT [Secuencias] OFF;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    UPDATE v
+    SET v.MetodoPago = f.MetodoPago,
+        v.DiasCredito = CASE WHEN f.MetodoPago = 'Credito' THEN DATEDIFF(day, f.FechaEmision, f.FechaVencimiento) ELSE 0 END
+    FROM Ventas v
+    INNER JOIN Facturas f ON f.VentaId = v.Id;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    UPDATE Secuencias
+    SET Siguiente = ISNULL((SELECT MAX(TRY_CAST(RIGHT(NumeroVenta, 6) AS bigint)) FROM Ventas WHERE NumeroVenta LIKE 'V-%'), 0) + 1
+    WHERE Clave = 'V';
+
+    UPDATE Secuencias
+    SET Siguiente = ISNULL((SELECT MAX(TRY_CAST(RIGHT(NumeroFactura, 6) AS bigint)) FROM Facturas WHERE NumeroFactura LIKE 'F-%'), 0) + 1
+    WHERE Clave = 'F';
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [DetalleVentas] ADD CONSTRAINT [CK_DetalleVentas_DescuentoPorcentaje] CHECK ([DescuentoPorcentaje] >= 0 AND [DescuentoPorcentaje] <= 100)');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_ComprobantesElectronicos_ENcf] ON [ComprobantesElectronicos] ([ENcf]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    CREATE INDEX [IX_ComprobantesElectronicos_FacturaId] ON [ComprobantesElectronicos] ([FacturaId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    CREATE INDEX [IX_ComprobantesElectronicos_NotaCreditoId] ON [ComprobantesElectronicos] ([NotaCreditoId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    CREATE INDEX [IX_DetalleNotasCredito_DetalleVentaId] ON [DetalleNotasCredito] ([DetalleVentaId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    CREATE INDEX [IX_DetalleNotasCredito_NotaCreditoId] ON [DetalleNotasCredito] ([NotaCreditoId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    CREATE INDEX [IX_NotasCredito_FacturaId] ON [NotasCredito] ([FacturaId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_NotasCredito_NumeroNota] ON [NotasCredito] ([NumeroNota]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    CREATE INDEX [IX_NotasCredito_UsuarioId] ON [NotasCredito] ([UsuarioId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    CREATE INDEX [IX_Pagos_CuentaPorCobrarId] ON [Pagos] ([CuentaPorCobrarId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Secuencias_Clave] ON [Secuencias] ([Clave]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261111130604_V25_FacturacionElectronica'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261111130604_V25_FacturacionElectronica', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

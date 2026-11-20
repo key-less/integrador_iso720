@@ -14,4 +14,5 @@ public class CuentaPorCobrar : BaseEntity
 
     public Factura Factura { get; set; } = null!;
     public Cliente Cliente { get; set; } = null!;
+    public ICollection<Pago> Pagos { get; set; } = new HashSet<Pago>();
 }
