@@ -12,27 +12,39 @@ public record FacturaListItemDto(
     string Vendedor,
     MetodoPago MetodoPago,
     EstadoFactura EstadoFactura,
-    decimal MontoTotal);
+    decimal MontoTotal,
+    EstadoDgii? EstadoDgii);
 
 public record FacturaDetalleDto(
     int Id,
+    int VentaId,
+    string NumeroVenta,
     string NumeroFactura,
     string? NCF,
-    DateTime FechaEmision,
-    DateTime FechaVencimiento,
-    MetodoPago MetodoPago,
     EstadoFactura EstadoFactura,
-    string Cliente,
-    string DocumentoCliente,
-    string? DireccionCliente,
-    string Vendedor,
-    string NumeroVenta,
-    decimal SubTotal,
-    decimal DescuentoTotal,
-    decimal ImpuestoTotal,
+    MetodoPago MetodoPago,
     decimal MontoTotal,
     decimal? SaldoPendiente,
-    IReadOnlyList<VentaLineaDetalleDto> Lineas);
+    ComprobanteDto? Comprobante,
+    IReadOnlyList<ComprobanteDto> Historial,
+    IReadOnlyList<PagoDto> Pagos,
+    IReadOnlyList<NotaCreditoResumenDto> Notas,
+    DocumentoFiscalDto Documento)
+{
+    public decimal MontoAcreditado => Notas.Sum(n => n.Monto);
+
+    /// <summary>Una factura se puede acreditar si no está anulada, le queda monto y la DGII aceptó su comprobante.</summary>
+    public bool AdmiteNotaCredito =>
+        EstadoFactura != EstadoFactura.Anulada
+        && MontoAcreditado < MontoTotal
+        && (Comprobante is null || Comprobante.Estado is EstadoDgii.Aceptado or EstadoDgii.AceptadoCondicional);
+
+    public bool PendienteDeEnvio => Comprobante?.Estado is EstadoDgii.PendienteEnvio or EstadoDgii.EnProceso;
+
+    public bool Rechazada => Comprobante?.Estado == EstadoDgii.Rechazado;
+}
+
+public record ArchivoXml(string Nombre, string Contenido);
 
 public class FacturaFiltroViewModel : IValidatableObject
 {
@@ -97,6 +109,13 @@ public class PagoCuentaViewModel
     [Required(ErrorMessage = "El monto del pago es obligatorio")]
     [Range(0.01, 100_000_000, ErrorMessage = "El monto del pago debe ser mayor a 0")]
     public decimal Monto { get; set; }
+
+    [Display(Name = "Método de pago")]
+    public MetodoPago MetodoPago { get; set; } = MetodoPago.Efectivo;
+
+    [Display(Name = "Referencia")]
+    [StringLength(60, ErrorMessage = "La referencia no puede exceder los 60 caracteres")]
+    public string? Referencia { get; set; }
 }
 
 public record ResultadoPago(bool Exito, string Mensaje, decimal? SaldoRestante = null);

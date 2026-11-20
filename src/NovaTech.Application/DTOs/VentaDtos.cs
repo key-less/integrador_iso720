@@ -44,6 +44,9 @@ public class VentaCreateViewModel : IValidatableObject
 
     public List<VentaLineaViewModel> Lineas { get; set; } = [];
 
+    /// <summary>Solo al editar una prefactura: versión leída, para detectar que otro usuario la cambió.</summary>
+    public byte[]? RowVersion { get; set; }
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (Lineas.Count == 0)
@@ -63,7 +66,7 @@ public class VentaCreateViewModel : IValidatableObject
     }
 }
 
-public record ClienteVentaDto(int Id, string NombreCompleto, string NumeroDocumento, decimal LimiteCredito, decimal SaldoPendiente, bool TieneCuentasVencidas)
+public record ClienteVentaDto(int Id, string NombreCompleto, string NumeroDocumento, decimal LimiteCredito, decimal SaldoPendiente, bool TieneCuentasVencidas, TipoEcf TipoComprobante)
 {
     public decimal CreditoDisponible => Math.Max(0, LimiteCredito - SaldoPendiente);
 }
@@ -72,7 +75,7 @@ public record ProductoVentaDto(int Id, string CodigoSKU, string Nombre, decimal 
 
 public record FormularioVentaDto(IReadOnlyList<ClienteVentaDto> Clientes, IReadOnlyList<ProductoVentaDto> Productos, decimal TasaItbis, decimal DescuentoMaximoPorcentaje);
 
-public record ResultadoVenta(bool Exito, string Mensaje, int? VentaId = null, string? NumeroVenta = null, string? NumeroFactura = null, bool EsReintento = false);
+public record ResultadoVenta(bool Exito, string Mensaje, int? VentaId = null, string? NumeroVenta = null, string? NumeroFactura = null, bool EsReintento = false, int? FacturaId = null);
 
 public record VentaListItemDto(
     int Id,

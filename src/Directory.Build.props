@@ -3,11 +3,15 @@
     <!-- Multi-target: net8.0 abre y compila en Visual Studio 2022 (17.8+);
          net10.0 en Visual Studio 2026 (18.0+). Ver docs/INSTRUCCIONES_APERTURA.md -->
     <TargetFrameworks>net8.0</TargetFrameworks>
-    <TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals($(MSBuildVersion), 18.0))">net8.0;net10.0</TargetFrameworks>
+    <!-- net10.0 primero: Visual Studio ejecuta el primer target, y en VS 2026 puede faltar el runtime de .NET 8. -->
+    <TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals($(MSBuildVersion), 18.0))">net10.0;net8.0</TargetFrameworks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Fijado para que ambos targets compilen el mismo C#; net8.0 no admite C# 13. -->
     <LangVersion>12.0</LangVersion>
+    <!-- NU1900 solo avisa que no se pudo consultar nuget.org (sin red). La auditoria sigue activa:
+         las vulnerabilidades reales (NU1901-NU1904) se siguen reportando. -->
+    <NoWarn>$(NoWarn);NU1900</NoWarn>
   </PropertyGroup>
 </Project>
 

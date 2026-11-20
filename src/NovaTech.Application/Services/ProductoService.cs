@@ -65,7 +65,6 @@ public class ProductoService : IProductoService
             Inventario = new Inventario
             {
                 CantidadStock = 0,
-                CantidadReservada = 0,
                 UbicacionAlmacen = "Principal",
                 UltimaActualizacion = DateTime.UtcNow,
                 CreatedAt = DateTime.UtcNow,

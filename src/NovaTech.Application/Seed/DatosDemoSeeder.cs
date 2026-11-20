@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NovaTech.Application.DTOs;
+using NovaTech.Application.Ecf;
 using NovaTech.Application.Interfaces;
 using NovaTech.Application.Options;
 using NovaTech.Application.Services;
@@ -21,7 +22,7 @@ public sealed class DatosDemoOptions
     /// <summary>Solo se siembra si se habilita explícitamente (nunca en producción ni en las pruebas).</summary>
     public bool Habilitar { get; set; }
 
-    /// <summary>Contraseña común de los usuarios de demostración; viene de user-secrets, nunca del repositorio.</summary>
+    /// <summary>Contraseña común de los usuarios de demostración; solo existe en appsettings.Development.json o en user-secrets.</summary>
     public string? PasswordUsuarios { get; set; }
 
     public int CantidadVentas { get; set; } = 60;
@@ -29,10 +30,10 @@ public sealed class DatosDemoOptions
 }
 
 /// <summary>
-/// Genera usuarios por rol y un historial de ventas de los últimos meses para que los reportes y la demostración
-/// muestren datos. Las ventas y los cobros pasan por <see cref="VentaService"/> y <see cref="FacturacionService"/>,
-/// de modo que respetan existencias, crédito, descuentos y auditoría; después solo se retrofechan.
-/// Es idempotente: si ya hay más de un puñado de ventas, no hace nada.
+/// Genera usuarios por rol, un historial de ventas de los últimos meses, cobros, notas de crédito y prefacturas
+/// pendientes para que los reportes y la demostración muestren datos. Todo pasa por los mismos servicios que usa
+/// la aplicación, de modo que respeta existencias, crédito, descuentos, numeración fiscal y auditoría; las ventas
+/// después solo se retrofechan. Es idempotente: si ya hay más de un puñado de ventas, no hace nada.
 /// </summary>
 public sealed class DatosDemoSeeder
 {
@@ -40,19 +41,24 @@ public sealed class DatosDemoSeeder
 
     private static readonly (string Nombre, string Email, string Rol)[] UsuariosDemo =
     [
-        ("Carla Supervisora", "supervisor@novatech.com", RolesSistema.Supervisor),
-        ("Luis Vendedor", "vendedor@novatech.com", RolesSistema.Vendedor),
-        ("Ana Vendedora", "vendedora2@novatech.com", RolesSistema.Vendedor),
-        ("Pedro Almacén", "almacen@novatech.com", RolesSistema.Almacen),
-        ("Sofía Facturación", "facturacion@novatech.com", RolesSistema.Facturacion)
+        ("Carla Peña Santos", "supervisor@novatech.com", RolesSistema.Supervisor),
+        ("Luis Miguel Rosario", "vendedor@novatech.com", RolesSistema.Vendedor),
+        ("Ana Lucía Castillo", "vendedora2@novatech.com", RolesSistema.Vendedor),
+        ("Pedro Julio Marte", "almacen@novatech.com", RolesSistema.Almacen),
+        ("Sofía Valdez Núñez", "facturacion@novatech.com", RolesSistema.Facturacion)
     ];
 
-    private static readonly (string Documento, TipoDocumento Tipo, string Nombre, string Email, decimal Limite)[] ClientesDemo =
+    // Empresas y personas ficticias; los documentos solo cumplen el dígito verificador.
+    private static readonly (string Documento, TipoDocumento Tipo, string Nombre, string Email, string Telefono, string Direccion, decimal Limite)[] ClientesDemo =
     [
-        ("130000026", TipoDocumento.RNC, "Constructora Gamma SRL", "compras@gamma.com.do", 400000m),
-        ("130000034", TipoDocumento.RNC, "Clínica Delta", "ti@clinicadelta.com.do", 250000m),
-        ("00100000025", TipoDocumento.Cedula, "Carlos Méndez", "carlos.mendez@gmail.com", 0m),
-        ("00100000033", TipoDocumento.Cedula, "Laura Jiménez", "laura.jimenez@outlook.com", 40000m)
+        ("130000026", TipoDocumento.RNC, "Constructora Gamma SRL", "compras@gamma.com.do", "809-555-0110", "Av. Abraham Lincoln 1003, Torre Profesional Biltmore, Santo Domingo", 400_000m),
+        ("130000034", TipoDocumento.RNC, "Clínica Delta SRL", "ti@clinicadelta.com.do", "809-555-0111", "Av. Independencia 512, Gazcue, Santo Domingo", 250_000m),
+        ("130000042", TipoDocumento.RNC, "Colegio Bilingüe Los Prados SRL", "administracion@colegiolosprados.edu.do", "809-555-0112", "Calle Nicolás Ureña de Mendoza 28, Los Prados, Santo Domingo", 300_000m),
+        ("130000052", TipoDocumento.RNC, "Farmacia Villa Olga SRL", "gerencia@farmaciavillaolga.com.do", "809-555-0113", "Av. Juan Pablo Duarte 164, Villa Olga, Santiago de los Caballeros", 150_000m),
+        ("00100000025", TipoDocumento.Cedula, "Carlos Méndez Rivas", "carlos.mendez@gmail.com", "829-555-0114", "Calle El Conde 105, Zona Colonial, Santo Domingo", 0m),
+        ("00100000033", TipoDocumento.Cedula, "Laura Jiménez Peralta", "laura.jimenez@outlook.com", "809-555-0115", "Calle Dr. Delgado 36, Gazcue, Santo Domingo", 40_000m),
+        ("40200000129", TipoDocumento.Cedula, "Rafael Tejada Brito", "rafael.tejada@gmail.com", "849-555-0116", "Av. Estrella Sadhalá 88, Santiago de los Caballeros", 0m),
+        ("03100000219", TipoDocumento.Cedula, "Yolanda Guzmán Almonte", "yolanda.guzman@yahoo.com", "809-555-0117", "Calle Beller 61, Puerto Plata", 25_000m)
     ];
 
     private static readonly MetodoPago[] MetodosContado = [MetodoPago.Efectivo, MetodoPago.Tarjeta, MetodoPago.Transferencia];
@@ -60,15 +66,26 @@ public sealed class DatosDemoSeeder
     private readonly ApplicationDbContext _context;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IOptions<FacturacionOptions> _facturacion;
+    private readonly IOptions<EcfOptions> _ecf;
+    private readonly FirmadorXml _firmador;
+    private readonly IEmisorEcf _emisor;
     private readonly ILogger<DatosDemoSeeder> _logger;
 
-    public DatosDemoSeeder(ApplicationDbContext context, IPasswordHasher passwordHasher, IOptions<FacturacionOptions> facturacion, ILogger<DatosDemoSeeder> logger)
+    public DatosDemoSeeder(ApplicationDbContext context, IPasswordHasher passwordHasher, IOptions<FacturacionOptions> facturacion,
+        IOptions<EcfOptions> ecf, FirmadorXml firmador, IEmisorEcf emisor, ILogger<DatosDemoSeeder> logger)
     {
         _context = context;
         _passwordHasher = passwordHasher;
         _facturacion = facturacion;
+        _ecf = ecf;
+        _firmador = firmador;
+        _emisor = emisor;
         _logger = logger;
     }
+
+    private EmisionService Emision(IUsuarioActual usuario) => new(_context, usuario, _facturacion, _ecf, _firmador, _emisor);
+
+    private VentaService Ventas(IUsuarioActual usuario) => new(_context, usuario, _facturacion, _ecf, Emision(usuario));
 
     public async Task SeedAsync(DatosDemoOptions options)
     {
@@ -89,10 +106,13 @@ public sealed class DatosDemoSeeder
         await ReponerInventarioAsync();
         var (registradas, rechazadas) = await SembrarVentasAsync(options);
         var cobros = await SembrarCobrosAsync();
+        var notas = await SembrarNotasCreditoAsync();
+        var prefacturas = await SembrarPrefacturasAsync();
         await SimularRotacionAsync();
 
-        _logger.LogInformation("Datos de demostración: {Ventas} ventas registradas, {Rechazadas} rechazadas por reglas de negocio, {Cobros} cobros.",
-            registradas, rechazadas, cobros);
+        _logger.LogInformation("Datos de demostración: {Ventas} ventas registradas, {Rechazadas} rechazadas por reglas de negocio, {Cobros} cobros, " +
+                               "{Notas} notas de crédito y {Prefacturas} prefacturas pendientes.",
+            registradas, rechazadas, cobros, notas, prefacturas);
     }
 
     private async Task SembrarUsuariosAsync(string password)
@@ -119,7 +139,7 @@ public sealed class DatosDemoSeeder
     {
         var existentes = await _context.Clientes.IgnoreQueryFilters().Select(c => c.NumeroDocumento).ToListAsync();
 
-        foreach (var (c, i) in ClientesDemo.Where(c => !existentes.Contains(c.Documento)).Select((c, i) => (c, i)))
+        foreach (var c in ClientesDemo.Where(c => !existentes.Contains(c.Documento)))
         {
             _context.Clientes.Add(new Cliente
             {
@@ -128,8 +148,8 @@ public sealed class DatosDemoSeeder
                 NombreCompleto = c.Nombre,
                 RazonSocial = c.Tipo == TipoDocumento.RNC ? c.Nombre : null,
                 Email = c.Email,
-                Telefono = $"809-555-01{i + 10}",
-                Direccion = "Santo Domingo",
+                Telefono = c.Telefono,
+                Direccion = c.Direccion,
                 LimiteCredito = c.Limite,
                 CreatedBy = "Seed"
             });
@@ -180,7 +200,7 @@ public sealed class DatosDemoSeeder
             var credito = cliente.LimiteCredito > 0 && random.Next(100) < 55;
             var metodo = credito ? MetodoPago.Credito : MetodosContado[random.Next(MetodosContado.Length)];
 
-            var servicio = new VentaService(_context, new UsuarioSemilla(vendedor.Id, vendedor.NombreCompleto, vendedor.Rol), _facturacion);
+            var servicio = Ventas(new UsuarioSemilla(vendedor.Id, vendedor.NombreCompleto, vendedor.Rol));
             var resultado = await servicio.RegistrarAsync(new VentaCreateViewModel
             {
                 ClienteId = cliente.Id,
@@ -227,7 +247,7 @@ public sealed class DatosDemoSeeder
             .OrderBy(u => u.Rol.Nombre == RolesSistema.Facturacion ? 0 : 1)
             .Select(u => new { u.Id, u.NombreCompleto, Rol = u.Rol.Nombre })
             .FirstAsync();
-        var servicio = new FacturacionService(_context, new UsuarioSemilla(cobrador.Id, cobrador.NombreCompleto, cobrador.Rol));
+        var servicio = new FacturacionService(_context, new UsuarioSemilla(cobrador.Id, cobrador.NombreCompleto, cobrador.Rol), _facturacion, _ecf);
 
         var cuentas = (await _context.CuentasPorCobrar.AsNoTracking()
                 .Where(c => c.SaldoPendiente > 0)
@@ -253,6 +273,96 @@ public sealed class DatosDemoSeeder
         }
 
         return cobros;
+    }
+
+    /// <summary>
+    /// Dos notas de crédito sobre facturas de contado recientes: una devolución parcial y una anulación completa.
+    /// Las emite la supervisión, que es quien tiene ese permiso en la matriz.
+    /// </summary>
+    private async Task<int> SembrarNotasCreditoAsync()
+    {
+        var supervisor = await _context.Usuarios
+            .Where(u => u.Rol.Nombre == RolesSistema.Supervisor || u.Rol.Nombre == RolesSistema.Administrador)
+            .OrderBy(u => u.Rol.Nombre == RolesSistema.Supervisor ? 0 : 1)
+            .Select(u => new { u.Id, u.NombreCompleto, Rol = u.Rol.Nombre })
+            .FirstAsync();
+        var actor = new UsuarioSemilla(supervisor.Id, supervisor.NombreCompleto, supervisor.Rol);
+        var servicio = new NotaCreditoService(_context, actor, Emision(actor), _facturacion, _ecf);
+
+        var candidatas = await _context.Facturas.AsNoTracking()
+            .Where(f => f.EstadoFactura == EstadoFactura.Pagada && f.MetodoPago != MetodoPago.Credito)
+            .OrderByDescending(f => f.FechaEmision)
+            .Select(f => new { f.Id, Lineas = f.Venta.Detalles.OrderBy(d => d.Id).Select(d => new { d.Id, d.Cantidad }).ToList() })
+            .Take(12)
+            .ToListAsync();
+
+        var notas = 0;
+
+        // Parcial: una unidad de una factura que tenga más de una, para que la factura siga vigente.
+        if (candidatas.FirstOrDefault(f => f.Lineas.Sum(l => l.Cantidad) > 1) is { } parcial)
+        {
+            var r = await servicio.EmitirAsync(new NotaCreditoViewModel
+            {
+                FacturaId = parcial.Id,
+                Motivo = "Devolución de una unidad: el cliente recibió el equipo con el empaque dañado.",
+                EsTotal = false,
+                Lineas = [new LineaNotaCreditoViewModel { DetalleVentaId = parcial.Lineas[0].Id, Cantidad = 1 }]
+            });
+            if (r.Exito) notas++;
+
+            candidatas.Remove(parcial);
+        }
+
+        if (candidatas.FirstOrDefault() is { } total)
+        {
+            var r = await servicio.EmitirAsync(new NotaCreditoViewModel
+            {
+                FacturaId = total.Id,
+                Motivo = "Factura emitida a nombre del cliente equivocado; se anula y se factura de nuevo.",
+                EsTotal = true
+            });
+            if (r.Exito) notas++;
+        }
+
+        _context.ChangeTracker.Clear();
+        return notas;
+    }
+
+    /// <summary>
+    /// Borradores sin emitir, uno por vendedor y uno de la supervisión, para que la pantalla de prefacturas y la
+    /// vista previa tengan con qué demostrarse. No descuentan inventario ni consumen e-NCF.
+    /// </summary>
+    private async Task<int> SembrarPrefacturasAsync()
+    {
+        var autores = await _context.Usuarios
+            .Where(u => u.Rol.Nombre == RolesSistema.Vendedor || u.Rol.Nombre == RolesSistema.Supervisor)
+            .OrderBy(u => u.Id)
+            .Select(u => new { u.Id, u.NombreCompleto, Rol = u.Rol.Nombre })
+            .ToListAsync();
+        var clientes = await _context.Clientes.OrderBy(c => c.Id).Select(c => new { c.Id, c.LimiteCredito }).ToListAsync();
+        var productos = await _context.Productos.OrderBy(p => p.CodigoSKU).Select(p => p.Id).ToListAsync();
+        if (autores.Count == 0 || clientes.Count == 0 || productos.Count == 0) return 0;
+
+        var random = new Random(34);
+        var guardadas = 0;
+        foreach (var autor in autores)
+        {
+            var cliente = clientes[random.Next(clientes.Count)];
+            var actor = new UsuarioSemilla(autor.Id, autor.NombreCompleto, autor.Rol);
+            var r = await Ventas(actor).GuardarPrefacturaAsync(new VentaCreateViewModel
+            {
+                ClienteId = cliente.Id,
+                MetodoPago = cliente.LimiteCredito > 0 && random.Next(2) == 0 ? MetodoPago.Credito : MetodoPago.Transferencia,
+                DiasCredito = 30,
+                Lineas = productos.OrderBy(_ => random.Next()).Take(random.Next(2, 4))
+                    .Select(id => new VentaLineaViewModel { ProductoId = id, Cantidad = random.Next(1, 3) })
+                    .ToList()
+            });
+            if (r.Exito) guardadas++;
+        }
+
+        _context.ChangeTracker.Clear();
+        return guardadas;
     }
 
     /// <summary>

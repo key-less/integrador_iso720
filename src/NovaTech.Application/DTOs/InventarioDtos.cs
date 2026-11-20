@@ -15,8 +15,6 @@ public record InventarioListItemDto(
     string Producto,
     string Categoria,
     int CantidadStock,
-    int CantidadReservada,
-    int CantidadDisponible,
     int StockMinimo,
     string? Ubicacion,
     decimal CostoUnitario,

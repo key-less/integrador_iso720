@@ -157,9 +157,9 @@ public class ReporteService : IReporteService
 
         query = filtro.Estado switch
         {
-            EstadoExistencia.Agotado => query.Where(i => i.CantidadStock - i.CantidadReservada <= 0),
-            EstadoExistencia.Bajo => query.Where(i => i.CantidadStock - i.CantidadReservada > 0 && i.CantidadStock <= i.Producto.StockMinimo),
-            EstadoExistencia.Normal => query.Where(i => i.CantidadStock - i.CantidadReservada > 0 && i.CantidadStock > i.Producto.StockMinimo),
+            EstadoExistencia.Agotado => query.Where(i => i.CantidadStock <= 0),
+            EstadoExistencia.Bajo => query.Where(i => i.CantidadStock > 0 && i.CantidadStock <= i.Producto.StockMinimo),
+            EstadoExistencia.Normal => query.Where(i => i.CantidadStock > 0 && i.CantidadStock > i.Producto.StockMinimo),
             _ => query
         };
 
@@ -172,23 +172,21 @@ public class ReporteService : IReporteService
                 i.Producto.CodigoSKU,
                 Producto = i.Producto.Nombre,
                 i.CantidadStock,
-                i.CantidadReservada,
-                Disponible = i.CantidadStock - i.CantidadReservada,
                 i.Producto.StockMinimo,
                 i.Producto.CostoUnitario
             })
             .ToListAsync();
 
-        static string Estado(int disponible, int stock, int minimo) =>
-            disponible <= 0 ? "Agotado" : stock <= minimo ? "Bajo mínimo" : "Normal";
+        static string Estado(int stock, int minimo) =>
+            stock <= 0 ? "Agotado" : stock <= minimo ? "Bajo mínimo" : "Normal";
 
         var grupos = filas
             .GroupBy(f => f.Categoria)
             .Select(g => new GrupoReporte(
                 g.Key,
-                g.Select(f => (object?[])[f.CodigoSKU, f.Producto, f.CantidadStock, f.CantidadReservada, f.Disponible, f.StockMinimo, f.CostoUnitario,
-                    f.CantidadStock * f.CostoUnitario, Estado(f.Disponible, f.CantidadStock, f.StockMinimo)]).ToList(),
-                [$"Subtotal ({g.Count()})", null, g.Sum(f => f.CantidadStock), g.Sum(f => f.CantidadReservada), g.Sum(f => f.Disponible), null, null,
+                g.Select(f => (object?[])[f.CodigoSKU, f.Producto, f.CantidadStock, f.StockMinimo, f.CostoUnitario,
+                    f.CantidadStock * f.CostoUnitario, Estado(f.CantidadStock, f.StockMinimo)]).ToList(),
+                [$"Subtotal ({g.Count()})", null, g.Sum(f => f.CantidadStock), null, null,
                     g.Sum(f => f.CantidadStock * f.CostoUnitario), null]))
             .ToList();
 
@@ -210,13 +208,13 @@ public class ReporteService : IReporteService
             ],
             Columnas =
             [
-                new("SKU"), new("Producto"), new("Existencia", TipoColumna.Entero), new("Reservado", TipoColumna.Entero), new("Disponible", TipoColumna.Entero),
+                new("SKU"), new("Producto"), new("Existencia", TipoColumna.Entero),
                 new("Mínimo", TipoColumna.Entero), new("Costo unit.", TipoColumna.Moneda), new("Valor a costo", TipoColumna.Moneda), new("Estado")
             ],
             Grupos = grupos,
-            TotalGeneral = [$"Total general ({filas.Count})", null, filas.Sum(f => f.CantidadStock), filas.Sum(f => f.CantidadReservada), filas.Sum(f => f.Disponible), null, null,
+            TotalGeneral = [$"Total general ({filas.Count})", null, filas.Sum(f => f.CantidadStock), null, null,
                 filas.Sum(f => f.CantidadStock * f.CostoUnitario), null],
-            Grafico = grupos.Select(g => new PuntoGrafico(g.Titulo!, (decimal)g.Subtotales![7]!)).ToList(),
+            Grafico = grupos.Select(g => new PuntoGrafico(g.Titulo!, (decimal)g.Subtotales![5]!)).ToList(),
             TituloGrafico = "Valor del inventario a costo por categoría"
         };
     }

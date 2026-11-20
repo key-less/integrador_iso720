@@ -46,7 +46,7 @@ public class InventarioService : IInventarioService
 
         // UPDATE condicionado, igual que en la venta: una salida no puede dejar la existencia por debajo de lo reservado.
         var query = _context.Inventarios.Where(i => i.ProductoId == movimiento.ProductoId);
-        if (esSalida) query = query.Where(i => i.CantidadStock - i.CantidadReservada >= cantidad);
+        if (esSalida) query = query.Where(i => i.CantidadStock >= cantidad);
 
         var filas = await query.ExecuteUpdateAsync(s => s
             .SetProperty(i => i.CantidadStock, i => i.CantidadStock + delta)
@@ -95,9 +95,9 @@ public class InventarioService : IInventarioService
 
         query = filtro.Estado switch
         {
-            EstadoExistencia.Agotado => query.Where(i => i.CantidadStock - i.CantidadReservada <= 0),
-            EstadoExistencia.Bajo => query.Where(i => i.CantidadStock - i.CantidadReservada > 0 && i.CantidadStock <= i.Producto.StockMinimo),
-            EstadoExistencia.Normal => query.Where(i => i.CantidadStock - i.CantidadReservada > 0 && i.CantidadStock > i.Producto.StockMinimo),
+            EstadoExistencia.Agotado => query.Where(i => i.CantidadStock <= 0),
+            EstadoExistencia.Bajo => query.Where(i => i.CantidadStock > 0 && i.CantidadStock <= i.Producto.StockMinimo),
+            EstadoExistencia.Normal => query.Where(i => i.CantidadStock > 0 && i.CantidadStock > i.Producto.StockMinimo),
             _ => query
         };
 
@@ -112,12 +112,10 @@ public class InventarioService : IInventarioService
             i.Producto.Nombre,
             i.Producto.Categoria.Nombre,
             i.CantidadStock,
-            i.CantidadReservada,
-            i.CantidadStock - i.CantidadReservada,
             i.Producto.StockMinimo,
             i.UbicacionAlmacen,
             i.Producto.CostoUnitario,
-            i.CantidadStock - i.CantidadReservada <= 0
+            i.CantidadStock <= 0
                 ? EstadoExistencia.Agotado
                 : i.CantidadStock <= i.Producto.StockMinimo ? EstadoExistencia.Bajo : EstadoExistencia.Normal));
 }

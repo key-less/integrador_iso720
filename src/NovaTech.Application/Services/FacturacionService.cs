@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using NovaTech.Application.DTOs;
+using NovaTech.Application.Ecf;
 using NovaTech.Application.Interfaces;
+using NovaTech.Application.Options;
 using NovaTech.Domain.Abstractions;
 using NovaTech.Domain.Constants;
 using NovaTech.Domain.Entities;
@@ -13,11 +16,15 @@ public class FacturacionService : IFacturacionService
 {
     private readonly ApplicationDbContext _context;
     private readonly IUsuarioActual _usuario;
+    private readonly FacturacionOptions _facturacion;
+    private readonly EcfOptions _ecf;
 
-    public FacturacionService(ApplicationDbContext context, IUsuarioActual usuario)
+    public FacturacionService(ApplicationDbContext context, IUsuarioActual usuario, IOptions<FacturacionOptions> facturacion, IOptions<EcfOptions> ecf)
     {
         _context = context;
         _usuario = usuario;
+        _facturacion = facturacion.Value;
+        _ecf = ecf.Value;
     }
 
     private IQueryable<Factura> FacturasVisibles()
@@ -68,46 +75,92 @@ public class FacturacionService : IFacturacionService
                 f.Venta.Usuario.NombreCompleto,
                 f.MetodoPago,
                 f.EstadoFactura,
-                f.MontoTotal))
+                f.MontoTotal,
+                f.Comprobantes.OrderByDescending(c => c.Id).Select(c => (EstadoDgii?)c.EstadoDgii).FirstOrDefault()))
             .PaginarAsync(filtro.Pagina, filtro.TamanoPagina);
     }
 
     public async Task<FacturaDetalleDto?> ObtenerFacturaAsync(int id)
     {
         var factura = await FacturasVisibles()
-            .Where(f => f.Id == id)
-            .Select(f => new
-            {
-                f.Id,
-                f.NumeroFactura,
-                f.NCF,
-                f.FechaEmision,
-                f.FechaVencimiento,
-                f.MetodoPago,
-                f.EstadoFactura,
-                Cliente = f.Venta.Cliente.NombreCompleto,
-                Documento = f.Venta.Cliente.NumeroDocumento,
-                Direccion = f.Venta.Cliente.Direccion,
-                Vendedor = f.Venta.Usuario.NombreCompleto,
-                f.Venta.NumeroVenta,
-                f.Venta.SubTotal,
-                f.Venta.DescuentoTotal,
-                f.Venta.ImpuestoTotal,
-                f.MontoTotal,
-                Saldo = f.CuentaPorCobrar != null ? (decimal?)f.CuentaPorCobrar.SaldoPendiente : null,
-                Lineas = f.Venta.Detalles
-                    .OrderBy(d => d.Id)
-                    .Select(d => new VentaLineaDetalleDto(d.Producto.CodigoSKU, d.Producto.Nombre, d.Cantidad, d.PrecioUnitario, d.Descuento, d.SubTotalLinea))
-                    .ToList()
-            })
-            .FirstOrDefaultAsync();
+            .Include(f => f.Venta).ThenInclude(v => v.Detalles).ThenInclude(d => d.Producto)
+            .Include(f => f.Venta).ThenInclude(v => v.Cliente)
+            .Include(f => f.Venta).ThenInclude(v => v.Usuario)
+            .Include(f => f.CuentaPorCobrar!).ThenInclude(c => c.Pagos)
+            .Include(f => f.Comprobantes)
+            .Include(f => f.NotasCredito)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(f => f.Id == id);
+        if (factura is null) return null;
 
-        return factura is null
+        var venta = factura.Venta;
+        var historial = factura.Comprobantes.OrderByDescending(c => c.Id).ToList();
+        var vigente = historial.FirstOrDefault();
+        var fecha = HoraDominicana.DesdeUtc(factura.FechaEmision);
+        var esCredito = factura.MetodoPago == MetodoPago.Credito;
+        var url = vigente is null
             ? null
-            : new FacturaDetalleDto(factura.Id, factura.NumeroFactura, factura.NCF, factura.FechaEmision, factura.FechaVencimiento,
-                factura.MetodoPago, factura.EstadoFactura, factura.Cliente, factura.Documento, factura.Direccion, factura.Vendedor,
-                factura.NumeroVenta, factura.SubTotal, factura.DescuentoTotal, factura.ImpuestoTotal, factura.MontoTotal, factura.Saldo, factura.Lineas);
+            : GeneradorQr.UrlConsulta(new DatosTimbre(_ecf.Emisor.Rnc, venta.Cliente.NumeroDocumento, vigente.ENcf, DateOnly.FromDateTime(fecha),
+                factura.MontoTotal, vigente.FechaFirma, vigente.CodigoSeguridad, vigente.EsResumen));
+
+        var documento = new DocumentoFiscalDto
+        {
+            Titulo = vigente?.TipoEcf.Texto() ?? "Factura",
+            NumeroInterno = factura.NumeroFactura,
+            ENcf = factura.NCF,
+            VencimientoSecuencia = vigente is { TipoEcf: TipoEcf.CreditoFiscal } ? vigente.FechaVencimientoSecuencia : null,
+            FechaEmision = fecha,
+            Emisor = _ecf.Emisor,
+            Cliente = CalculoVenta.NombreFiscal(venta.Cliente),
+            DocumentoCliente = venta.Cliente.NumeroDocumento,
+            DireccionCliente = venta.Cliente.Direccion,
+            Condicion = CalculoVenta.Condicion(factura.MetodoPago, (factura.FechaVencimiento.Date - fecha.Date).Days),
+            FechaVencimientoPago = esCredito ? factura.FechaVencimiento : null,
+            Vendedor = venta.Usuario.NombreCompleto,
+            Lineas = CalculoVenta.LineasDocumento(venta.Detalles, _facturacion.TasaItbis),
+            SubTotal = venta.SubTotal,
+            DescuentoTotal = venta.DescuentoTotal,
+            TasaItbis = _facturacion.TasaItbis,
+            Itbis = venta.ImpuestoTotal,
+            Total = factura.MontoTotal,
+            CodigoSeguridad = vigente?.CodigoSeguridad,
+            FechaFirma = vigente?.FechaFirma,
+            EstadoDgii = vigente?.EstadoDgii,
+            UrlConsulta = url,
+            QrPng = url is null ? null : GeneradorQr.Png(url),
+            EsHistorico = vigente is null
+        };
+
+        return new FacturaDetalleDto(
+            factura.Id,
+            venta.Id,
+            venta.NumeroVenta,
+            factura.NumeroFactura,
+            factura.NCF,
+            factura.EstadoFactura,
+            factura.MetodoPago,
+            factura.MontoTotal,
+            factura.CuentaPorCobrar?.SaldoPendiente,
+            vigente is null ? null : ADto(vigente),
+            historial.Select(ADto).ToList(),
+            (factura.CuentaPorCobrar?.Pagos ?? []).OrderBy(p => p.Fecha).ThenBy(p => p.Id)
+                .Select(p => new PagoDto(p.Fecha, p.Monto, p.MetodoPago, p.Referencia, p.CreatedBy)).ToList(),
+            factura.NotasCredito.OrderBy(n => n.Id)
+                .Select(n => new NotaCreditoResumenDto(n.Id, n.NumeroNota, n.NCF, n.Fecha, n.Monto, n.EsTotal, n.Motivo)).ToList(),
+            documento);
     }
+
+    internal static ComprobanteDto ADto(ComprobanteElectronico c) =>
+        new(c.Id, c.TipoEcf, c.ENcf, c.EstadoDgii, c.TrackId, c.MensajeDgii, c.FechaFirma, c.EsResumen);
+
+    /// <summary>XML firmado del comprobante vigente de la factura, con el mismo alcance por usuario que la consulta.</summary>
+    public async Task<ArchivoXml?> ObtenerXmlAsync(int id) =>
+        await FacturasVisibles()
+            .Where(f => f.Id == id)
+            .SelectMany(f => f.Comprobantes)
+            .OrderByDescending(c => c.Id)
+            .Select(c => new ArchivoXml(c.ENcf + ".xml", c.XmlFirmado))
+            .FirstOrDefaultAsync();
 
     public async Task<ResultadoPaginado<CuentaPorCobrarListItemDto>> ListarCuentasPorCobrarAsync(CuentaPorCobrarFiltroViewModel filtro)
     {
@@ -162,6 +215,7 @@ public class FacturacionService : IFacturacionService
     {
         var monto = decimal.Round(pago.Monto, 2, MidpointRounding.AwayFromZero);
         if (monto <= 0) return new ResultadoPago(false, "El monto del pago debe ser mayor a 0.");
+        if (pago.MetodoPago == MetodoPago.Credito) return new ResultadoPago(false, "Un cobro no puede registrarse con método de pago Crédito.");
 
         var cuenta = await _context.CuentasPorCobrar
             .IgnoreQueryFilters()
@@ -201,8 +255,10 @@ public class FacturacionService : IFacturacionService
                 .ExecuteUpdateAsync(s => s.SetProperty(f => f.EstadoFactura, EstadoFactura.Pagada));
         }
 
+        var referencia = string.IsNullOrWhiteSpace(pago.Referencia) ? null : pago.Referencia.Trim();
+        _context.Pagos.Add(new Pago { CuentaPorCobrarId = cuenta.Id, Fecha = ahora, Monto = monto, MetodoPago = pago.MetodoPago, Referencia = referencia, UsuarioId = _usuario.Id });
         _context.RegistrosAuditoria.Add(AuditoriaService.Crear(_usuario, "PagoRegistrado", nameof(CuentaPorCobrar), cuenta.Id.ToString(),
-            $"Factura {cuenta.Factura}, pago {monto:N2}, saldo restante {saldo:N2}."));
+            $"Factura {cuenta.Factura}, pago {monto:N2} ({pago.MetodoPago}{(referencia is null ? "" : $", ref. {referencia}")}), saldo restante {saldo:N2}."));
         await _context.SaveChangesAsync();
         await transaccion.CommitAsync();
 

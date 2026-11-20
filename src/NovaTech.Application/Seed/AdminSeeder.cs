@@ -29,7 +29,7 @@ public sealed class AdminSeeder
         if (string.IsNullOrWhiteSpace(options.AdminEmail) || string.IsNullOrWhiteSpace(options.AdminPassword))
         {
             _logger.LogWarning(
-                "Usuario administrador inicial no creado: configure {EmailKey} y {PasswordKey} (dotnet user-secrets en NovaTech.Web).",
+                "Usuario administrador inicial no creado: configure {EmailKey} y {PasswordKey} (appsettings.Development.json o dotnet user-secrets en NovaTech.Web).",
                 $"{AdminSeedOptions.Seccion}:{nameof(AdminSeedOptions.AdminEmail)}",
                 $"{AdminSeedOptions.Seccion}:{nameof(AdminSeedOptions.AdminPassword)}");
             return;
