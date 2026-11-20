@@ -76,30 +76,12 @@ descargar el `.zip` y descomprimirlo en una carpeta **sin acentos ni espacios** 
 
 ---
 
-## 4. Prepara la base de datos y el usuario administrador
+## 4. No hay que preparar nada
 
-Desde la raíz del proyecto (la carpeta que contiene `NovaTech.sln`), ejecuta:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\setup-dev.ps1
-```
-
-El script te pedirá la contraseña del administrador **dos veces** (no se ve mientras
-escribes, es normal). Escribe exactamente la contraseña compartida del equipo que está en
-la sección 7 de este documento.
-
-Después el script arranca LocalDB y crea la base de datos `NovaTechDb` con sus tablas y
-datos de prueba. Al terminar debe decir `Listo.`
-
-### Si el script falla
-
-| Mensaje | Qué hacer |
-| :--- | :--- |
-| `No se encontró el SDK de .NET (dotnet)` | Falta el SDK. Vuelve al paso 1. |
-| `SqlLocalDB no está instalado` | Falta LocalDB. Vuelve al paso 1, componente 3. |
-| `Las contraseñas no coinciden` | Las escribiste distintas. Vuelve a intentar. |
-| `Mínimo 8 caracteres con mayúsculas...` | Escribiste otra contraseña. Usa la de la sección 7. |
-| `no se puede cargar porque la ejecución de scripts está deshabilitada` | Te faltó el `-ExecutionPolicy Bypass` del comando. |
+No hace falta correr ningún script. La primera vez que arrancas la aplicación en Desarrollo,
+ella misma crea la base de datos `NovaTechDb`, aplica las migraciones y siembra el
+administrador, un usuario por rol y el historial de ventas de demostración. Ese primer
+arranque tarda unos segundos más.
 
 ---
 
@@ -121,9 +103,12 @@ NovaTech.sln
 └── NovaTech.Tests            (425 pruebas automatizadas)
 ```
 
-### Configura el proyecto de arranque
+### Proyecto de arranque
 
-Clic derecho en **NovaTech.Web** → **Establecer como proyecto de inicio**. Debe quedar en negrita.
+`NovaTech.Web` es el proyecto de inicio por defecto y debe aparecer en negrita. Si Visual
+Studio dice *A project with an Output Type of Class Library cannot be started directly*, es
+porque esa máquina recuerda otra selección en su carpeta local `.vs`: clic derecho en
+**NovaTech.Web** → **Establecer como proyecto de inicio**.
 
 ### Selecciona el framework
 
@@ -165,24 +150,24 @@ Parte 2 cada rol ve solo los módulos y botones que su permiso autoriza (matriz 
 
 ### Cómo funcionan estas credenciales
 
-- La contraseña **no está guardada en el repositorio**. El script del paso 4 la guarda en
-  el almacén de *user-secrets* de tu usuario de Windows
-  (`%APPDATA%\Microsoft\UserSecrets\`), fuera de la carpeta del proyecto.
-- El usuario administrador se crea **la primera vez que arrancas la aplicación**, no cuando
-  corres el script. Si la pantalla de login rechaza la contraseña, revisa primero que la
-  aplicación haya arrancado al menos una vez sin errores.
-- `AdminSeeder` solo crea el administrador **si ese correo no existe todavía**. Cambiar el
-  secreto después **no cambia** la contraseña de un administrador ya creado.
+- La contraseña está en `src/NovaTech.Web/appsettings.Development.json`. Ese archivo solo se
+  carga en Desarrollo, y los sembradores solo corren en Desarrollo: en cualquier otro entorno
+  estas credenciales no existen y hay que configurarlas con variables de entorno.
+- Si quieres otra contraseña en tu máquina, usa *user-secrets*, que tienen prioridad sobre ese
+  archivo (`dotnet user-secrets set "Seed:AdminPassword" "<clave>" --project src\NovaTech.Web`).
+  El script opcional `scripts/setup-dev.ps1` hace lo mismo de forma guiada.
+- `AdminSeeder` solo crea el administrador **si ese correo no existe todavía**. Cambiar la
+  configuración después **no cambia** la contraseña de un administrador ya creado.
 
-### Para reiniciar la contraseña del administrador
+### Para reiniciar la base de datos
 
-Si te equivocaste al escribirla en el paso 4:
+Si cambiaste una contraseña y ya no entra, o quieres regenerar el historial de ventas:
 
 ```powershell
-dotnet user-secrets set "Seed:AdminPassword" "NovaTech#2026" --project src\NovaTech.Web
 dotnet ef database drop -f -p src\NovaTech.Infrastructure -s src\NovaTech.Web
-dotnet run --project src\NovaTech.Web --framework net8.0 --launch-profile https
 ```
+
+Al volver a arrancar la aplicación, la base se crea de nuevo.
 
 ### Datos de demostración (Parte 2)
 
@@ -191,14 +176,8 @@ usuario por rol, cuatro clientes más y un historial de unas 40 ventas de los ú
 (contado y crédito, con cobros completos, abonos parciales y cuentas vencidas), y deja dos
 productos bajo el mínimo. Las ventas pasan por las mismas reglas de negocio que una venta real.
 
-Se activa una sola vez, en una base **sin ventas**:
-
-```powershell
-./scripts/setup-dev.ps1 -DatosDemo
-# o, a mano:
-dotnet user-secrets set "DatosDemo:Habilitar" "true" --project src\NovaTech.Web
-dotnet user-secrets set "DatosDemo:PasswordUsuarios" "NovaTech#2026" --project src\NovaTech.Web
-```
+Viene activado en `appsettings.Development.json` (`DatosDemo:Habilitar`) y el historial solo se
+genera en una base **sin ventas**.
 
 | Correo | Rol |
 |---|---|
@@ -207,9 +186,7 @@ dotnet user-secrets set "DatosDemo:PasswordUsuarios" "NovaTech#2026" --project s
 | `almacen@novatech.com` | Almacén |
 | `facturacion@novatech.com` | Facturación |
 
-Todos usan la contraseña de `DatosDemo:PasswordUsuarios`. Para regenerar el historial, borra la
-base (`dotnet ef database drop -f -p src\NovaTech.Infrastructure -s src\NovaTech.Web`) y vuelve
-a arrancar la aplicación.
+Todos usan la contraseña de `DatosDemo:PasswordUsuarios` (la misma del administrador).
 
 > Esta contraseña es **solo para el entorno de desarrollo local** de cada integrante
 > (LocalDB en tu propia máquina, sin acceso desde la red). No la reutilices en nada real.
@@ -236,7 +213,9 @@ Deben pasar **425 de 425**. Dentro de Visual Studio: menú **Prueba** → **Expl
 | `No se puede abrir la conexión con SQL Server` | LocalDB no está corriendo | `sqllocaldb start MSSQLLocalDB` |
 | El navegador dice *La conexión no es privada* | No confiaste en el certificado de desarrollo | `dotnet dev-certs https --trust` y acepta |
 | Login rechaza la contraseña correcta | El administrador se creó antes con otra clave | Sigue *Para reiniciar la contraseña* en la sección 7 |
-| `Usuario administrador inicial no creado` en la consola | Los user-secrets están vacíos | Repite el paso 4 |
+| `Usuario administrador inicial no creado` en la consola | Faltan `Seed:AdminEmail` o `Seed:AdminPassword` | Revisa `appsettings.Development.json` y que el entorno sea `Development` |
+| `A project with an Output Type of Class Library cannot be started directly` | Otro proyecto quedó como proyecto de inicio | Paso 5, *Proyecto de arranque* |
+| `NovaTech.Tests (unloaded)` en el Explorador de soluciones | Se descargó en esa máquina | Clic derecho → **Recargar proyecto** |
 | Error 403 al entrar a **Usuarios** | Entraste con un usuario que no es Administrador | Sal y entra con `admin@novatech.com` |
 
 ---
@@ -246,8 +225,7 @@ Deben pasar **425 de 425**. Dentro de Visual Studio: menú **Prueba** → **Expl
 ```powershell
 git clone <URL-DEL-REPOSITORIO> ISO720_Integrador
 cd ISO720_Integrador
-powershell -ExecutionPolicy Bypass -File .\scripts\setup-dev.ps1   # contraseña: NovaTech#2026
-# doble clic en NovaTech.sln  →  NovaTech.Web como proyecto de inicio  →  F5
+# doble clic en NovaTech.sln  →  F5
 # login: admin@novatech.com / NovaTech#2026
 ```
 
@@ -276,8 +254,8 @@ Las 425 pruebas pasan en ambos frameworks. Las dos diferencias de API entre EF 8
 están aisladas en `src/NovaTech.Tests/Helpers/QueryFilterCompat.cs` y en un bloque
 `#if NET10_0_OR_GREATER` dentro de `src/NovaTech.Tests/Integracion/NovaTechWebFactory.cs`.
 
-El archivo `global.json` fija `rollForward: latestMajor`, de modo que cualquier SDK de .NET
-8 o superior sirve para compilar.
+El archivo `global.json` fija `rollForward: major`: usa el SDK 8 si está instalado (Visual
+Studio 2022 no puede cargar el SDK 10) y, si no lo está, el siguiente SDK disponible.
 
 ### Los dos archivos de solución
 

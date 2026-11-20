@@ -38,10 +38,11 @@ Cada permiso es también una política de ASP.NET Core. La matriz vive en un sol
 | Categorías: gestionar | Sí | Sí | No |
 | Inventario: ver | Sí | Sí | Sí |
 | Inventario: registrar movimientos | Sí | Sí | No |
-| Ventas: crear | Sí | Sí | Sí |
+| Prefacturas: crear, editar y borrar | Sí | Sí | Sí (solo las propias) |
 | Ventas: ver propias | Sí | Sí | Sí |
 | Ventas: ver todas | Sí | Sí | No |
-| Ventas: anular | Sí | Sí | No |
+| Facturas: emitir (e-CF), reenviar y descargar XML | Sí | Sí | Sí (solo las propias) |
+| Facturas: nota de crédito y reemisión | Sí | Sí | No |
 | Facturas: ver | Sí | Sí | Sí (solo las propias) |
 | Cuentas por cobrar: ver y cobrar | Sí | Sí | No |
 | Reporte de ventas | Sí | Sí | Sí (solo sus ventas) |
@@ -75,7 +76,7 @@ Los roles `Almacen` y `Facturacion`, heredados de la Parte 1, se conservan con p
 - **CSRF:** token antiforgery global en todas las acciones POST.
 - **Inyección SQL:** solo EF Core con consultas parametrizadas; ningún SQL concatenado.
 - **XSS:** Razor codifica la salida por defecto; la CSP limita los orígenes de script.
-- **Secretos:** credenciales del administrador solo en user-secrets o variables de entorno.
+- **Secretos:** fuera de Desarrollo, las credenciales del administrador solo se configuran con variables de entorno. En Desarrollo, `appsettings.Development.json` trae una credencial compartida, solo para la base LocalDB local, que user-secrets puede reemplazar.
 - **Auditoría:** `CreatedBy`/`ModifiedBy` se completan automáticamente con el usuario de la sesión; la tabla `RegistrosAuditoria` guarda ventas, cobros y exportaciones de reportes (usuario, IP, fecha, detalle).
 
 ---
@@ -113,19 +114,28 @@ El servicio produce un único modelo neutral (`ReporteTabular`). La pantalla, el
 
 ## 3. Procesos de negocio (Unidad VI)
 
-### 3.1 Flujo de venta
+### 3.1 Flujo de venta (v2.5: prefactura y factura electrónica)
 
-`Seleccionar cliente → agregar productos y cantidades → cálculo de totales → registrar venta → generar factura`
+`Nueva factura → prefactura (borrador) → vista previa → emitir → factura + e-CF → envío a la DGII`
 
-Todo ocurre en **una transacción**; si cualquier paso falla se revierte completo:
+**Prefactura.** Es una venta en estado *Pendiente* con número `P-AAAA-NNNNNN`. Guardarla valida cliente, productos y descuento máximo del rol y calcula los totales con los precios de la base de datos, pero **no descuenta inventario ni consume e-NCF**; por eso se puede editar (con control de concurrencia por `RowVersion`) y borrar sin dejar rastro. El vendedor solo ve y modifica las suyas. Se permite incluir productos sin existencia: es una cotización y la existencia se valida al emitir.
 
-1. Validar clave de operación (idempotencia), cliente y productos activos, cantidades y descuento máximo del rol.
-2. Calcular totales con los precios de la base de datos: subtotal (neto de descuentos), ITBIS (18 %, configurable en `Facturacion:TasaItbis`) y total.
-3. Si es a crédito: verificar que el total más el saldo pendiente no supere el límite y que no existan cuentas vencidas.
-4. Por cada producto (en orden de ID para evitar interbloqueos): `UPDATE Inventarios SET CantidadStock = CantidadStock - n WHERE ProductoId = … AND disponible >= n`. Si no afecta ninguna fila, no hay existencia suficiente y se hace *rollback*.
-5. Crear la venta, sus detalles y la factura (número consecutivo `F-AAAA-NNNNNN` y NCF `B01` para clientes con RNC o `B02` para los demás).
-6. Si es a crédito: crear la cuenta por cobrar (cliente, factura, monto, fecha de emisión, vencimiento, estado). Si no, la factura queda pagada.
-7. Registrar la auditoría y confirmar (*commit*).
+**Vista previa.** Muestra la representación impresa con marca de agua *PREFACTURA*, el tipo de comprobante que se emitiría y avisos de existencia insuficiente, cliente o producto inactivo. Si el precio de catálogo cambió desde que se guardó, actualiza la prefactura y lo avisa: lo que se previsualiza es lo que se emitiría. No existe un botón que emita sin pasar por aquí.
+
+**Emisión, etapa 1 (una transacción; si algo falla se revierte completa y la prefactura sigue editable):**
+
+1. Marcar la venta como *Facturada* con un UPDATE condicionado a que siga *Pendiente*.
+2. Revalidar con los datos de hoy: cliente y productos activos, descuento del rol, precios vigentes y, si es a crédito, límite disponible y ausencia de cuentas vencidas.
+3. Por cada producto (en orden de ID para evitar interbloqueos): `UPDATE Inventarios SET CantidadStock = CantidadStock - n WHERE ProductoId = … AND CantidadStock >= n`. Si no afecta ninguna fila, no hay existencia suficiente.
+4. Tomar el número de venta (`V-`), el de factura (`F-`) y el e-NCF: **E31** (crédito fiscal) si el cliente tiene RNC, **E32** (consumo) en los demás casos. Si el rango está agotado o vencido, la emisión se rechaza.
+5. Generar el XML del e-CF y firmarlo (XMLDSig envuelta, RSA-SHA256). El código de seguridad son los seis primeros caracteres de la firma.
+6. Guardar factura, comprobante (*Pendiente de envío*), cuenta por cobrar si es a crédito y auditoría; *commit*.
+
+**Emisión, etapa 2 (fuera de la transacción):** enviar el comprobante por `IEmisorEcf` y guardar la respuesta (*Aceptado*, *Aceptado condicional*, *Rechazado*) con su identificador de seguimiento. Un consumo menor a RD$ 250,000 se informa con un resumen firmado. Si el envío falla por comunicación, el comprobante queda pendiente y se **reenvía** desde el detalle de la factura. Un comprobante rechazado no se reenvía (su e-NCF quedó consumido): se **reemite** con un e-NCF nuevo y el rechazado se conserva como historial.
+
+**Representación impresa.** La misma en pantalla y en PDF: datos del emisor y del comprador, e-NCF, líneas, ITBIS, total, código de seguridad, fecha de firma y código QR con la URL de consulta de la DGII. El XML firmado se descarga desde el detalle.
+
+**Alcance de la simulación.** El emisor es `EmisorEcfSimulado`: valida firma, RNC del emisor, numeración y cuadre de totales y responde al instante. El certificado de desarrollo es autofirmado (`Ecf:Certificado:GenerarSiFalta`) y los datos del emisor son ficticios. La estructura del XML sigue el formato e-CF v1.0 conocido y debe contrastarse con la documentación técnica oficial antes de una certificación real; cambiar el emisor simulado por uno real no toca la facturación.
 
 ### 3.2 Consistencia
 
@@ -135,33 +145,39 @@ Todo ocurre en **una transacción**; si cualquier paso falla se revierte complet
 | Inventario negativo | CHECK `CantidadStock >= 0` más el UPDATE condicionado. |
 | Dos ventas por la última unidad | El UPDATE condicionado es atómico; solo una afecta la fila. |
 | Doble clic o reintento | `ClaveOperacion` única en la venta (índice único filtrado). La segunda solicitud devuelve la venta ya registrada sin repetir efectos. |
-| Numeración duplicada | Índices únicos en venta, factura y NCF; ante colisión se revierte y se reintenta (máximo 3 veces). |
+| Numeración duplicada | Tabla `Secuencias` (un UPDATE por número) más índices únicos en venta, factura, nota y e-NCF. |
 | Cobro simultáneo de una cuenta | UPDATE condicionado al saldo; solo uno se aplica. |
 | Cuentas vencidas sin actualizar | `ExecuteUpdate` set-based al consultar las cuentas, sin proceso nocturno. |
 | Salida de bodega mayor a lo disponible | UPDATE condicionado, igual que en la venta. |
-| Anular dos veces la misma venta | UPDATE condicionado al estado; solo una anulación devuelve el inventario. |
-| Anular mientras entra un cobro | UPDATE de la cuenta condicionado a que no tenga pagos; si llegó uno, se revierte toda la anulación. |
+| Emitir dos veces la misma prefactura | UPDATE condicionado a `EstadoVenta = Pendiente`; solo una emisión afecta la fila. |
+| e-NCF duplicado o con huecos | Tomar un número es un UPDATE sobre `Secuencias` dentro de la transacción: bloquea la fila y, si la emisión se revierte, el número no se consume. |
+| Red lenta hacia la DGII | El envío ocurre después del *commit*; si falla, la factura existe y su comprobante queda *Pendiente de envío*. |
+| Dos notas de crédito simultáneas | La nota bloquea la fila de la factura; la segunda ya ve lo acreditado por la primera y no puede exceder lo facturado. |
+| Nota de crédito mientras entra un cobro | UPDATE de la cuenta condicionado al saldo leído; si cambió, se revierte la nota y se pide reintentar. |
 
 ### 3.3 Cobros
 
-El rol Facturación, el Supervisor o el Administrador registran pagos parciales o totales sobre una cuenta. Al saldarse, la cuenta pasa a *Saldada* y la factura a *Pagada*. Cada pago queda en la auditoría.
+El rol Facturación, el Supervisor o el Administrador registran pagos parciales o totales sobre una cuenta, indicando método de pago y referencia. Cada cobro queda en la tabla `Pagos` (y en la auditoría) y se lista en el detalle de la factura. Al saldarse, la cuenta pasa a *Saldada* y la factura a *Pagada*.
 
 ### 3.4 Movimientos de bodega
 
 Un producto nuevo nace con existencia 0. Desde *Inventario > Control de Existencias*, los roles Almacén, Supervisor y Administrador registran una **entrada** (compra, recepción) o una **salida** (merma, ajuste) con cantidad y motivo obligatorio. Cada movimiento es una transacción que actualiza el inventario y deja el registro en `RegistrosAuditoria`. La pantalla *Movimientos de Bodega* muestra esas operaciones junto con las ventas y las anulaciones. No se creó una tabla nueva: la auditoría ya guarda usuario, fecha, IP y detalle.
 
-### 3.5 Anulación de ventas
+### 3.5 Nota de crédito (reemplaza la anulación de ventas)
 
-El Supervisor o el Administrador anulan una venta desde su detalle, indicando un motivo. En una transacción, la venta y la factura pasan a *Anulada*, los productos vuelven al inventario, la cuenta por cobrar queda en saldo 0 (se libera el crédito del cliente) y se registra la auditoría. Las ventas anuladas no cuentan en el dashboard, los reportes ni cuentas por cobrar.
+Una factura electrónica emitida no se borra ni se edita: se corrige con una **nota de crédito (e-CF tipo 34)** que referencia su e-NCF. La emiten el Supervisor o el Administrador desde el detalle de la factura, con motivo obligatorio, y puede ser:
 
-**No se puede anular una venta con cobros registrados**, porque habría que resolver el dinero recibido. Las notas de crédito y las devoluciones parciales quedan fuera de esta entrega.
+- **Total:** acredita todo lo que quede de la factura. La factura y la venta pasan a *Anulada*.
+- **Parcial:** devuelve las cantidades indicadas por línea. La factura sigue vigente y admite más notas hasta completar lo facturado; la que termina de acreditarla la anula. La última devolución de cada línea acredita el resto exacto, para que los redondeos no dejen centavos sueltos.
+
+En una transacción, lo devuelto vuelve al inventario, la cuenta por cobrar se rebaja y se emite el comprobante firmado. **Una factura con cobros ya se puede acreditar** (antes no se podía anular): lo que el cliente había pagado queda registrado como saldo a su favor en la nota. Solo se emite nota sobre un comprobante aceptado por la DGII. Las facturas anuladas no cuentan en el dashboard, los reportes ni cuentas por cobrar.
 
 ### 3.6 Dónde está cada regla
 
 | Regla | Ubicación | Motivo |
 | :--- | :--- | :--- |
 | Formato y rangos de campos | Interfaz y modelo (DataAnnotations) | Respuesta inmediata; el servidor las repite. |
-| Descuento por rol, crédito, existencia | Aplicación (`VentaService`, `PoliticaVentas`) | Necesitan contexto del usuario y del cliente; son comprobables con pruebas. |
+| Descuento por rol, crédito, existencia | Aplicación (`ConstructorPrefactura`, `EmisionService`, `PoliticaVentas`) | Necesitan contexto del usuario y del cliente; son comprobables con pruebas. |
 | Cantidades no negativas, montos no negativos, unicidad | Base de datos (CHECK, UNIQUE, FK) | Integridad declarativa, visible y válida aunque otra aplicación use la base. |
 | Auditoría de ventas, cobros y reportes | Aplicación, dentro de la transacción | Visible en el código y revertida junto con la operación. |
 
@@ -172,10 +188,8 @@ No se usaron triggers: la auditoría necesita el usuario de la aplicación (que 
 ## 4. Cómo ejecutar
 
 ```powershell
-./scripts/setup-dev.ps1 -GenerarPassword      # primera vez: credenciales + base de datos
-./scripts/setup-dev.ps1 -DatosDemo            # opcional: usuarios por rol e historial de ventas para la demo
 dotnet run --project src/NovaTech.Web --framework net8.0 --launch-profile https
 dotnet test NovaTech.sln --framework net8.0
 ```
 
-La migración se aplica sola en Desarrollo (`MigrateAsync`). `DbInitializer` agrega el rol Supervisor a bases creadas en la Parte 1.
+La migración, el administrador y los datos de demostración se crean solos al arrancar en Desarrollo (`MigrateAsync` y los sembradores). `DbInitializer` agrega el rol Supervisor a bases creadas en la Parte 1.

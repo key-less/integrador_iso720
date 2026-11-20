@@ -145,14 +145,16 @@ La misma variable de entorno sirve para apuntar a otra instancia de LocalDB sin 
 En el entorno `Development`, `Program.cs` aplica las migraciones (`MigrateAsync`) y luego ejecuta la semilla. `DbInitializer` (Infrastructure) es idempotente: cada bloque solo se inserta si la tabla está vacía, contando también los registros inactivos. Inyecta:
 1. **Roles del Sistema:** `Administrador`, `Vendedor`, `Almacen`, `Facturacion`.
 2. **Usuario Maestro Inicial:** lo crea `AdminSeeder` (Application) con el `PasswordHasher` (PBKDF2-HMACSHA256, 600.000 iteraciones, formato `v1:iteraciones:salt:hash`). El email y la contraseña **no están en el código**: se leen de la configuración `Seed:AdminEmail` y `Seed:AdminPassword`, que en desarrollo se guardan con `dotnet user-secrets` en `NovaTech.Web`. Si no están configurados, el administrador no se crea y se registra una advertencia; si la contraseña no cumple la política, el arranque falla.
-3. **Categorías Base:** `Equipos de Cómputo`, `Redes y Telecomunicaciones`, `Accesorios y Periféricos`, `Servidores y Almacenamiento`.
-4. **Productos de Demostración:** 11 productos con SKU, descripción, precios y stock mínimo. Incluye el servidor `SKU-SRV-01` (TC-07) y productos de Redes dentro y fuera del rango 500-3000 (TC-08).
+3. **Categorías Base:** `Equipos de Cómputo`, `Redes y Telecomunicaciones`, `Accesorios y Periféricos`, `Servidores y Almacenamiento`, `Celulares y Tablets`, `Audio y Video`.
+4. **Productos de Demostración:** 27 productos de una tienda de electrónicos con SKU, descripción, costo y precio en RD$ (antes de ITBIS), stock mínimo y existencia inicial. Incluye el servidor `SKU-SRV-01` (TC-07) y, en Redes, tres productos dentro del rango 500-3000 (`SKU-NET-001`, `-003`, `-004`) y tres fuera (TC-08). Categorías y productos se siembran por nombre y por SKU: se agrega lo que falte y nunca se modifica lo existente, así que una base creada antes de la v2.5 conserva sus 11 productos y precios originales y recibe los 16 SKU nuevos.
 5. **Clientes de Prueba:** 4 clientes con RNC (dígito verificador módulo 11) y Cédulas (Luhn) válidos: `130000001`, `130000018`, `00100000009`, `00100000017`.
 
 ---
 
-## 7. Secretos de Desarrollo (`dotnet user-secrets`)
-`NovaTech.Web` tiene un `UserSecretsId`. Los secretos se guardan fuera del repositorio, en el perfil del usuario, y solo se cargan en `Development`:
+## 7. Credenciales de Desarrollo
+Para que el proyecto arranque en cualquier máquina sin preparación, `appsettings.Development.json` trae una credencial compartida del equipo, válida solo para la base LocalDB de cada integrante. Ese archivo no se carga fuera de `Development`, y los sembradores tampoco corren fuera de ese entorno.
+
+`NovaTech.Web` también tiene un `UserSecretsId`. Los user-secrets se guardan fuera del repositorio, en el perfil del usuario, y tienen prioridad sobre ese archivo, por lo que permiten usar otra contraseña en una máquina:
 
 ```bash
 dotnet user-secrets set "Seed:AdminEmail" "admin@novatech.com" --project src/NovaTech.Web

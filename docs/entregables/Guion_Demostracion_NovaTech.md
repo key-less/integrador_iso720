@@ -29,7 +29,7 @@ Hacerlo 15 minutos antes, con la laptop que se va a proyectar.
    dotnet ef database drop -f -p src/NovaTech.Infrastructure -s src/NovaTech.Web
    dotnet ef database update -p src/NovaTech.Infrastructure -s src/NovaTech.Web
    ```
-2. **Credenciales del administrador**: el correo es `admin@novatech.com` y la clave está en user-secrets de la máquina. Si es una máquina nueva, ejecutar `./scripts/setup-dev.ps1 -GenerarPassword` y anotar la clave que muestra (solo la muestra una vez).
+2. **Credenciales del administrador**: el correo es `admin@novatech.com` y la clave es `NovaTech#2026` (`appsettings.Development.json`), salvo que esa máquina la haya cambiado con user-secrets. En una máquina nueva no hay que preparar nada.
 3. **Levantar la aplicación** (cerrar cualquier instancia anterior; una instancia abierta bloquea `bin/`):
    ```powershell
    dotnet run --project src/NovaTech.Web --launch-profile https

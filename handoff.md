@@ -1,5 +1,20 @@
 # Project Handoff — NovaTech (ISO720 Integrador, Parte 2)
 
+## v2.5 — Facturación con prefactura y e-CF (2026-11-13)
+
+Rama `feature/v2.5-facturacion`, **sin commits todavía** (todo está en el árbol de trabajo). Spec y plan en `docs/superpowers/`.
+
+- **Qué cambió**: el módulo Ventas desapareció (`VentasController`, `Views/Ventas`, `venta.js`; `/Ventas/*` da 404). Todo vive en `FacturacionController`: prefactura (venta *Pendiente*, editable y borrable, no toca inventario ni e-NCF) → vista previa → emisión como factura electrónica (`EmisionService`: transacción que descuenta, numera y firma; después envía por `IEmisorEcf`) → nota de crédito E34 total o parcial (`NotaCreditoService`, reemplaza a `AnularAsync`) → cobros en la tabla `Pagos`. Motor e-CF en `Application/Ecf` (XML, firma XMLDSig, QR, emisor simulado). Detalle en `docs/08` §3.1 y §3.5; tablas en `docs/04` §3.11.
+- **Permisos**: nuevos `Facturacion.Emitir` (Administrador, Supervisor, Vendedor) y `Facturacion.NotaCredito` (Administrador, Supervisor); se eliminó `Ventas.Anular`.
+- **Migración** `V25_FacturacionElectronica`: quita `CantidadReservada`/`CantidadDisponible`, crea `ComprobantesElectronicos`, `Secuencias`, `NotasCredito`, `DetalleNotasCredito`, `Pagos`, rellena `Ventas.MetodoPago` y continúa la numeración interna. `docs/script.sql` regenerado.
+- **Base local `NovaTechDb`: todavía en la migración de la Parte 2.** No se tocó. Se migrará sola en el próximo arranque en Desarrollo. La migración se probó sobre una copia restaurada de esa base (44 ventas: método de pago rellenado, numeración en 45, facturas antiguas con su NCF serie B consultables) y sobre una base nueva; ambas copias se eliminaron.
+- **Catálogo**: `DbInitializer` siembra 27 productos de tienda de electrónicos en RD$ y 6 categorías, por SKU y sin modificar lo existente. Consecuencia: una base anterior conserva sus 11 productos con los precios viejos (escala de dólares) junto a 16 nuevos en pesos, y su historial de ventas queda en la escala vieja. **Para una demostración limpia conviene recrear la base** (`dotnet ef database drop -p src/NovaTech.Infrastructure -s src/NovaTech.Web` y arrancar): salen ~43 facturas E31/E32 aceptadas, cobros, 2 notas de crédito y 3 prefacturas pendientes.
+- **Verificación**: 515 pruebas verdes en net8.0 y net10.0, build sin advertencias en ambos, `dotnet format --verify-no-changes` limpio, sin paquetes vulnerables. Recorrido HTTP real (login, prefactura, vista previa, emisión E31 y E32, PDF, XML firmado, nota de crédito parcial, reportes) correcto sobre la copia migrada y sobre la base nueva.
+- **net10.0 desde la consola**: `global.json` fija 8.0.100 con `rollForward: major`, que elige el SDK 8 mientras exista, y el SDK 8 solo compila net8.0. Para compilar y probar ambos, ejecutar `dotnet` desde una carpeta fuera del repositorio con la ruta completa de `NovaTech.sln` (usa el SDK 10). Tras alternar de SDK, `dotnet restore --force`.
+- **Cookie solo HTTPS**: el inicio de sesión no persiste por `http://`; usar el perfil `https`.
+- **Límites conocidos**: el emisor es simulado y el certificado de desarrollo es autofirmado (`App_Data/certificado-pruebas.pfx`, ignorado por git); la estructura del XML no se contrastó con la documentación técnica oficial de la DGII (las descargas dieron 404). Los datos de demostración retrofechan venta y factura pero no la fecha de firma del comprobante. El saldo a favor de una nota de crédito se registra, pero no hay pantalla para aplicarlo a otra factura ni para devolverlo.
+- **Pendiente**: commits de la rama; capturas de `docs/evidencias` y entregables (`.docx`, `.pptx`, guion) siguen mostrando el flujo anterior; Parte 3 sin empezar.
+
 ## Cierre de la Parte 2 (2026-11-04)
 
 - **Agregado**: entradas y salidas de bodega (`InventarioService.RegistrarMovimientoAsync`, permiso `Inventario.Gestionar`, pantallas `Inventario/Movimiento` y `Inventario/Movimientos`), anulación de ventas (`VentaService.AnularAsync`, permiso `Ventas.Anular`) y contraseñas (`Account/CambiarPassword`, `Usuarios/RestablecerPassword`). TC-47 a TC-54 en `docs/09`. Sin migración: los movimientos se guardan en `RegistrosAuditoria`.
@@ -37,21 +52,14 @@ User decisions (binding): LocalDB; keep the Application → Infrastructure depen
 - **Dependencies**: `dotnet list package --vulnerable --include-transitive` → no vulnerable packages. `--deprecated` flags only `xunit 2.9.3` (Legacy; the successor is `xunit.v3`).
 - **Database**: migration `InitialCreate`; `has-pending-model-changes` → none. `docs/script.sql` matches a freshly generated idempotent script. In Development, `Program.cs` runs `MigrateAsync()`, `DbInitializer.SeedAsync()` and `AdminSeeder.SeedAsync()`.
 - **LocalDB instance (repaired 2026-10-01)**: `(localdb)\MSSQLLocalDB` now runs on SQL Server 2025 LocalDB 17.0.1000.7, and `appsettings.json` works as-is with no overrides. `NovaTechDb` was created fresh with `database update` (clean seed, no TC run data). The temporary instance `(localdb)\NovaTech` was dropped and deleted.
-- **Admin login**: `Seed:AdminEmail` = `admin@novatech.com`, `Seed:AdminPassword` = `NovaTech#2026` (shared team dev credential, documented in `docs/INSTRUCCIONES_APERTURA.md` §7). It lives in user-secrets on each machine, never in the repo; read it with `dotnet user-secrets list --project src/NovaTech.Web`. On a new machine, run `scripts/setup-dev.ps1` (see How to run).
+- **Admin login**: `Seed:AdminEmail` = `admin@novatech.com`, `Seed:AdminPassword` = `NovaTech#2026` (shared team dev credential, documented in `docs/INSTRUCCIONES_APERTURA.md` §7). Since 2026-11-05 it lives in `src/NovaTech.Web/appsettings.Development.json` (Development only), so a new machine needs no setup; user-secrets still override it.
 - **Git**: 8 commits exist (docs foundation, solution setup, data, application, web, tests, docs alignment, setup script). Uncommitted: `docs/evidencias/`, `docs/entregables/`, the checklist edit in `docs/07` and this file. `git status` also lists `src/NovaTech.Domain/Enums/TipoMovimientoInventario.cs` and `src/NovaTech.Web/Views/{Facturacion,Inventario,Reportes,Ventas}/` as untracked, although S6 below says they were removed; check whether they are leftovers before committing. The nested `ISO720_Integrador/ISO720_Integrador/` folder is an untracked copy.
 - **Deliverables 7-9 (done 2026-10-01)**: `docs/entregables/Documento_Tecnico_NovaTech_ISO720.docx` (57 pages; the table of contents is a Word field, so accept the "update fields" prompt on open), `Presentacion_NovaTech_ISO720.pptx` (12 slides, speaker notes per presenter) and `Guion_Demostracion_NovaTech.md`. Screenshots are in `docs/evidencias/` (34 files, including `43_usuarios_passwordhash_TC10.txt`). Checklist items 7-9 in `docs/07` are ticked.
 - **Team (group work)**: Yessel Encarnacion (A00117375) leads. The role assignment of the others is a proposal that still needs the team's confirmation: Emmanuel Tejeda (A00117713) Front-End, Saul Enrique (A00117028) Back-End, Jose Vasquez (A00115558) database, Kevin De Los Santos (A00116290) testing and Railinzon Amansio (A00113580) documentation, the last two sharing role 5. Professor: Arnaldo Abreu. Change the `EQUIPO` array in the document generator and the `team` array in the deck generator (both live in the session scratchpad, not in the repo) and in the guion table if it changes.
 - **This machine (2026-10-01)**: the .NET runtime `Microsoft.NETCore.App 10.0.12` had disappeared and `dotnet test` aborted; it was reinstalled with `winget install Microsoft.DotNet.Runtime.10 --version 10.0.12`. User-secrets were empty, so `scripts/setup-dev.ps1 -GenerarPassword -OmitirBaseDatos` generated a new admin password (read it with `dotnet user-secrets list --project src/NovaTech.Web`). `NovaTechDb` was dropped and recreated with `database update` after the screenshots, so it is migrated but unseeded until the app starts once.
 
 ### How to run (local)
-First time on a machine (PowerShell). The script stores the admin credentials in user-secrets (sent over stdin, never on the command line or in the repo), starts `MSSQLLocalDB` and applies migrations:
-```powershell
-./scripts/setup-dev.ps1                  # prompts for the admin password (hidden input, policy-checked)
-./scripts/setup-dev.ps1 -GenerarPassword # generates a 20-char compliant password and shows it once
-./scripts/setup-dev.ps1 -OmitirBaseDatos # credentials only
-./scripts/setup-dev.ps1 -Framework net10.0 # run migrations on net10.0 instead of the net8.0 default
-```
-Every run after that:
+No setup needed: open `NovaTech.sln` and press F5. In Development the first start creates the database, the admin and the demo data. `scripts/setup-dev.ps1` is optional, only to store a different password in user-secrets.
 ```bash
 # --framework is now required: the project multi-targets net8.0 and net10.0.
 dotnet run --project src/NovaTech.Web --framework net8.0 --launch-profile https   # https://localhost:7180

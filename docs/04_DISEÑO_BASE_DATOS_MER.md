@@ -12,7 +12,7 @@ El diseño de la base de datos para **NovaTech Solutions** cumple estrictamente 
 3. `Clientes` (Clientes individuales y corporativos con RNC/Cédula)
 4. `Categorias` (Clasificación de productos)
 5. `Productos` (Catálogo maestro, precios, costos, código único)
-6. `Inventarios` (Stock actual, reservado y disponible de cada producto, relación 1:1 con `Productos`)
+6. `Inventarios` (Existencia actual de cada producto, relación 1:1 con `Productos`)
 7. `Ventas` (Cabecera de transacciones comerciales)
 8. `DetalleVentas` (Líneas de venta, producto, cantidad, precio, descuento)
 9. `Facturas` (Comprobantes fiscales/facturas legales emitidas)
@@ -83,8 +83,6 @@ erDiagram
         int Id PK
         int ProductoId FK
         int CantidadStock
-        int CantidadReservada
-        int CantidadDisponible
         string UbicacionAlmacen
         datetime UltimaActualizacion
     }
@@ -210,8 +208,6 @@ Todas las llaves foráneas usan `ON DELETE NO ACTION` (`DeleteBehavior.Restrict`
 | `Id` | `INT` | PK, IDENTITY(1,1) | Identificador único del inventario |
 | `ProductoId` | `INT` | FK -> Productos(Id), NOT NULL, UNIQUE | Producto asociado |
 | `CantidadStock` | `INT` | NOT NULL, DEFAULT 0 | Existencia física total |
-| `CantidadReservada`| `INT` | NOT NULL, DEFAULT 0 | Stock comprometido en órdenes pendientes |
-| `CantidadDisponible`| `INT` | COMPUTED AS (CantidadStock - CantidadReservada) | Existencia neta vendible |
 | `UbicacionAlmacen`| `NVARCHAR(50)` | NULL | Pasillo, estante o bodega |
 | `UltimaActualizacion`| `DATETIME2`| NOT NULL, DEFAULT GETUTCDATE() | Registro temporal del último movimiento |
 
@@ -227,7 +223,10 @@ Todas las llaves foráneas usan `ON DELETE NO ACTION` (`DeleteBehavior.Restrict`
 | `ImpuestoTotal` | `DECIMAL(18,2)` | NOT NULL | Impuestos calculados (ej. ITBIS 18%) |
 | `DescuentoTotal`| `DECIMAL(18,2)` | NOT NULL, DEFAULT 0.00 | Descuento comercial aplicado |
 | `TotalGeneral` | `DECIMAL(18,2)` | NOT NULL | Monto final a pagar |
-| `EstadoVenta` | `NVARCHAR(20)` | NOT NULL | 'Pendiente', 'Facturada', 'Anulada' |
+| `EstadoVenta` | `NVARCHAR(20)` | NOT NULL | 'Pendiente' (prefactura), 'Facturada', 'Anulada' |
+| `MetodoPago` | `NVARCHAR(30)` | NOT NULL, DEFAULT 'Efectivo' | Forma de pago elegida en la prefactura (v2.5) |
+| `DiasCredito` | `INT` | NOT NULL, DEFAULT 0 | Plazo pactado cuando el pago es a crédito (v2.5) |
+| `RowVersion` | `ROWVERSION` | NOT NULL | Concurrencia optimista al editar la prefactura (v2.5) |
 
 ### 3.8 Tabla: `DetalleVentas`
 | Campo | Tipo SQL | Restricciones | Descripción |
@@ -246,12 +245,12 @@ Todas las llaves foráneas usan `ON DELETE NO ACTION` (`DeleteBehavior.Restrict`
 | `Id` | `INT` | PK, IDENTITY(1,1) | Identificador de factura |
 | `VentaId` | `INT` | FK -> Ventas(Id), NOT NULL, UNIQUE | Venta origen |
 | `NumeroFactura` | `NVARCHAR(30)` | NOT NULL, UNIQUE | Folio de factura (ej. FACT-2026-0001) |
-| `NCF` | `NVARCHAR(19)` | NULL | Número de Comprobante Fiscal (DGII) |
+| `NCF` | `NVARCHAR(19)` | NULL | e-NCF del comprobante vigente (serie E desde la v2.5; las facturas anteriores conservan su NCF serie B) |
 | `FechaEmision` | `DATETIME2` | NOT NULL, DEFAULT GETUTCDATE() | Fecha de facturación |
 | `FechaVencimiento`| `DATETIME2`| NOT NULL | Límite para pago a crédito |
 | `MontoTotal` | `DECIMAL(18,2)` | NOT NULL | Monto total facturado |
 | `MetodoPago` | `NVARCHAR(30)` | NOT NULL | 'Efectivo', 'Tarjeta', 'Transferencia', 'Credito' |
-| `EstadoFactura`| `NVARCHAR(20)` | NOT NULL | 'Emitida', 'Pagada', 'Vencida', 'Anulada' |
+| `EstadoFactura`| `NVARCHAR(20)` | NOT NULL | 'Emitida', 'Pagada', 'Anulada'. El vencimiento lo lleva la cuenta por cobrar |
 
 ### 3.10 Tabla: `CuentasPorCobrar`
 | Campo | Tipo SQL | Restricciones | Descripción |
@@ -265,13 +264,66 @@ Todas las llaves foráneas usan `ON DELETE NO ACTION` (`DeleteBehavior.Restrict`
 | `EstadoCuenta` | `NVARCHAR(20)` | NOT NULL | 'AlDia', 'Vencida', 'Saldada', 'EnLitigio' |
 | `UltimoPago` | `DATETIME2` | NULL | Fecha de último abono recibido |
 
-### 3.11 Notas de implementación (EF Core / SQL Server)
+### 3.11 Tablas de la facturación electrónica (v2.5)
+
+La migración `V25_FacturacionElectronica` elimina `CantidadReservada` y `CantidadDisponible` de `Inventarios` (nada las alimentaba: la prefactura no reserva existencia), agrega tres columnas a `Ventas` y `DescuentoPorcentaje` a `DetalleVentas`, y crea cinco tablas. Al aplicarse rellena `Ventas.MetodoPago` desde la factura de cada venta existente y deja las secuencias internas continuando donde iba la numeración anterior.
+
+**`ComprobantesElectronicos`**: un e-CF firmado. Una factura puede tener varios (el rechazado se conserva como historial y el vigente es el más reciente).
+
+| Campo | Tipo SQL | Restricciones | Descripción |
+| :--- | :--- | :--- | :--- |
+| `FacturaId` / `NotaCreditoId` | `INT` | FK, NULL; CHECK: exactamente uno de los dos | Documento al que pertenece |
+| `TipoEcf` | `NVARCHAR(20)` | NOT NULL | 'CreditoFiscal' (31), 'Consumo' (32), 'NotaCredito' (34) |
+| `ENcf` | `NVARCHAR(13)` | NOT NULL, UNIQUE | Serie E + tipo + secuencial de 10 dígitos |
+| `FechaVencimientoSecuencia` | `DATETIME2` | NOT NULL | Vigencia del rango autorizado |
+| `XmlFirmado` | `NVARCHAR(MAX)` | NOT NULL | e-CF con firma XMLDSig (RSA-SHA256) |
+| `CodigoSeguridad` | `NVARCHAR(6)` | NOT NULL | Seis primeros caracteres del valor de la firma |
+| `FechaFirma` | `DATETIME2` | NOT NULL | Momento de la firma |
+| `EsResumen` | `BIT` | NOT NULL | Consumo bajo RD$ 250,000: se informa con resumen (RFCE) |
+| `EstadoDgii` | `NVARCHAR(20)` | NOT NULL | 'PendienteEnvio', 'EnProceso', 'Aceptado', 'AceptadoCondicional', 'Rechazado' |
+| `TrackId`, `MensajeDgii`, `FechaRespuesta` | `NVARCHAR(64)`, `NVARCHAR(500)`, `DATETIME2` | NULL | Respuesta del receptor |
+
+**`Secuencias`**: contadores. Las claves `E31`, `E32` y `E34` son los rangos de e-NCF (con tope y vencimiento); `P`, `V`, `F` y `NC` numeran prefacturas, ventas, facturas y notas.
+
+| Campo | Tipo SQL | Restricciones | Descripción |
+| :--- | :--- | :--- | :--- |
+| `Clave` | `NVARCHAR(10)` | NOT NULL, UNIQUE | Identificador del contador |
+| `Siguiente` | `BIGINT` | NOT NULL, CHECK (`>= 1`) | Próximo número a entregar |
+| `Hasta` | `BIGINT` | NULL | Último número autorizado (solo fiscales) |
+| `FechaVencimiento` | `DATETIME2` | NULL | Vigencia del rango (solo fiscales) |
+
+**`NotasCredito`** y **`DetalleNotasCredito`**: corrección o anulación de una factura emitida.
+
+| Campo | Tipo SQL | Restricciones | Descripción |
+| :--- | :--- | :--- | :--- |
+| `FacturaId` | `INT` | FK -> Facturas(Id), NOT NULL | Factura que modifica |
+| `NumeroNota` | `NVARCHAR(30)` | NOT NULL, UNIQUE | Consecutivo interno `NC-AAAA-NNNNNN` |
+| `NCF` | `NVARCHAR(19)` | NULL | e-NCF tipo 34 |
+| `Motivo` | `NVARCHAR(200)` | NOT NULL | Razón de la nota |
+| `Monto`, `MontoItbis` | `DECIMAL(18,2)` | CHECK (`Monto > 0`, `MontoItbis >= 0`) | Total acreditado e ITBIS incluido |
+| `EsTotal` | `BIT` | NOT NULL | Verdadero cuando la nota termina de acreditar la factura |
+| `SaldoAFavor` | `DECIMAL(18,2)` | CHECK (`0 <= SaldoAFavor <= Monto`) | Parte que el cliente ya había pagado |
+| `UsuarioId` | `INT` | FK -> Usuarios(Id) | Quien la emitió |
+| Detalle: `DetalleVentaId`, `Cantidad`, `Importe` | `INT`, `INT`, `DECIMAL(18,2)` | FK; CHECK (`Cantidad > 0`, `Importe >= 0`) | Unidades devueltas de cada línea |
+
+**`Pagos`**: cada cobro aplicado a una cuenta por cobrar.
+
+| Campo | Tipo SQL | Restricciones | Descripción |
+| :--- | :--- | :--- | :--- |
+| `CuentaPorCobrarId` | `INT` | FK, NOT NULL | Cuenta abonada |
+| `Fecha` | `DATETIME2` | NOT NULL | Momento del cobro |
+| `Monto` | `DECIMAL(18,2)` | CHECK (`> 0`) | Importe recibido |
+| `MetodoPago` | `NVARCHAR(30)` | NOT NULL | 'Efectivo', 'Tarjeta', 'Transferencia' |
+| `Referencia` | `NVARCHAR(60)` | NULL | Número de transferencia o de autorización |
+| `UsuarioId` | `INT` | NULL | Quien lo registró |
+
+### 3.12 Notas de implementación (EF Core / SQL Server)
 * **Concurrencia optimista:** `Roles`, `Usuarios`, `Clientes`, `Categorias`, `Productos` e `Inventarios` tienen una columna `RowVersion ROWVERSION NOT NULL`. Los formularios de edición la envían oculta y el servicio rechaza la actualización si otro usuario modificó el registro.
 * **Defaults:** todas las tablas tienen `IsActive BIT NOT NULL DEFAULT 1` y `CreatedAt DATETIME2 NOT NULL DEFAULT GETUTCDATE()` (ver 3.0).
 * **Relación Producto-Inventario 1:1:** `IX_Inventarios_ProductoId` es UNIQUE. La fila de `Inventarios` se crea en la misma operación que el producto, con stock 0 (TC-05).
-* **CHECK adicionales:** `CK_Productos_StockMinimo` (`StockMinimo >= 0`), `CK_Inventarios_CantidadStock` y `CK_Inventarios_CantidadReservada` (`>= 0`), `CK_DetalleVentas_PrecioUnitario` y `CK_DetalleVentas_Descuento` (`>= 0`), `CK_Ventas_*` (totales `>= 0`), `CK_Facturas_MontoTotal` y `CK_CuentasPorCobrar_*` (`>= 0`).
+* **CHECK adicionales:** `CK_Productos_StockMinimo` (`StockMinimo >= 0`), `CK_Inventarios_CantidadStock` (`>= 0`), `CK_DetalleVentas_PrecioUnitario` y `CK_DetalleVentas_Descuento` (`>= 0`), `CK_Ventas_*` (totales `>= 0`), `CK_Facturas_MontoTotal` y `CK_CuentasPorCobrar_*` (`>= 0`).
 * **Enumeraciones:** `TipoDocumento`, `EstadoVenta`, `EstadoFactura`, `MetodoPago` y `EstadoCuenta` son `enum` en el dominio y se guardan como texto (`HasConversion<string>()`) con la longitud indicada en cada tabla.
-* **Script:** `docs/script.sql` es el script idempotente generado desde la migración `InitialCreate`.
+* **Script:** `docs/script.sql` es el script idempotente generado desde las tres migraciones (`InitialCreate`, `Parte2_SeguridadVentasAuditoria` y `V25_FacturacionElectronica`).
 
 ---
 

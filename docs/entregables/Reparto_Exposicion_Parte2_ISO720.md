@@ -30,7 +30,7 @@ Propuesta de reparto según las notas de `Presentacion_Parte2_NovaTech_ISO720.pp
 - **¿Por qué pruebas con SQLite?** (Kevin) Son rápidas y respetan índices, FK y CHECK; además se recorrieron los flujos en SQL Server LocalDB.
 
 ## Antes de entrar al salón (15 min)
-1. Base con datos de demostración: `dotnet ef database drop -f -p src/NovaTech.Infrastructure -s src/NovaTech.Web --framework net8.0`, y luego arrancar la aplicación para que se regenere (requiere `scripts/setup-dev.ps1 -DatosDemo` hecho antes en esa máquina).
+1. Base con datos de demostración: `dotnet ef database drop -f -p src/NovaTech.Infrastructure -s src/NovaTech.Web --framework net8.0`, y luego arrancar la aplicación para que se regenere.
 2. `dotnet run --project src/NovaTech.Web --framework net8.0 --launch-profile https` y probar el login en https://localhost:7180.
 3. Usuarios: `admin@`, `supervisor@`, `vendedor@`, `almacen@` y `facturacion@novatech.com`, con la contraseña de desarrollo (`dotnet user-secrets list --project src/NovaTech.Web`).
 4. Zoom del navegador al 110–125 %.
