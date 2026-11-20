@@ -29,6 +29,8 @@ public sealed partial class NovaTechWebFactory : WebApplicationFactory<Program>,
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        // Certificado de firma en memoria: las pruebas emiten e-CF reales contra el emisor simulado.
+        builder.UseSetting("Ecf:Certificado:GenerarSiFalta", "true");
         builder.ConfigureTestServices(services =>
         {
 #if NET10_0_OR_GREATER

@@ -119,7 +119,7 @@ public class ReportesYExportacionTests
         await ctx.SaveChangesAsync();
 
         var actor = new UsuarioActualFalso { Id = usuario.Id, Nombre = "Sup", Rol = rol };
-        var ventas = new VentaService(ctx, actor, Microsoft.Extensions.Options.Options.Create(new FacturacionOptions()));
+        var ventas = ServiciosPrueba.Ventas(ctx, actor);
         return new Datos(ctx, new ReporteService(ctx, actor), ventas, c1, c2, p1, p2);
     }
 
@@ -225,7 +225,7 @@ public class ReportesYExportacionTests
         var todo = await d.Reportes.InventarioDisponibleAsync(new ReporteInventarioFiltro());
         var agotados = await d.Reportes.InventarioDisponibleAsync(new ReporteInventarioFiltro { Estado = EstadoExistencia.Agotado });
 
-        todo.TotalGeneral![7].Should().Be(5000m);   // 100 x 50 + 0 x 90
+        todo.TotalGeneral![5].Should().Be(5000m);   // 100 x 50 + 0 x 90
         agotados.TotalFilas.Should().Be(1);
     }
 

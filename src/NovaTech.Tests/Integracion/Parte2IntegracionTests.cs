@@ -33,6 +33,7 @@ public class Parte2IntegracionTests : IClassFixture<NovaTechWebFactory>
         ["ClienteId"] = clienteId.ToString(),
         ["MetodoPago"] = pago,
         ["DiasCredito"] = "30",
+        ["accion"] = "previsualizar",
         ["Lineas[0].ProductoId"] = productoId.ToString(),
         ["Lineas[0].Cantidad"] = cantidad.ToString(),
         ["Lineas[0].DescuentoPorcentaje"] = "0"
@@ -54,8 +55,9 @@ public class Parte2IntegracionTests : IClassFixture<NovaTechWebFactory>
     }
 
     [Theory]
-    [InlineData("/Ventas/Create")]
-    [InlineData("/Ventas")]
+    [InlineData("/Facturacion/Nueva")]
+    [InlineData("/Facturacion/Prefacturas")]
+    [InlineData("/Facturacion/NotasCredito")]
     [InlineData("/Facturacion")]
     [InlineData("/Inventario")]
     [InlineData("/Reportes")]
@@ -96,55 +98,109 @@ public class Parte2IntegracionTests : IClassFixture<NovaTechWebFactory>
         (await _factory.EnContextoAsync(c => c.Clientes.AnyAsync(x => x.Id == clienteId && x.IsActive))).Should().BeTrue();
     }
 
+    private Task<int> ExistenciaAsync(int productoId) =>
+        _factory.EnContextoAsync(c => c.Inventarios.Where(i => i.ProductoId == productoId).Select(i => i.CantidadStock).SingleAsync());
+
     [Fact]
-    public async Task VentaPorFormulario_DescuentaInventarioYCreaFactura()
+    public async Task Facturar_PrefacturaVistaPreviaYEmision_DescuentaInventarioYCreaFacturaElectronica()
     {
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
         var (clienteId, productoId) = await SembrarAsync("venta1");
 
-        var respuesta = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Ventas/Create", FormularioVenta(clienteId, productoId, 3, Guid.NewGuid()));
+        var guardar = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/Nueva", FormularioVenta(clienteId, productoId, 3, Guid.NewGuid()));
 
-        respuesta.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        respuesta.Headers.Location!.OriginalString.Should().Contain("/Ventas/Details/");
-        (await _factory.EnContextoAsync(c => c.Inventarios.Where(i => i.ProductoId == productoId).Select(i => i.CantidadStock).SingleAsync())).Should().Be(7);
-        (await _factory.EnContextoAsync(c => c.Facturas.CountAsync(f => f.Venta.ClienteId == clienteId))).Should().Be(1);
+        guardar.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        guardar.Headers.Location!.OriginalString.Should().Contain("/Facturacion/VistaPrevia/");
+        (await ExistenciaAsync(productoId)).Should().Be(10, "guardar la prefactura no descuenta inventario");
+        (await _factory.EnContextoAsync(c => c.Facturas.CountAsync(f => f.Venta.ClienteId == clienteId))).Should().Be(0);
+
+        var ventaId = guardar.Headers.Location.OriginalString.Split('/').Last();
+        var previa = await cliente.GetStringAsync($"/Facturacion/VistaPrevia/{ventaId}");
+        previa.Should().Contain("PREFACTURA").And.Contain($"action=\"/Facturacion/Emitir/{ventaId}\"");
+
+        var emitir = await NovaTechWebFactory.EnviarFormularioAsync(cliente, $"/Facturacion/Emitir/{ventaId}", new Dictionary<string, string>());
+
+        emitir.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        emitir.Headers.Location!.OriginalString.Should().Contain("/Facturacion/Details/");
+        (await ExistenciaAsync(productoId)).Should().Be(7);
+        var factura = await _factory.EnContextoAsync(c => c.Facturas.Include(f => f.Comprobantes).SingleAsync(f => f.Venta.ClienteId == clienteId));
+        factura.NCF.Should().StartWith("E32").And.HaveLength(13);
+        factura.Comprobantes.Single().EstadoDgii.Should().Be(EstadoDgii.Aceptado);
+
+        var detalle = await cliente.GetStringAsync(emitir.Headers.Location.OriginalString);
+        detalle.Should().Contain(factura.NCF).And.Contain("data:image/png;base64,").And.Contain("Código de seguridad");
     }
 
     [Fact]
-    public async Task DobleEnvioConLaMismaClave_NoDuplicaLaVenta()
+    public async Task FacturaEmitida_SeDescargaEnPdfYXmlFirmado()
+    {
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var (clienteId, productoId) = await SembrarAsync("pdf1");
+        var facturaId = await FacturarAsync(cliente, clienteId, productoId, 1);
+
+        var pdf = await cliente.GetAsync($"/Facturacion/Pdf/{facturaId}");
+        var xml = await cliente.GetAsync($"/Facturacion/Xml/{facturaId}");
+
+        pdf.Content.Headers.ContentType!.MediaType.Should().Be("application/pdf");
+        (await pdf.Content.ReadAsByteArrayAsync()).Take(4).Should().Equal((byte)'%', (byte)'P', (byte)'D', (byte)'F');
+        xml.Content.Headers.ContentType!.MediaType.Should().Be("application/xml");
+        NovaTech.Application.Ecf.FirmadorXml.Verificar(await xml.Content.ReadAsStringAsync()).Should().BeTrue();
+    }
+
+    private async Task<int> FacturarAsync(HttpClient cliente, int clienteId, int productoId, int cantidad)
+    {
+        var guardar = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/Nueva", FormularioVenta(clienteId, productoId, cantidad, Guid.NewGuid()));
+        var ventaId = guardar.Headers.Location!.OriginalString.Split('/').Last();
+        var emitir = await NovaTechWebFactory.EnviarFormularioAsync(cliente, $"/Facturacion/Emitir/{ventaId}", new Dictionary<string, string>());
+        emitir.Headers.Location!.OriginalString.Should().Contain("/Facturacion/Details/");
+        return int.Parse(emitir.Headers.Location.OriginalString.Split('/').Last());
+    }
+
+    [Fact]
+    public async Task DobleEnvioConLaMismaClave_NoDuplicaLaPrefactura_YEmitirDosVecesNoDescuentaDosVeces()
     {
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
         var (clienteId, productoId) = await SembrarAsync("doble1");
         var clave = Guid.NewGuid();
 
-        await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Ventas/Create", FormularioVenta(clienteId, productoId, 1, clave));
-        await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Ventas/Create", FormularioVenta(clienteId, productoId, 1, clave));
-
+        var primera = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/Nueva", FormularioVenta(clienteId, productoId, 1, clave));
+        await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/Nueva", FormularioVenta(clienteId, productoId, 1, clave));
         (await _factory.EnContextoAsync(c => c.Ventas.CountAsync(v => v.ClienteId == clienteId))).Should().Be(1);
-        (await _factory.EnContextoAsync(c => c.Inventarios.Where(i => i.ProductoId == productoId).Select(i => i.CantidadStock).SingleAsync())).Should().Be(9);
+
+        var ventaId = primera.Headers.Location!.OriginalString.Split('/').Last();
+        await NovaTechWebFactory.EnviarFormularioAsync(cliente, $"/Facturacion/Emitir/{ventaId}", new Dictionary<string, string>());
+        var segunda = await NovaTechWebFactory.EnviarFormularioAsync(cliente, $"/Facturacion/Emitir/{ventaId}", new Dictionary<string, string>());
+
+        segunda.Headers.Location!.OriginalString.Should().Contain("/Facturacion/VistaPrevia/", "la segunda emisión se rechaza");
+        (await _factory.EnContextoAsync(c => c.Facturas.CountAsync(f => f.Venta.ClienteId == clienteId))).Should().Be(1);
+        (await ExistenciaAsync(productoId)).Should().Be(9);
     }
 
     [Fact]
-    public async Task VentaSuperiorALaExistencia_SeRechazaYElInventarioNoCambia()
+    public async Task EmitirSinExistenciaSuficiente_SeRechaza_YLaPrefacturaQuedaIntacta()
     {
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
         var (clienteId, productoId) = await SembrarAsync("stock1", stock: 2);
 
-        var respuesta = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Ventas/Create", FormularioVenta(clienteId, productoId, 5, Guid.NewGuid()));
+        var guardar = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/Nueva", FormularioVenta(clienteId, productoId, 5, Guid.NewGuid()));
+        var ventaId = guardar.Headers.Location!.OriginalString.Split('/').Last();
+        (await cliente.GetStringAsync($"/Facturacion/VistaPrevia/{ventaId}")).Should().Contain("Existencia insuficiente", "la vista previa avisa antes de emitir");
 
-        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
-        WebUtility.HtmlDecode(await respuesta.Content.ReadAsStringAsync()).Should().Contain("Existencia insuficiente");
-        (await _factory.EnContextoAsync(c => c.Ventas.CountAsync(v => v.ClienteId == clienteId))).Should().Be(0);
-        (await _factory.EnContextoAsync(c => c.Inventarios.Where(i => i.ProductoId == productoId).Select(i => i.CantidadStock).SingleAsync())).Should().Be(2);
+        var emitir = await NovaTechWebFactory.EnviarFormularioAsync(cliente, $"/Facturacion/Emitir/{ventaId}", new Dictionary<string, string>());
+
+        emitir.Headers.Location!.OriginalString.Should().Contain($"/Facturacion/VistaPrevia/{ventaId}");
+        (await _factory.EnContextoAsync(c => c.Ventas.Where(v => v.ClienteId == clienteId).Select(v => v.EstadoVenta).SingleAsync())).Should().Be(EstadoVenta.Pendiente);
+        (await _factory.EnContextoAsync(c => c.Facturas.CountAsync(f => f.Venta.ClienteId == clienteId))).Should().Be(0);
+        (await ExistenciaAsync(productoId)).Should().Be(2);
     }
 
     [Fact]
-    public async Task VentaConCantidadInvalida_FallaLaValidacionDeServidor()
+    public async Task PrefacturaConCantidadInvalida_FallaLaValidacionDeServidor()
     {
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
         var (clienteId, productoId) = await SembrarAsync("valid1");
 
-        var respuesta = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Ventas/Create", FormularioVenta(clienteId, productoId, -4, Guid.NewGuid()));
+        var respuesta = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/Nueva", FormularioVenta(clienteId, productoId, -4, Guid.NewGuid()));
 
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
         (await respuesta.Content.ReadAsStringAsync()).Should().Contain("La cantidad debe estar entre 1 y 9999");
@@ -152,16 +208,58 @@ public class Parte2IntegracionTests : IClassFixture<NovaTechWebFactory>
     }
 
     [Fact]
-    public async Task VendedorNoPuedeVerLaVentaDeOtroPorUrlDirecta()
+    public async Task Prefactura_SeEditaYSeBorra_SinDejarRastroEnInventario()
+    {
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var (clienteId, productoId) = await SembrarAsync("edit1");
+        var guardar = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/Nueva", FormularioVenta(clienteId, productoId, 2, Guid.NewGuid()));
+        var ventaId = int.Parse(guardar.Headers.Location!.OriginalString.Split('/').Last());
+
+        var version = await _factory.EnContextoAsync(c => c.Ventas.Where(v => v.Id == ventaId).Select(v => v.RowVersion).SingleAsync());
+        var cambios = FormularioVenta(clienteId, productoId, 4, Guid.NewGuid());
+        cambios["RowVersion"] = Convert.ToBase64String(version);
+        var editar = await NovaTechWebFactory.EnviarFormularioAsync(cliente, $"/Facturacion/Editar/{ventaId}", cambios);
+
+        editar.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await _factory.EnContextoAsync(c => c.DetallesVenta.Where(d => d.VentaId == ventaId).Select(d => d.Cantidad).SingleAsync())).Should().Be(4);
+        (await cliente.GetStringAsync("/Facturacion/Prefacturas")).Should().Contain($"action=\"/Facturacion/Eliminar/{ventaId}\"");
+
+        var borrar = await NovaTechWebFactory.EnviarFormularioAsync(cliente, $"/Facturacion/Eliminar/{ventaId}", new Dictionary<string, string>());
+
+        borrar.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await _factory.EnContextoAsync(c => c.Ventas.AnyAsync(v => v.Id == ventaId))).Should().BeFalse();
+        (await ExistenciaAsync(productoId)).Should().Be(10);
+    }
+
+    [Fact]
+    public async Task VendedorNoPuedeVerDocumentosDeOtroPorUrlDirecta()
     {
         var supervisor = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
         var vendedor = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
         var (clienteId, productoId) = await SembrarAsync("idor1");
-        await NovaTechWebFactory.EnviarFormularioAsync(supervisor, "/Ventas/Create", FormularioVenta(clienteId, productoId, 1, Guid.NewGuid()));
-        var ventaId = await _factory.EnContextoAsync(c => c.Ventas.Where(v => v.ClienteId == clienteId).Select(v => v.Id).SingleAsync());
+        var facturaId = await FacturarAsync(supervisor, clienteId, productoId, 1);
+        var borrador = await NovaTechWebFactory.EnviarFormularioAsync(supervisor, "/Facturacion/Nueva", FormularioVenta(clienteId, productoId, 1, Guid.NewGuid()));
+        var borradorId = borrador.Headers.Location!.OriginalString.Split('/').Last();
 
-        (await supervisor.GetAsync($"/Ventas/Details/{ventaId}")).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await vendedor.GetAsync($"/Ventas/Details/{ventaId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await supervisor.GetAsync($"/Facturacion/Details/{facturaId}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        foreach (var ruta in new[] { $"/Facturacion/Details/{facturaId}", $"/Facturacion/Pdf/{facturaId}", $"/Facturacion/Xml/{facturaId}", $"/Facturacion/VistaPrevia/{borradorId}", $"/Facturacion/Editar/{borradorId}" })
+        {
+            (await vendedor.GetAsync(ruta)).StatusCode.Should().Be(HttpStatusCode.NotFound, ruta);
+        }
+
+        var emitirAjeno = await NovaTechWebFactory.EnviarFormularioAsync(vendedor, $"/Facturacion/Emitir/{borradorId}", new Dictionary<string, string>());
+        emitirAjeno.Headers.Location!.OriginalString.Should().Contain("/Facturacion/VistaPrevia/");
+        (await _factory.EnContextoAsync(c => c.Facturas.CountAsync(f => f.Venta.ClienteId == clienteId))).Should().Be(1, "el vendedor no pudo emitir el borrador ajeno");
+    }
+
+    [Theory]
+    [InlineData("/Ventas")]
+    [InlineData("/Ventas/Create")]
+    public async Task ElModuloVentasYaNoExiste(string ruta)
+    {
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
+
+        (await cliente.GetAsync(ruta)).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Theory]

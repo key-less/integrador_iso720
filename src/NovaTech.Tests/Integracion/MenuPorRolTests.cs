@@ -35,7 +35,7 @@ public class MenuPorRolTests : IClassFixture<NovaTechWebFactory>
         html.Should().NotContain("href=\"/Clientes\"");
         html.Should().NotContain("href=\"/Clientes/Create\"");
         html.Should().NotContain("href=\"/Productos/Create\"");
-        html.Should().NotContain("href=\"/Ventas/Create\"");
+        html.Should().NotContain("href=\"/Facturacion/Nueva\"");
     }
 
     [Fact]

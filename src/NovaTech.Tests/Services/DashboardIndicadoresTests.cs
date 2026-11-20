@@ -27,7 +27,7 @@ public class DashboardIndicadoresTests
 
         async Task<int> VenderAsync(Usuario vendedor, MetodoPago pago, int cantidad)
         {
-            var servicio = new VentaService(context, new UsuarioActualFalso { Id = vendedor.Id, Rol = RolesSistema.Vendedor }, Options.Create(new FacturacionOptions()));
+            var servicio = ServiciosPrueba.Ventas(context, new UsuarioActualFalso { Id = vendedor.Id, Rol = RolesSistema.Vendedor });
             var r = await servicio.RegistrarAsync(new VentaCreateViewModel
             {
                 ClienteId = cliente.Id,

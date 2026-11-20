@@ -51,6 +51,60 @@ public class DbInitializerTests
     }
 
     [Fact]
+    public async Task TC08_SeedAsync_EnRedesSoloTresSkuQuedanEntre500Y3000Pesos()
+    {
+        using var context = TestDbContextFactory.Create();
+
+        await DbInitializer.SeedAsync(context);
+
+        var enRango = await context.Productos
+            .Where(p => p.Categoria.Nombre == CategoriaRedes && p.PrecioUnitario >= 500m && p.PrecioUnitario <= 3000m)
+            .Select(p => p.CodigoSKU)
+            .ToListAsync();
+        enRango.Should().BeEquivalentTo(["SKU-NET-001", "SKU-NET-003", "SKU-NET-004"], "es el resultado documentado de TC-08");
+    }
+
+    [Fact]
+    public async Task SeedAsync_CatalogoDeElectronicos_CubreSeisCategoriasConSkuUnicos()
+    {
+        using var context = TestDbContextFactory.Create();
+
+        await DbInitializer.SeedAsync(context);
+
+        var productos = await context.Productos.Include(p => p.Categoria).ToListAsync();
+        productos.Select(p => p.CodigoSKU).Should().OnlyHaveUniqueItems();
+        productos.Select(p => p.Categoria.Nombre).Distinct().Should().HaveCount(6);
+        productos.Should().Contain(p => p.Categoria.Nombre == "Celulares y Tablets");
+        productos.Should().AllSatisfy(p => p.Descripcion.Should().NotBeNullOrWhiteSpace());
+    }
+
+    [Fact]
+    public async Task SeedAsync_BaseConCatalogoPrevio_AgregaLosSkuQueFaltanSinTocarLosExistentes()
+    {
+        using var context = TestDbContextFactory.Create();
+        var categoria = await TestData.AgregarCategoriaAsync(context, CategoriaRedes);
+        context.Productos.Add(new NovaTech.Domain.Entities.Producto
+        {
+            CategoriaId = categoria.Id,
+            CodigoSKU = "SKU-NET-001",
+            Nombre = "Nombre editado por el usuario",
+            PrecioUnitario = 1234m,
+            CostoUnitario = 1000m,
+            Inventario = new NovaTech.Domain.Entities.Inventario { CantidadStock = 3 }
+        });
+        await context.SaveChangesAsync();
+
+        await DbInitializer.SeedAsync(context);
+
+        var existente = await context.Productos.Include(p => p.Inventario).SingleAsync(p => p.CodigoSKU == "SKU-NET-001");
+        existente.Nombre.Should().Be("Nombre editado por el usuario");
+        existente.PrecioUnitario.Should().Be(1234m);
+        existente.Inventario!.CantidadStock.Should().Be(3);
+        (await context.Categorias.CountAsync(c => c.Nombre == CategoriaRedes)).Should().Be(1);
+        (await context.Productos.AnyAsync(p => p.CodigoSKU == "SKU-CEL-001")).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task SeedAsync_ProductosSemilla_CumplenPrecioMayorOIgualQueCostoYTienenInventario()
     {
         using var context = TestDbContextFactory.Create();
@@ -62,7 +116,7 @@ public class DbInitializerTests
         {
             p.PrecioUnitario.Should().BeGreaterThanOrEqualTo(p.CostoUnitario);
             p.Inventario.Should().NotBeNull();
-            p.Inventario!.CantidadDisponible.Should().Be(p.Inventario.CantidadStock - p.Inventario.CantidadReservada);
+            p.Inventario!.CantidadStock.Should().BeGreaterThan(0);
         });
     }
 

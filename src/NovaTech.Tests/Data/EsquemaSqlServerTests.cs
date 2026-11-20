@@ -36,16 +36,41 @@ public class EsquemaSqlServerTests
     [Fact]
     public void Inventarios_TieneChecksDeStockNoNegativo()
     {
-        ChecksDe<Inventario>().Should().Contain(["[CantidadStock] >= 0", "[CantidadReservada] >= 0"]);
+        ChecksDe<Inventario>().Should().Contain("[CantidadStock] >= 0");
     }
 
     [Fact]
-    public void Inventarios_CantidadDisponibleEsColumnaCalculada()
+    public void Inventarios_NoTieneColumnasDeReserva()
     {
-        var propiedad = Entidad(typeof(Inventario)).FindProperty(nameof(Inventario.CantidadDisponible))!;
+        // "Reservado" nunca tuvo uso: la prefactura no aparta existencias, que se validan al emitir.
+        Entidad(typeof(Inventario)).GetProperties().Select(p => p.Name)
+            .Should().NotContain(["CantidadReservada", "CantidadDisponible"]);
+    }
 
-        propiedad.GetComputedColumnSql().Should().Be("[CantidadStock] - [CantidadReservada]");
-        propiedad.ValueGenerated.Should().Be(ValueGenerated.OnAddOrUpdate);
+    [Fact]
+    public void ComprobantesElectronicos_ENcfEsUnicoYDe13Caracteres()
+    {
+        var entidad = Entidad(typeof(ComprobanteElectronico));
+
+        entidad.FindProperty(nameof(ComprobanteElectronico.ENcf))!.GetMaxLength().Should().Be(13);
+        entidad.GetIndexes().Should().Contain(i => i.IsUnique && i.Properties.Single().Name == nameof(ComprobanteElectronico.ENcf));
+        ChecksDe<ComprobanteElectronico>().Should().ContainSingle().Which.Should().Contain("[FacturaId] IS NOT NULL AND [NotaCreditoId] IS NULL");
+    }
+
+    [Fact]
+    public void Secuencias_SiembraLosRangosFiscalesYLosContadoresInternos()
+    {
+        var claves = Entidad(typeof(Secuencia)).GetSeedData().Select(d => (string)d[nameof(Secuencia.Clave)]!);
+
+        claves.Should().BeEquivalentTo(["E31", "E32", "E34", "P", "V", "F", "NC"]);
+    }
+
+    [Fact]
+    public void PagosYNotasCredito_ExigenMontoPositivo()
+    {
+        ChecksDe<Pago>().Should().Contain("[Monto] > 0");
+        ChecksDe<NotaCredito>().Should().Contain("[Monto] > 0");
+        ChecksDe<DetalleNotaCredito>().Should().Contain("[Cantidad] > 0");
     }
 
     [Fact]
@@ -82,6 +107,7 @@ public class EsquemaSqlServerTests
     [InlineData(typeof(Usuario))]
     [InlineData(typeof(Rol))]
     [InlineData(typeof(Inventario))]
+    [InlineData(typeof(Venta))]
     public void EntidadesMutables_TienenRowVersion(Type tipo)
     {
         var propiedad = Entidad(tipo).FindProperty("RowVersion");
@@ -97,6 +123,10 @@ public class EsquemaSqlServerTests
     [InlineData(typeof(Venta), nameof(Venta.EstadoVenta), 20)]
     [InlineData(typeof(Factura), nameof(Factura.EstadoFactura), 20)]
     [InlineData(typeof(Factura), nameof(Factura.MetodoPago), 30)]
+    [InlineData(typeof(Venta), nameof(Venta.MetodoPago), 30)]
+    [InlineData(typeof(Pago), nameof(Pago.MetodoPago), 30)]
+    [InlineData(typeof(ComprobanteElectronico), nameof(ComprobanteElectronico.TipoEcf), 20)]
+    [InlineData(typeof(ComprobanteElectronico), nameof(ComprobanteElectronico.EstadoDgii), 20)]
     [InlineData(typeof(CuentaPorCobrar), nameof(CuentaPorCobrar.EstadoCuenta), 20)]
     public void Enums_SeGuardanComoTextoConLongitudMaxima(Type tipo, string propiedad, int longitud)
     {

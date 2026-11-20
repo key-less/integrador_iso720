@@ -38,7 +38,7 @@ public class VentaServiceTests
         await context.SaveChangesAsync();
 
         var actor = new UsuarioActualFalso { Id = vendedor.Id, Rol = rol };
-        var servicio = new VentaService(context, actor, Microsoft.Extensions.Options.Options.Create(new FacturacionOptions()));
+        var servicio = ServiciosPrueba.Ventas(context, actor);
         return new Escenario(context, servicio, cliente, a, b, vendedor);
     }
 
@@ -63,7 +63,7 @@ public class VentaServiceTests
         venta.ImpuestoTotal.Should().Be(36m);
         venta.TotalGeneral.Should().Be(236m);
         venta.Factura!.EstadoFactura.Should().Be(EstadoFactura.Pagada);
-        venta.Factura.NCF.Should().StartWith("B01");
+        venta.Factura.NCF.Should().StartWith("E31").And.HaveLength(13);
         (await e.Context.CuentasPorCobrar.CountAsync()).Should().Be(0);
         (await e.Context.RegistrosAuditoria.CountAsync()).Should().Be(1);
     }
@@ -215,8 +215,8 @@ public class VentaServiceTests
     {
         var e = await CrearAsync();
         await e.Servicio.RegistrarAsync(Venta(e, MetodoPago.Efectivo, (e.A.Id, 1, 0)));
-        var otro = new VentaService(e.Context, new UsuarioActualFalso { Id = 9999, Rol = RolesSistema.Vendedor }, Microsoft.Extensions.Options.Options.Create(new FacturacionOptions()));
-        var supervisor = new VentaService(e.Context, new UsuarioActualFalso { Id = 9998, Rol = RolesSistema.Supervisor }, Microsoft.Extensions.Options.Options.Create(new FacturacionOptions()));
+        var otro = ServiciosPrueba.Ventas(e.Context, new UsuarioActualFalso { Id = 9999, Rol = RolesSistema.Vendedor });
+        var supervisor = ServiciosPrueba.Ventas(e.Context, new UsuarioActualFalso { Id = 9998, Rol = RolesSistema.Supervisor });
 
         (await otro.ListarAsync(new VentaFiltroViewModel())).TotalRegistros.Should().Be(0);
         (await supervisor.ListarAsync(new VentaFiltroViewModel())).TotalRegistros.Should().Be(1);

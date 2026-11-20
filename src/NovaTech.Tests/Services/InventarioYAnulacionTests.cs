@@ -12,7 +12,7 @@ namespace NovaTech.Tests.Services;
 
 public class InventarioYAnulacionTests
 {
-    private sealed record Escenario(ApplicationDbContext Context, InventarioService Inventario, VentaService Ventas, FacturacionService Facturacion, Cliente Cliente, Producto Producto);
+    private sealed record Escenario(ApplicationDbContext Context, InventarioService Inventario, VentaService Ventas, FacturacionService Facturacion, NotaCreditoService Notas, Cliente Cliente, Producto Producto);
 
     private static async Task<Escenario> CrearAsync(int stock = 10)
     {
@@ -30,8 +30,9 @@ public class InventarioYAnulacionTests
         return new Escenario(
             context,
             new InventarioService(context, actor),
-            new VentaService(context, actor, Microsoft.Extensions.Options.Options.Create(new FacturacionOptions())),
-            new FacturacionService(context, actor),
+            ServiciosPrueba.Ventas(context, actor),
+            ServiciosPrueba.Facturacion(context, actor),
+            ServiciosPrueba.NotasCredito(context, actor),
             cliente,
             producto);
     }
@@ -143,87 +144,101 @@ public class InventarioYAnulacionTests
 
         var dto = await e.Inventario.ObtenerPorProductoAsync(e.Producto.Id);
 
-        dto!.CantidadDisponible.Should().Be(7);
+        dto!.CantidadStock.Should().Be(7);
         dto.CodigoSKU.Should().Be("A-1");
     }
 
+    private static async Task<ResultadoNota> AnularAsync(Escenario e, int ventaId, string motivo)
+    {
+        var facturaId = await e.Context.Facturas.AsNoTracking().Where(f => f.VentaId == ventaId).Select(f => f.Id).SingleAsync();
+        var r = await e.Notas.EmitirAsync(new NotaCreditoViewModel { FacturaId = facturaId, Motivo = motivo, EsTotal = true });
+        e.Context.ChangeTracker.Clear();
+        return r;
+    }
+
+    // Desde la v2.5 una factura emitida no se "anula" cambiándole el estado: se le emite una nota de crédito (e-CF 34).
+
     [Fact]
-    public async Task TC49_AnularContado_DevuelveInventarioYAnulaVentaYFactura()
+    public async Task TC49_NotaTotalContado_DevuelveInventarioYAnulaVentaYFactura()
     {
         var e = await CrearAsync(stock: 10);
         var ventaId = await VenderAsync(e, MetodoPago.Efectivo, cantidad: 3);
 
-        var r = await e.Ventas.AnularAsync(ventaId, "Error de digitación");
+        var r = await AnularAsync(e, ventaId, "Error de digitación");
 
         r.Exito.Should().BeTrue(r.Mensaje);
         (await ExistenciaAsync(e)).Should().Be(10);
         var venta = await e.Context.Ventas.AsNoTracking().Include(v => v.Factura).SingleAsync();
         venta.EstadoVenta.Should().Be(EstadoVenta.Anulada);
         venta.Factura!.EstadoFactura.Should().Be(EstadoFactura.Anulada);
-        (await e.Context.RegistrosAuditoria.AnyAsync(a => a.Accion == "VentaAnulada" && a.Detalle!.Contains("Error de digitación"))).Should().BeTrue();
+        (await e.Context.RegistrosAuditoria.AnyAsync(a => a.Accion == "NotaCreditoEmitida" && a.Detalle!.Contains("Error de digitación"))).Should().BeTrue();
     }
 
     [Fact]
-    public async Task TC49_AnularCredito_LiberaElSaldoDelCliente()
+    public async Task TC49_NotaTotalCredito_LiberaElSaldoDelCliente()
     {
         var e = await CrearAsync();
         var ventaId = await VenderAsync(e, MetodoPago.Credito);
 
-        var r = await e.Ventas.AnularAsync(ventaId, "Cliente desistió");
+        var r = await AnularAsync(e, ventaId, "Cliente desistió");
 
         r.Exito.Should().BeTrue(r.Mensaje);
+        r.SaldoAFavor.Should().Be(0m);
         var cuenta = await e.Context.CuentasPorCobrar.AsNoTracking().SingleAsync();
         cuenta.SaldoPendiente.Should().Be(0m);
         cuenta.EstadoCuenta.Should().Be(EstadoCuenta.Saldada);
     }
 
     [Fact]
-    public async Task TC50_AnularDosVeces_NoDevuelveInventarioDosVeces()
+    public async Task TC50_SegundaNotaTotal_NoDevuelveInventarioDosVeces()
     {
         var e = await CrearAsync(stock: 10);
         var ventaId = await VenderAsync(e, MetodoPago.Efectivo, cantidad: 3);
-        await e.Ventas.AnularAsync(ventaId, "Primera");
+        await AnularAsync(e, ventaId, "Primera");
 
-        var r = await e.Ventas.AnularAsync(ventaId, "Segunda");
+        var r = await AnularAsync(e, ventaId, "Segunda");
 
         r.Exito.Should().BeFalse();
         (await ExistenciaAsync(e)).Should().Be(10);
+        (await e.Context.NotasCredito.CountAsync()).Should().Be(1);
     }
 
     [Fact]
-    public async Task TC51_VentaConCobros_NoSePuedeAnular()
+    public async Task TC51_FacturaConCobros_SeAcreditaYLoPagadoQuedaAFavorDelCliente()
     {
+        // Antes una venta con cobros no se podía anular. La nota de crédito lo resuelve: lo ya cobrado queda a favor.
         var e = await CrearAsync(stock: 10);
-        var ventaId = await VenderAsync(e, MetodoPago.Credito, cantidad: 2);
+        var ventaId = await VenderAsync(e, MetodoPago.Credito, cantidad: 2); // total 236
         var cuentaId = await e.Context.CuentasPorCobrar.Select(c => c.Id).SingleAsync();
-        (await e.Facturacion.RegistrarPagoAsync(new PagoCuentaViewModel { CuentaId = cuentaId, Monto = 10m })).Exito.Should().BeTrue();
+        (await e.Facturacion.RegistrarPagoAsync(new PagoCuentaViewModel { CuentaId = cuentaId, Monto = 36m })).Exito.Should().BeTrue();
 
-        var r = await e.Ventas.AnularAsync(ventaId, "Intento");
+        var r = await AnularAsync(e, ventaId, "Devolución total");
 
-        r.Exito.Should().BeFalse();
-        r.Mensaje.Should().Contain("cobros");
-        (await ExistenciaAsync(e)).Should().Be(8);
-        (await e.Context.Ventas.AsNoTracking().SingleAsync()).EstadoVenta.Should().Be(EstadoVenta.Facturada);
+        r.Exito.Should().BeTrue(r.Mensaje);
+        r.SaldoAFavor.Should().Be(36m);
+        (await ExistenciaAsync(e)).Should().Be(10);
+        (await e.Context.CuentasPorCobrar.AsNoTracking().SingleAsync()).SaldoPendiente.Should().Be(0m);
+        (await e.Context.Ventas.AsNoTracking().SingleAsync()).EstadoVenta.Should().Be(EstadoVenta.Anulada);
     }
 
     [Fact]
-    public async Task AnularSinMotivo_SeRechaza()
+    public async Task NotaSinMotivo_SeRechaza()
     {
         var e = await CrearAsync();
         var ventaId = await VenderAsync(e, MetodoPago.Efectivo);
 
-        var r = await e.Ventas.AnularAsync(ventaId, "  ");
+        var r = await AnularAsync(e, ventaId, "  ");
 
         r.Exito.Should().BeFalse();
         (await e.Context.Ventas.AsNoTracking().SingleAsync()).EstadoVenta.Should().Be(EstadoVenta.Facturada);
     }
 
     [Fact]
-    public async Task VentaAnulada_NoApareceEnCuentasPorCobrar()
+    public async Task FacturaAnuladaPorNota_NoApareceEnCuentasPorCobrar()
     {
         var e = await CrearAsync();
         var ventaId = await VenderAsync(e, MetodoPago.Credito);
-        await e.Ventas.AnularAsync(ventaId, "Motivo");
+        await AnularAsync(e, ventaId, "Motivo");
 
         var pagina = await e.Facturacion.ListarCuentasPorCobrarAsync(new CuentaPorCobrarFiltroViewModel());
 

@@ -79,21 +79,14 @@ public class RestriccionesBaseDatosTests
     }
 
     [Fact]
-    public async Task Inventario_CantidadDisponible_LaCalculaLaBaseDeDatos()
+    public async Task Secuencias_ClaveDuplicada_LaRechazaLaBaseDeDatos()
     {
         using var context = TestDbContextFactory.Create();
-        var categoria = await TestData.AgregarCategoriaAsync(context, "Redes");
-        var producto = ProductoCon(categoria, 10m, 5m);
-        producto.Inventario = new Inventario { CantidadStock = 20, CantidadReservada = 7 };
-        context.Productos.Add(producto);
-        await context.SaveChangesAsync();
+        context.Secuencias.Add(new Secuencia { Clave = "E31" });
 
-        producto.Inventario.CantidadDisponible.Should().Be(13);
+        var guardar = () => context.SaveChangesAsync();
 
-        producto.Inventario.CantidadReservada = 2;
-        await context.SaveChangesAsync();
-
-        producto.Inventario.CantidadDisponible.Should().Be(18);
+        await guardar.Should().ThrowAsync<DbUpdateException>();
     }
 
     [Fact]

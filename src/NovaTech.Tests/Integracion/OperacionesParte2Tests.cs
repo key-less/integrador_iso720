@@ -36,21 +36,34 @@ public class OperacionesParte2Tests : IClassFixture<NovaTechWebFactory>
         ["Motivo"] = "Prueba HTTP"
     };
 
+    /// <summary>Guarda la prefactura y la emite. Devuelve el id de la factura.</summary>
     private static async Task<int> VenderAsync(HttpClient cliente, int clienteId, int productoId, int cantidad)
     {
-        var respuesta = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Ventas/Create", new Dictionary<string, string>
+        var guardar = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/Nueva", new Dictionary<string, string>
         {
             ["ClaveOperacion"] = Guid.NewGuid().ToString(),
             ["ClienteId"] = clienteId.ToString(),
             ["MetodoPago"] = "Efectivo",
             ["DiasCredito"] = "30",
+            ["accion"] = "previsualizar",
             ["Lineas[0].ProductoId"] = productoId.ToString(),
             ["Lineas[0].Cantidad"] = cantidad.ToString(),
             ["Lineas[0].DescuentoPorcentaje"] = "0"
         });
-        respuesta.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        return int.Parse(respuesta.Headers.Location!.OriginalString.Split('/').Last());
+        guardar.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var ventaId = guardar.Headers.Location!.OriginalString.Split('/').Last();
+
+        var emitir = await NovaTechWebFactory.EnviarFormularioAsync(cliente, $"/Facturacion/Emitir/{ventaId}", new Dictionary<string, string>());
+        emitir.Headers.Location!.OriginalString.Should().Contain("/Facturacion/Details/");
+        return int.Parse(emitir.Headers.Location.OriginalString.Split('/').Last());
     }
+
+    private static Dictionary<string, string> NotaTotal(int facturaId, string motivo) => new()
+    {
+        ["FacturaId"] = facturaId.ToString(),
+        ["Motivo"] = motivo,
+        ["EsTotal"] = "true"
+    };
 
     [Fact]
     public async Task TC47_Almacen_RegistraEntradaYVeMovimientos()
@@ -98,30 +111,35 @@ public class OperacionesParte2Tests : IClassFixture<NovaTechWebFactory>
     }
 
     [Fact]
-    public async Task TC49_Supervisor_AnulaVentaYElInventarioVuelve()
+    public async Task TC49_Supervisor_EmiteNotaDeCreditoYElInventarioVuelve()
     {
         var (clienteId, productoId) = await SembrarAsync("anu1", 10);
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
-        var ventaId = await VenderAsync(cliente, clienteId, productoId, 4);
+        var facturaId = await VenderAsync(cliente, clienteId, productoId, 4);
         (await ExistenciaAsync(productoId)).Should().Be(6);
-        (await cliente.GetStringAsync($"/Ventas/Details/{ventaId}")).Should().Contain($"action=\"/Ventas/Anular/{ventaId}\"");
+        (await cliente.GetStringAsync($"/Facturacion/Details/{facturaId}")).Should().Contain($"href=\"/Facturacion/NotaCredito/{facturaId}\"");
+        (await cliente.GetAsync($"/Facturacion/NotaCredito/{facturaId}")).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var respuesta = await NovaTechWebFactory.EnviarFormularioAsync(cliente, $"/Ventas/Anular/{ventaId}", new Dictionary<string, string> { ["motivo"] = "Error" });
+        var respuesta = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/NotaCredito", NotaTotal(facturaId, "Error"));
 
         respuesta.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        respuesta.Headers.Location!.OriginalString.Should().Contain("/Facturacion/NotaCreditoDetalle/");
         (await ExistenciaAsync(productoId)).Should().Be(10);
-        (await cliente.GetStringAsync($"/Ventas/Details/{ventaId}")).Should().NotContain($"action=\"/Ventas/Anular/{ventaId}\"");
+        (await cliente.GetStringAsync($"/Facturacion/Details/{facturaId}")).Should().NotContain($"href=\"/Facturacion/NotaCredito/{facturaId}\"", "una factura anulada ya no admite notas");
+        var nota = await cliente.GetStringAsync(respuesta.Headers.Location.OriginalString);
+        nota.Should().Contain("E34").And.Contain("Modifica el comprobante");
+        (await cliente.GetStringAsync("/Facturacion/NotasCredito")).Should().Contain("Anula la factura");
     }
 
     [Fact]
-    public async Task TC49_Vendedor_NoPuedeAnular()
+    public async Task TC49_Vendedor_NoPuedeEmitirNotaDeCredito()
     {
         var (clienteId, productoId) = await SembrarAsync("anu2", 10);
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
-        var ventaId = await VenderAsync(cliente, clienteId, productoId, 1);
-        (await cliente.GetStringAsync($"/Ventas/Details/{ventaId}")).Should().NotContain("/Ventas/Anular/");
+        var facturaId = await VenderAsync(cliente, clienteId, productoId, 1);
+        (await cliente.GetStringAsync($"/Facturacion/Details/{facturaId}")).Should().NotContain("/Facturacion/NotaCredito/");
 
-        var respuesta = await NovaTechWebFactory.EnviarFormularioAsync(cliente, $"/Ventas/Anular/{ventaId}", new Dictionary<string, string> { ["motivo"] = "Intento" });
+        var respuesta = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/NotaCredito", NotaTotal(facturaId, "Intento"));
 
         respuesta.Headers.Location!.OriginalString.Should().Contain("/Account/AccessDenied");
         (await ExistenciaAsync(productoId)).Should().Be(9);
