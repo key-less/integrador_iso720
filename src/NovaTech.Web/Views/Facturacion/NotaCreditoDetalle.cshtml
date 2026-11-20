@@ -1,0 +1,31 @@
+@model NotaCreditoDetalleDto
+@using NovaTech.Domain.Constants
+@using NovaTech.Web.Security
+@{
+    ViewData["Title"] = "Nota de crédito " + (Model.Documento.ENcf ?? Model.Documento.NumeroInterno);
+}
+
+<div class="d-print-none">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h3 mb-0 text-gray-800">Nota de crédito @(Model.Documento.ENcf ?? Model.Documento.NumeroInterno)</h2>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-primary" data-imprimir><i class="bi bi-printer me-1"></i> Imprimir</button>
+            <a asp-action="NotaCreditoPdf" asp-route-id="@Model.Id" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1"></i> PDF</a>
+            @if (Model.Comprobante is not null && User.TienePermiso(Permisos.FacturacionEmitir))
+            {
+                <a asp-action="NotaCreditoXml" asp-route-id="@Model.Id" class="btn btn-outline-secondary"><i class="bi bi-filetype-xml me-1"></i> XML firmado</a>
+            }
+            <a asp-action="Details" asp-route-id="@Model.FacturaId" class="btn btn-secondary"><i class="bi bi-arrow-left me-1"></i> Factura @Model.NumeroFactura</a>
+        </div>
+    </div>
+
+    @if (Model.SaldoAFavor > 0)
+    {
+        <div class="alert alert-info" role="alert">
+            <i class="bi bi-info-circle me-1"></i> Saldo a favor del cliente: <strong>RD$ @Model.SaldoAFavor.ToString("N2")</strong>.
+            Es la parte de la nota que el cliente ya había pagado; su devolución se gestiona fuera del sistema.
+        </div>
+    }
+</div>
+
+<partial name="_DocumentoFiscal" model="Model.Documento" />

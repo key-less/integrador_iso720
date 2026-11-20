@@ -15,6 +15,7 @@
     <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/factura.css" asp-append-version="true" />
 </head>
 <body>
     <div class="d-flex" id="wrapper">
@@ -75,20 +76,6 @@
                     </div>
                 }
 
-                @if (User.TienePermiso(Permisos.VentasVerPropias))
-                {
-                    var ventasAbierto = controladorActual == "Ventas";
-                    <a href="#ventasSubmenu" data-bs-toggle="collapse" aria-expanded="@(ventasAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(ventasAbierto ? "active-menu" : null)">
-                        <span><i class="bi bi-cart3 me-2"></i>Ventas</span><i class="bi bi-chevron-down small"></i>
-                    </a>
-                    <div class="collapse @(ventasAbierto ? "show" : null)" id="ventasSubmenu">
-                        <ul class="nav flex-column ms-3">
-                            @if (User.TienePermiso(Permisos.VentasCrear)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Ventas" asp-action="Create">Registrar Venta</a></li> }
-                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Ventas" asp-action="Index">Consulta de Ventas</a></li>
-                        </ul>
-                    </div>
-                }
-
                 @if (User.TienePermiso(Permisos.FacturacionVer))
                 {
                     var factAbierto = controladorActual == "Facturacion";
@@ -97,7 +84,10 @@
                     </a>
                     <div class="collapse @(factAbierto ? "show" : null)" id="facturacionSubmenu">
                         <ul class="nav flex-column ms-3">
-                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="Index">Facturas</a></li>
+                            @if (User.TienePermiso(Permisos.VentasCrear)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="Nueva">Nueva Factura</a></li> }
+                            @if (User.TienePermiso(Permisos.VentasVerPropias)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="Prefacturas">Prefacturas</a></li> }
+                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="Index">Facturas Emitidas</a></li>
+                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="NotasCredito">Notas de Crédito</a></li>
                             @if (User.TienePermiso(Permisos.FacturacionCobrar)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="CuentasPorCobrar">Cuentas por Cobrar</a></li> }
                         </ul>
                     </div>

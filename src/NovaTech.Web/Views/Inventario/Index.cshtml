@@ -30,14 +30,14 @@
         </form>
         <div class="table-responsive">
             <table class="table table-hover align-middle">
-                <thead><tr>@if (gestionar) { <th><span class="visually-hidden">Acciones</span></th> }<th>SKU</th><th>Producto</th><th class="d-none d-xxl-table-cell">Categoría</th><th class="text-end">Existencia</th><th class="text-end">Reservado</th><th class="text-end">Disponible</th><th class="text-end">Mínimo</th><th>Estado</th></tr></thead>
+                <thead><tr>@if (gestionar) { <th><span class="visually-hidden">Acciones</span></th> }<th>SKU</th><th>Producto</th><th class="d-none d-xxl-table-cell">Categoría</th><th class="text-end">Existencia</th><th class="text-end">Mínimo</th><th>Estado</th></tr></thead>
                 <tbody>
                 @foreach (var i in Model.Items)
                 {
                     <tr>
                         @if (gestionar) { <td><a asp-action="Movimiento" asp-route-id="@i.ProductoId" class="btn btn-sm btn-outline-primary" title="Registrar entrada o salida" aria-label="Registrar movimiento de @i.CodigoSKU"><i class="bi bi-arrow-left-right"></i></a></td> }
                         <td>@i.CodigoSKU</td><td>@i.Producto</td><td class="d-none d-xxl-table-cell">@i.Categoria</td>
-                        <td class="text-end">@i.CantidadStock</td><td class="text-end">@i.CantidadReservada</td><td class="text-end fw-bold">@i.CantidadDisponible</td><td class="text-end">@i.StockMinimo</td>
+                        <td class="text-end fw-bold">@i.CantidadStock</td><td class="text-end">@i.StockMinimo</td>
                         <td><span class="badge @(i.Estado == EstadoExistencia.Agotado ? "bg-danger" : i.Estado == EstadoExistencia.Bajo ? "bg-warning text-dark" : "bg-success")">@(i.Estado == EstadoExistencia.Bajo ? "Bajo mínimo" : i.Estado.ToString())</span></td>
                     </tr>
                 }

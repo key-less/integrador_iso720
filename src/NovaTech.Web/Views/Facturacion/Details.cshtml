@@ -1,46 +1,145 @@
 @model FacturaDetalleDto
+@using NovaTech.Application.Services
+@using NovaTech.Domain.Constants
+@using NovaTech.Web.Security
 @{
-    ViewData["Title"] = "Factura " + Model.NumeroFactura;
+    ViewData["Title"] = "Factura " + (Model.NCF ?? Model.NumeroFactura);
+    var c = Model.Comprobante;
+    string ClaseEstado(EstadoDgii e) => e switch
+    {
+        EstadoDgii.Aceptado or EstadoDgii.AceptadoCondicional => "bg-success",
+        EstadoDgii.Rechazado => "bg-danger",
+        _ => "bg-warning text-dark"
+    };
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 d-print-none">
-    <h2 class="h3 mb-0 text-gray-800">Factura @Model.NumeroFactura</h2>
-    <div class="d-flex gap-2">
-        <a asp-action="Index" class="btn btn-secondary"><i class="bi bi-arrow-left me-1"></i> Volver</a>
+<div class="d-print-none">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h3 mb-0 text-gray-800">Factura @(Model.NCF ?? Model.NumeroFactura)</h2>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-primary" data-imprimir><i class="bi bi-printer me-1"></i> Imprimir</button>
+            <a asp-action="Pdf" asp-route-id="@Model.Id" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1"></i> PDF</a>
+            @if (c is not null && User.TienePermiso(Permisos.FacturacionEmitir))
+            {
+                <a asp-action="Xml" asp-route-id="@Model.Id" class="btn btn-outline-secondary"><i class="bi bi-filetype-xml me-1"></i> XML firmado</a>
+            }
+            <a asp-action="Index" class="btn btn-secondary"><i class="bi bi-arrow-left me-1"></i> Volver</a>
+        </div>
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-body">
+            <div class="row g-3 align-items-center">
+                <div class="col-md-3">
+                    <div class="text-muted small">Estado de la factura</div>
+                    <span class="badge @(Model.EstadoFactura == EstadoFactura.Pagada ? "bg-success" : Model.EstadoFactura == EstadoFactura.Anulada ? "bg-secondary" : "bg-warning text-dark")">@Model.EstadoFactura.Texto()</span>
+                    @if (Model.SaldoPendiente is { } saldo && saldo > 0)
+                    {
+                        <span class="small ms-1">Saldo RD$ @saldo.ToString("N2")</span>
+                    }
+                </div>
+                <div class="col-md-5">
+                    <div class="text-muted small">Estado ante la DGII</div>
+                    @if (c is null)
+                    {
+                        <span class="badge bg-secondary">Comprobante serie B (histórico)</span>
+                    }
+                    else
+                    {
+                        <span class="badge @ClaseEstado(c.Estado)">@c.Estado.Texto()</span>
+                        <span class="small text-muted ms-1">@(c.EsResumen ? "Enviado como resumen de consumo (RFCE)" : c.TrackId is null ? null : $"TrackId {c.TrackId}")</span>
+                        @if (!string.IsNullOrWhiteSpace(c.Mensaje))
+                        {
+                            <div class="small @(Model.Rechazada ? "text-danger" : "text-muted")">@c.Mensaje</div>
+                        }
+                    }
+                </div>
+                <div class="col-md-4 d-flex flex-wrap gap-2 justify-content-md-end">
+                    @if (Model.PendienteDeEnvio && User.TienePermiso(Permisos.FacturacionEmitir))
+                    {
+                        <form asp-action="Reenviar" asp-route-id="@Model.Id" method="post">
+                            <button type="submit" class="btn btn-warning"><i class="bi bi-arrow-repeat me-1"></i> Reenviar a la DGII</button>
+                        </form>
+                    }
+                    @if (Model.Rechazada && User.TienePermiso(Permisos.FacturacionNotaCredito))
+                    {
+                        <form asp-action="Reemitir" asp-route-id="@Model.Id" method="post" data-confirmar="Se generará un comprobante nuevo con otro e-NCF para esta factura. ¿Continuar?">
+                            <button type="submit" class="btn btn-danger"><i class="bi bi-arrow-clockwise me-1"></i> Reemitir comprobante</button>
+                        </form>
+                    }
+                    @if (Model.AdmiteNotaCredito && User.TienePermiso(Permisos.FacturacionNotaCredito))
+                    {
+                        <a asp-action="NotaCredito" asp-route-id="@Model.Id" class="btn btn-outline-danger"><i class="bi bi-receipt-cutoff me-1"></i> Emitir nota de crédito</a>
+                    }
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
-<div class="card shadow mb-4">
-    <div class="card-body">
-        <div class="d-flex justify-content-between mb-3">
-            <div><h4 class="mb-0">NovaTech Solutions</h4><small class="text-muted">Factura de venta</small></div>
-            <div class="text-end">
-                <div class="fw-bold">@Model.NumeroFactura</div>
-                <div>NCF: @(Model.NCF ?? "N/A")</div>
-                <div>Emitida: @NovaTech.Application.Services.HoraDominicana.DesdeUtc(Model.FechaEmision).ToString("dd/MM/yyyy")</div>
-                <div>Vence: @Model.FechaVencimiento.ToString("dd/MM/yyyy")</div>
+<partial name="_DocumentoFiscal" model="Model.Documento" />
+
+<div class="row mt-4 d-print-none">
+    @if (Model.Pagos.Count > 0)
+    {
+        <div class="col-lg-6 mb-4">
+            <div class="card shadow h-100">
+                <div class="card-header bg-light fw-bold">Pagos recibidos</div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 align-middle">
+                        <thead><tr><th>Fecha</th><th>Método</th><th>Referencia</th><th>Registró</th><th class="text-end">Monto</th></tr></thead>
+                        <tbody>
+                        @foreach (var p in Model.Pagos)
+                        {
+                            <tr><td>@HoraDominicana.DesdeUtc(p.Fecha).ToString("dd/MM/yyyy HH:mm")</td><td>@p.MetodoPago.Texto()</td><td>@(p.Referencia ?? "-")</td><td>@p.Usuario</td><td class="text-end">@p.Monto.ToString("N2")</td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
-        <dl class="row">
-            <dt class="col-md-2 text-muted">Cliente</dt><dd class="col-md-10">@Model.Cliente (@Model.DocumentoCliente)</dd>
-            <dt class="col-md-2 text-muted">Dirección</dt><dd class="col-md-10">@(Model.DireccionCliente ?? "N/A")</dd>
-            <dt class="col-md-2 text-muted">Vendedor</dt><dd class="col-md-10">@Model.Vendedor · Venta @Model.NumeroVenta</dd>
-            <dt class="col-md-2 text-muted">Pago</dt><dd class="col-md-10">@Model.MetodoPago.Texto() · <span class="badge bg-info text-dark">@Model.EstadoFactura.Texto()</span>@(Model.SaldoPendiente is { } s ? $" · Saldo pendiente RD$ {s:N2}" : "")</dd>
-        </dl>
-        <table class="table">
-            <thead><tr><th>SKU</th><th>Descripción</th><th class="text-end">Cant.</th><th class="text-end">Precio</th><th class="text-end">Desc.</th><th class="text-end">Importe</th></tr></thead>
-            <tbody>
-            @foreach (var l in Model.Lineas)
-            {
-                <tr><td>@l.CodigoSKU</td><td>@l.Producto</td><td class="text-end">@l.Cantidad</td><td class="text-end">@l.PrecioUnitario.ToString("N2")</td><td class="text-end">@l.Descuento.ToString("N2")</td><td class="text-end">@l.SubTotalLinea.ToString("N2")</td></tr>
-            }
-            </tbody>
-            <tfoot>
-                <tr><td colspan="5" class="text-end">Subtotal</td><td class="text-end">@Model.SubTotal.ToString("N2")</td></tr>
-                <tr><td colspan="5" class="text-end">ITBIS</td><td class="text-end">@Model.ImpuestoTotal.ToString("N2")</td></tr>
-                <tr class="fw-bold"><td colspan="5" class="text-end">Total RD$</td><td class="text-end">@Model.MontoTotal.ToString("N2")</td></tr>
-            </tfoot>
-        </table>
-    </div>
+    }
+    @if (Model.Notas.Count > 0)
+    {
+        <div class="col-lg-6 mb-4">
+            <div class="card shadow h-100">
+                <div class="card-header bg-light fw-bold">Notas de crédito</div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 align-middle">
+                        <thead><tr><th>e-NCF</th><th>Fecha</th><th>Motivo</th><th class="text-end">Monto</th></tr></thead>
+                        <tbody>
+                        @foreach (var n in Model.Notas)
+                        {
+                            <tr>
+                                <td><a asp-action="NotaCreditoDetalle" asp-route-id="@n.Id">@(n.NCF ?? n.NumeroNota)</a></td>
+                                <td>@HoraDominicana.DesdeUtc(n.Fecha).ToString("dd/MM/yyyy")</td>
+                                <td>@n.Motivo @(n.EsTotal ? "(anula la factura)" : null)</td>
+                                <td class="text-end">@n.Monto.ToString("N2")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+    @if (Model.Historial.Count > 1)
+    {
+        <div class="col-12 mb-4">
+            <div class="card shadow">
+                <div class="card-header bg-light fw-bold">Historial de comprobantes</div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 align-middle">
+                        <thead><tr><th>e-NCF</th><th>Firmado</th><th>Estado DGII</th><th>Respuesta</th></tr></thead>
+                        <tbody>
+                        @foreach (var h in Model.Historial)
+                        {
+                            <tr><td>@h.ENcf</td><td>@h.FechaFirma.ToString("dd/MM/yyyy HH:mm")</td><td><span class="badge @ClaseEstado(h.Estado)">@h.Estado.Texto()</span></td><td class="small">@h.Mensaje</td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
 </div>
-<p class="d-print-none text-muted small">Use la función de imprimir del navegador (Ctrl+P) para generar la copia en papel o PDF.</p>

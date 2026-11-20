@@ -1,0 +1,63 @@
+@model ResultadoPaginado<VentaListItemDto>
+@using NovaTech.Application.Interfaces
+@using NovaTech.Domain.Constants
+@using NovaTech.Web.Security
+@{
+    ViewData["Title"] = "Prefacturas";
+    var filtro = (VentaFiltroViewModel)ViewBag.Filtro;
+    var clientes = (IReadOnlyList<OpcionCatalogo>)ViewBag.Clientes;
+    var puedeEditar = User.TienePermiso(Permisos.VentasCrear);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h2 class="h3 mb-0 text-gray-800">Prefacturas</h2>
+    @if (puedeEditar)
+    {
+        <a asp-action="Nueva" class="btn btn-success"><i class="bi bi-plus-circle me-1"></i> Nueva factura</a>
+    }
+</div>
+<p class="text-muted">Borradores sin valor fiscal. No han descontado inventario ni consumido e-NCF: se pueden editar o borrar hasta que se emitan.</p>
+
+<div class="card shadow mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-2 mb-3">
+            <div class="col-md-4">
+                <label class="form-label small" for="ClienteId">Cliente</label>
+                <select class="form-select" id="ClienteId" name="ClienteId">
+                    <option value="">Todos</option>
+                    @foreach (var c in clientes) { <option value="@c.Id" selected="@(filtro.ClienteId == c.Id)">@c.Texto</option> }
+                </select>
+            </div>
+            <div class="col-md-4"><label class="form-label small" for="Busqueda">Número o cliente</label><input class="form-control" id="Busqueda" name="Busqueda" value="@filtro.Busqueda" maxlength="100" /></div>
+            <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary" type="submit"><i class="bi bi-search me-1"></i>Filtrar</button></div>
+        </form>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead><tr><th>Prefactura</th><th>Guardada</th><th>Cliente</th><th>Vendedor</th><th>Pago</th><th class="text-end">Total</th><th class="text-end">Acciones</th></tr></thead>
+                <tbody>
+                @foreach (var p in Model.Items)
+                {
+                    <tr>
+                        <td class="fw-semibold">@p.NumeroVenta</td>
+                        <td>@NovaTech.Application.Services.HoraDominicana.DesdeUtc(p.FechaVenta).ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@p.Cliente</td><td>@p.Vendedor</td><td>@p.MetodoPago?.Texto()</td>
+                        <td class="text-end">RD$ @p.TotalGeneral.ToString("N2")</td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="VistaPrevia" asp-route-id="@p.Id" class="btn btn-sm btn-success" title="Previsualizar y emitir"><i class="bi bi-eye me-1"></i>Vista previa</a>
+                            @if (puedeEditar)
+                            {
+                                <a asp-action="Editar" asp-route-id="@p.Id" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar @p.NumeroVenta"><i class="bi bi-pencil"></i></a>
+                                <form asp-action="Eliminar" asp-route-id="@p.Id" method="post" class="d-inline" data-confirmar="¿Borrar la prefactura @p.NumeroVenta? Esta acción no se puede deshacer.">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Borrar" aria-label="Borrar @p.NumeroVenta"><i class="bi bi-trash"></i></button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Items.Any()) { <tr><td colspan="7" class="text-center text-muted py-4">No hay prefacturas pendientes.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_PaginadorQuery" model="(Model.PaginaActual, Model.TotalPaginas, Model.TotalRegistros)" />
+    </div>
+</div>

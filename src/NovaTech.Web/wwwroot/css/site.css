@@ -181,3 +181,47 @@ body {
 .ficha dd:last-of-type {
     border-bottom: none;
 }
+
+/* Pasos de la facturación: prefactura → vista previa → factura electrónica */
+.pasos-factura {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    padding: 0;
+    list-style: none;
+}
+
+.pasos-factura__paso {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #6c757d;
+}
+
+.pasos-factura__paso span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    background: #dee2e6;
+    color: #495057;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.pasos-factura__paso--actual {
+    color: #212529;
+    font-weight: 600;
+}
+
+.pasos-factura__paso--actual span {
+    background: var(--primary-color);
+    color: #fff;
+}
+
+.pasos-factura__paso--hecho span {
+    background: #198754;
+    color: #fff;
+}

@@ -1,0 +1,39 @@
+@model ResultadoPaginado<NotaCreditoListItemDto>
+@{
+    ViewData["Title"] = "Notas de Crédito";
+}
+
+<h2 class="h3 mb-2 text-gray-800">Notas de Crédito</h2>
+<p class="text-muted">Comprobantes tipo 34 que corrigen o anulan facturas emitidas. Se emiten desde la pantalla de la factura.</p>
+
+<div class="card shadow mb-4">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead><tr><th>e-NCF</th><th>Fecha</th><th>Factura modificada</th><th>Cliente</th><th>Alcance</th><th>DGII</th><th class="text-end">Monto</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var n in Model.Items)
+                {
+                    <tr>
+                        <td class="fw-semibold">@(n.NCF ?? n.NumeroNota)</td>
+                        <td>@NovaTech.Application.Services.HoraDominicana.DesdeUtc(n.Fecha).ToString("dd/MM/yyyy")</td>
+                        <td><a asp-action="Details" asp-route-id="@n.FacturaId">@(n.NcfFactura ?? n.NumeroFactura)</a></td>
+                        <td>@n.Cliente</td>
+                        <td>@(n.EsTotal ? "Anula la factura" : "Parcial")</td>
+                        <td>
+                            @if (n.EstadoDgii is { } e)
+                            {
+                                <span class="badge @(e is EstadoDgii.Aceptado or EstadoDgii.AceptadoCondicional ? "bg-success" : e == EstadoDgii.Rechazado ? "bg-danger" : "bg-warning text-dark")">@e.Texto()</span>
+                            }
+                        </td>
+                        <td class="text-end">RD$ @n.Monto.ToString("N2")</td>
+                        <td class="text-end"><a asp-action="NotaCreditoDetalle" asp-route-id="@n.Id" class="btn btn-sm btn-info text-white" title="Ver / imprimir" aria-label="Ver nota @n.NumeroNota"><i class="bi bi-printer"></i></a></td>
+                    </tr>
+                }
+                @if (!Model.Items.Any()) { <tr><td colspan="8" class="text-center text-muted py-4">No se han emitido notas de crédito.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_PaginadorQuery" model="(Model.PaginaActual, Model.TotalPaginas, Model.TotalRegistros)" />
+    </div>
+</div>

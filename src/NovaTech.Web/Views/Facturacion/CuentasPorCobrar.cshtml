@@ -26,7 +26,7 @@
         </form>
         <div class="table-responsive">
             <table class="table table-hover align-middle">
-                <thead><tr><th>Factura</th><th>Cliente</th><th>Vence</th><th class="text-end">Original</th><th class="text-end">Saldo</th><th>Estado</th><th style="width:260px">Registrar pago</th></tr></thead>
+                <thead><tr><th>Factura</th><th>Cliente</th><th>Vence</th><th class="text-end">Original</th><th class="text-end">Saldo</th><th>Estado</th><th style="width:430px">Registrar pago</th></tr></thead>
                 <tbody>
                 @foreach (var c in Model.Items)
                 {
@@ -42,7 +42,13 @@
                             {
                                 <form asp-action="RegistrarPago" method="post" class="d-flex gap-1">
                                     <input type="hidden" name="CuentaId" value="@c.Id" />
-                                    <input type="number" name="Monto" class="form-control form-control-sm" min="0.01" max="@c.SaldoPendiente.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.01" required aria-label="Monto del pago" />
+                                    <input type="number" name="Monto" class="form-control form-control-sm" min="0.01" max="@c.SaldoPendiente.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.01" required placeholder="Monto" aria-label="Monto del pago" />
+                                    <select name="MetodoPago" class="form-select form-select-sm" aria-label="Método de pago">
+                                        <option value="@((int)MetodoPago.Efectivo)">Efectivo</option>
+                                        <option value="@((int)MetodoPago.Tarjeta)">Tarjeta</option>
+                                        <option value="@((int)MetodoPago.Transferencia)">Transferencia</option>
+                                    </select>
+                                    <input type="text" name="Referencia" class="form-control form-control-sm" maxlength="60" placeholder="Referencia" aria-label="Referencia del pago" />
                                     <button class="btn btn-sm btn-success" type="submit">Cobrar</button>
                                 </form>
                             }

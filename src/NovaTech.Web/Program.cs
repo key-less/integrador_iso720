@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using NovaTech.Application.Ecf;
 using NovaTech.Application.Interfaces;
 using NovaTech.Application.Options;
 using NovaTech.Application.Seed;
@@ -45,6 +46,7 @@ builder.Services.AddSingleton<IAuthorizationHandler, PermisoHandler>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IUsuarioActual, UsuarioActual>();
 builder.Services.Configure<FacturacionOptions>(builder.Configuration.GetSection(FacturacionOptions.Seccion));
+builder.Services.Configure<EcfOptions>(builder.Configuration.GetSection(EcfOptions.Seccion));
 builder.Services.AddHsts(o => { o.MaxAge = TimeSpan.FromDays(365); o.IncludeSubDomains = true; });
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
@@ -67,6 +69,14 @@ builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<ICatalogoService, CatalogoService>();
 builder.Services.AddScoped<IVentaService, VentaService>();
 builder.Services.AddScoped<IFacturacionService, FacturacionService>();
+// Facturación electrónica (e-CF). El emisor es simulado: para hablar con la DGII real basta registrar otra implementación de IEmisorEcf.
+builder.Services.AddSingleton<IProveedorCertificado, ProveedorCertificado>();
+builder.Services.AddSingleton<FirmadorXml>();
+builder.Services.AddSingleton<IEmisorEcf, EmisorEcfSimulado>();
+builder.Services.AddScoped<EmisionService>();
+builder.Services.AddScoped<IEmisionService>(sp => sp.GetRequiredService<EmisionService>());
+builder.Services.AddScoped<INotaCreditoService, NotaCreditoService>();
+builder.Services.AddSingleton<IExportadorFactura, ExportadorFactura>();
 builder.Services.AddScoped<IInventarioService, InventarioService>();
 builder.Services.AddScoped<IReporteService, ReporteService>();
 builder.Services.AddScoped<IAuditoriaService, AuditoriaService>();
@@ -81,6 +91,9 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
+
+    // Sin certificado de firma no se puede emitir ningún comprobante: es mejor no arrancar que descubrirlo al facturar.
+    if (!app.Environment.IsEnvironment("Testing")) app.Services.GetRequiredService<IProveedorCertificado>().Obtener();
 }
 else
 {

@@ -3,13 +3,13 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.8.34316.72
 MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "NovaTech.Web", "src\NovaTech.Web\NovaTech.Web.csproj", "{3306AAC2-F595-49A5-9ED6-87D7830154D4}"
+EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "NovaTech.Domain", "src\NovaTech.Domain\NovaTech.Domain.csproj", "{6A33FD6B-0534-43AF-9A82-A1137A49F924}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "NovaTech.Infrastructure", "src\NovaTech.Infrastructure\NovaTech.Infrastructure.csproj", "{BAE77851-E438-4750-95C5-38F066CFBD7B}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "NovaTech.Application", "src\NovaTech.Application\NovaTech.Application.csproj", "{53D07B4B-8DC5-418E-AF5A-3C07A0FC764E}"
-EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "NovaTech.Web", "src\NovaTech.Web\NovaTech.Web.csproj", "{3306AAC2-F595-49A5-9ED6-87D7830154D4}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "NovaTech.Tests", "src\NovaTech.Tests\NovaTech.Tests.csproj", "{E9DE65ED-6882-46FF-8362-875575748FBA}"
 EndProject

@@ -1,0 +1,121 @@
+@model VentaCreateViewModel
+@{
+    var prefacturaId = (int?)ViewBag.PrefacturaId;
+    var editando = prefacturaId is not null;
+    ViewData["Title"] = editando ? "Editar Prefactura" : "Nueva Factura";
+    var formulario = (FormularioVentaDto)ViewBag.Formulario;
+    var cultura = System.Globalization.CultureInfo.InvariantCulture;
+    var lineasIniciales = System.Text.Json.JsonSerializer.Serialize(Model.Lineas.Select(l => new { p = l.ProductoId, c = l.Cantidad, d = l.DescuentoPorcentaje }));
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="h3 mb-0 text-gray-800">@ViewData["Title"]</h2>
+    <a asp-action="Prefacturas" class="btn btn-secondary"><i class="bi bi-arrow-left me-1"></i> Prefacturas</a>
+</div>
+
+<ol class="pasos-factura mb-4" aria-label="Pasos para facturar">
+    <li class="pasos-factura__paso pasos-factura__paso--actual"><span>1</span> Prefactura</li>
+    <li class="pasos-factura__paso"><span>2</span> Vista previa</li>
+    <li class="pasos-factura__paso"><span>3</span> Factura electrónica</li>
+</ol>
+
+<form asp-action="@(editando ? "Editar" : "Nueva")" asp-route-id="@prefacturaId" method="post" id="form-venta" novalidate
+      data-itbis="@formulario.TasaItbis.ToString(cultura)"
+      data-descuento-max="@formulario.DescuentoMaximoPorcentaje.ToString(cultura)"
+      data-credito="@((int)MetodoPago.Credito)"
+      data-lineas="@lineasIniciales">
+    <div asp-validation-summary="All" class="alert alert-danger py-2"></div>
+    <input type="hidden" asp-for="ClaveOperacion" />
+    @if (editando)
+    {
+        <input type="hidden" asp-for="RowVersion" />
+    }
+
+    <div class="card shadow mb-4">
+        <div class="card-header bg-light fw-bold">1. Cliente y forma de pago</div>
+        <div class="card-body row g-3">
+            <div class="col-md-5">
+                <label asp-for="ClienteId" class="form-label"></label>
+                <select asp-for="ClienteId" class="form-select" id="ClienteId">
+                    <option value="">Seleccione un cliente...</option>
+                    @foreach (var c in formulario.Clientes)
+                    {
+                        <option value="@c.Id"
+                                data-credito="@c.CreditoDisponible.ToString(cultura)"
+                                data-vencidas="@(c.TieneCuentasVencidas ? "1" : "0")"
+                                data-comprobante="@c.TipoComprobante.Texto() (E@((int)c.TipoComprobante))">@c.NombreCompleto (@c.NumeroDocumento)</option>
+                    }
+                </select>
+                <span asp-validation-for="ClienteId" class="text-danger small"></span>
+                <div id="info-comprobante" class="form-text" aria-live="polite"></div>
+                <div id="info-credito" class="form-text"></div>
+            </div>
+            <div class="col-md-3">
+                <label asp-for="MetodoPago" class="form-label"></label>
+                <select asp-for="MetodoPago" class="form-select" id="MetodoPago" asp-items="Html.GetEnumSelectList<MetodoPago>()"></select>
+            </div>
+            <div class="col-md-2" id="bloque-dias">
+                <label asp-for="DiasCredito" class="form-label"></label>
+                <input asp-for="DiasCredito" class="form-control" min="1" max="120" />
+                <span asp-validation-for="DiasCredito" class="text-danger small"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-header bg-light fw-bold d-flex justify-content-between align-items-center">
+            <span>2. Productos</span>
+            <button type="button" class="btn btn-sm btn-primary" id="agregar-linea"><i class="bi bi-plus-circle me-1"></i> Agregar producto</button>
+        </div>
+        <div class="card-body table-responsive">
+            <table class="table align-middle" id="tabla-lineas">
+                <thead><tr><th style="width:36%">Producto</th><th>Existencia</th><th class="text-end">Precio</th><th style="width:110px">Cantidad</th><th style="width:110px">Desc. %</th><th class="text-end">ITBIS</th><th class="text-end">Importe</th><th></th></tr></thead>
+                <tbody></tbody>
+            </table>
+            <span asp-validation-for="Lineas" class="text-danger small"></span>
+        </div>
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-body">
+            <dl class="row mb-0 text-end">
+                <dt class="col-9">Subtotal</dt><dd class="col-3" id="tot-subtotal">0.00</dd>
+                <dt class="col-9">ITBIS (@((formulario.TasaItbis * 100).ToString("0.##", cultura)) %)</dt><dd class="col-3" id="tot-itbis">0.00</dd>
+                <dt class="col-9 fs-5">Total RD$</dt><dd class="col-3 fs-5 fw-bold" id="tot-total">0.00</dd>
+            </dl>
+            <small class="text-muted">Importes de referencia. Al previsualizar y al emitir, el servidor recalcula con los precios vigentes.</small>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <button type="submit" name="accion" value="previsualizar" class="btn btn-success btn-lg"><i class="bi bi-eye me-1"></i> Guardar y previsualizar</button>
+        <button type="submit" name="accion" value="guardar" class="btn btn-outline-primary btn-lg"><i class="bi bi-save me-1"></i> Guardar prefactura</button>
+        <span class="text-muted small">Guardar no descuenta inventario ni emite el comprobante: la factura se emite desde la vista previa.</span>
+    </div>
+</form>
+
+<template id="plantilla-linea">
+    <tr>
+        <td>
+            <select class="form-select form-select-sm sel-producto" data-campo="ProductoId" aria-label="Producto">
+                <option value="">Seleccione...</option>
+                @foreach (var p in formulario.Productos)
+                {
+                    <option value="@p.Id" data-precio="@p.PrecioUnitario.ToString(cultura)" data-stock="@p.Disponible">@p.CodigoSKU - @p.Nombre</option>
+                }
+            </select>
+        </td>
+        <td class="col-stock">-</td>
+        <td class="col-precio text-end">-</td>
+        <td><input type="number" class="form-control form-control-sm inp-cantidad" data-campo="Cantidad" min="1" max="9999" value="1" aria-label="Cantidad" /></td>
+        <td><input type="number" class="form-control form-control-sm inp-desc" data-campo="DescuentoPorcentaje" min="0" max="100" step="0.01" value="0" aria-label="Descuento en porcentaje" /></td>
+        <td class="text-end col-itbis">0.00</td>
+        <td class="text-end col-importe">0.00</td>
+        <td><button type="button" class="btn btn-sm btn-outline-danger quitar-linea" title="Quitar" aria-label="Quitar producto"><i class="bi bi-trash"></i></button></td>
+    </tr>
+</template>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/prefactura.js" asp-append-version="true"></script>
+}

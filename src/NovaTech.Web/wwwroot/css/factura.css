@@ -1,0 +1,220 @@
+/* Representación impresa de documentos fiscales (prefactura, factura electrónica, nota de crédito).
+   Se ve igual en pantalla y en papel; al imprimir desaparece todo lo que no es el documento. */
+
+.documento-fiscal {
+    --doc-marca: #1f2a44;
+    --doc-linea: #d1d5db;
+    --doc-suave: #f3f4f6;
+    position: relative;
+    max-width: 8.5in;
+    margin-inline: auto;
+    padding: 2rem;
+    background: #fff;
+    border: 1px solid var(--doc-linea);
+    border-radius: 0.5rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    color: #111827;
+    font-size: 0.875rem;
+    overflow: hidden;
+}
+
+.documento-fiscal dl { margin: 0; }
+.documento-fiscal dd { margin: 0; }
+
+.documento-fiscal__marca {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(3rem, 12vw, 7rem);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: rgba(31, 42, 68, 0.07);
+    transform: rotate(-30deg);
+    pointer-events: none;
+    user-select: none;
+}
+
+.documento-fiscal__encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 1.5rem;
+    margin-bottom: 1.25rem;
+}
+
+.documento-fiscal__emisor {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--doc-marca);
+}
+
+.documento-fiscal__comprobante {
+    min-width: 17rem;
+    padding: 0.75rem 1rem;
+    border: 1.5px solid var(--doc-marca);
+    border-radius: 0.375rem;
+}
+
+.documento-fiscal__tipo {
+    margin-bottom: 0.5rem;
+    text-align: center;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--doc-marca);
+}
+
+.documento-fiscal__comprobante dl,
+.documento-fiscal__totales {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.15rem 1rem;
+}
+
+.documento-fiscal__comprobante dt,
+.documento-fiscal__comprador dt,
+.documento-fiscal__timbre dt {
+    font-weight: 400;
+    color: #6b7280;
+}
+
+.documento-fiscal__comprobante dd,
+.documento-fiscal__totales dd {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.documento-fiscal__numero {
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.documento-fiscal__comprador {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 1.5rem;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+    background: var(--doc-suave);
+    border-radius: 0.375rem;
+}
+
+.documento-fiscal__comprador dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.15rem 0.75rem;
+    align-content: start;
+}
+
+.documento-fiscal__referencia {
+    padding-left: 0.75rem;
+    margin-bottom: 1rem;
+    border-left: 3px solid var(--doc-marca);
+}
+
+.documento-fiscal__detalle {
+    width: 100%;
+    margin-bottom: 1.25rem;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.documento-fiscal__detalle th {
+    padding: 0.4rem 0.5rem;
+    background: var(--doc-marca);
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.documento-fiscal__detalle td {
+    padding: 0.4rem 0.5rem;
+    border-bottom: 1px solid var(--doc-linea);
+}
+
+.documento-fiscal__pie {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1.5rem;
+}
+
+.documento-fiscal__timbre {
+    display: flex;
+    gap: 1rem;
+    flex: 1 1 18rem;
+}
+
+.documento-fiscal__timbre img { flex: none; }
+
+.documento-fiscal__nota,
+.documento-fiscal__aviso {
+    margin: 0.35rem 0 0;
+    font-size: 0.75rem;
+    color: #6b7280;
+}
+
+.documento-fiscal__aviso {
+    margin-top: 1.25rem;
+    text-align: center;
+    font-style: italic;
+}
+
+.documento-fiscal__totales {
+    min-width: 16rem;
+    padding: 0.25rem 0;
+}
+
+.documento-fiscal__totales dt { font-weight: 400; }
+
+.documento-fiscal__total {
+    margin-top: 0.35rem;
+    padding: 0.5rem 0.75rem;
+    background: var(--doc-marca);
+    color: #fff;
+    font-size: 1.05rem;
+    font-weight: 700 !important;
+}
+
+dt.documento-fiscal__total { border-radius: 0.375rem 0 0 0.375rem; }
+dd.documento-fiscal__total { border-radius: 0 0.375rem 0.375rem 0; }
+
+/* Panel lateral de la pantalla de factura */
+.estado-dgii { font-size: 0.8rem; }
+
+@media (max-width: 576px) {
+    .documento-fiscal { padding: 1rem; }
+    .documento-fiscal__comprador { grid-template-columns: 1fr; }
+    .documento-fiscal__detalle { font-size: 0.78rem; }
+}
+
+@media print {
+    @page { size: letter; margin: 0.5in; }
+
+    body, #page-content-wrapper { background: #fff !important; }
+    #sidebar-wrapper, .navbar, .footer, .alert, .d-print-none { display: none !important; }
+    .container-fluid { padding: 0 !important; min-height: 0 !important; }
+
+    .documento-fiscal {
+        max-width: none;
+        padding: 0;
+        border: none;
+        box-shadow: none;
+    }
+
+    /* Los fondos de color son parte del documento: el navegador debe imprimirlos. */
+    .documento-fiscal__detalle th,
+    .documento-fiscal__total,
+    .documento-fiscal__comprador,
+    .documento-fiscal__marca {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .documento-fiscal__detalle tr { break-inside: avoid; }
+    .documento-fiscal__pie { break-inside: avoid; }
+}

@@ -1,0 +1,126 @@
+@* Representación impresa de un documento: prefactura, factura electrónica o nota de crédito.
+   El PDF (ExportadorFactura) dibuja el mismo DocumentoFiscalDto con la misma distribución. *@
+@model DocumentoFiscalDto
+@{
+    var cultura = System.Globalization.CultureInfo.InvariantCulture;
+    string Monto(decimal v) => v.ToString("N2", cultura);
+}
+
+<article class="documento-fiscal @(Model.EsPrefactura ? "documento-fiscal--borrador" : null)">
+    @if (Model.EsPrefactura)
+    {
+        <div class="documento-fiscal__marca" aria-hidden="true">PREFACTURA</div>
+    }
+
+    <header class="documento-fiscal__encabezado">
+        <div>
+            <div class="documento-fiscal__emisor">@Model.Emisor.RazonSocial</div>
+            <div class="fw-semibold">RNC @Model.Emisor.Rnc</div>
+            <div>@Model.Emisor.Direccion</div>
+            <div>@Model.Emisor.Telefono · @Model.Emisor.Correo</div>
+        </div>
+        <div class="documento-fiscal__comprobante">
+            <div class="documento-fiscal__tipo">@Model.Titulo</div>
+            <dl>
+                @if (Model.EsPrefactura)
+                {
+                    <dt>No.</dt><dd class="documento-fiscal__numero">@Model.NumeroInterno</dd>
+                }
+                else
+                {
+                    <dt>@(Model.EsHistorico ? "NCF" : "e-NCF")</dt><dd class="documento-fiscal__numero">@(Model.ENcf ?? "N/A")</dd>
+                    <dt>No. interno</dt><dd>@Model.NumeroInterno</dd>
+                }
+                @if (Model.VencimientoSecuencia is { } venceSecuencia)
+                {
+                    <dt>Vence secuencia</dt><dd>@venceSecuencia.ToString("dd/MM/yyyy")</dd>
+                }
+                <dt>Fecha de emisión</dt><dd>@Model.FechaEmision.ToString("dd/MM/yyyy")</dd>
+            </dl>
+        </div>
+    </header>
+
+    <section class="documento-fiscal__comprador">
+        <dl>
+            <dt>Cliente</dt><dd class="fw-semibold">@Model.Cliente</dd>
+            <dt>RNC / Cédula</dt><dd>@Model.DocumentoCliente</dd>
+            <dt>Dirección</dt><dd>@(Model.DireccionCliente ?? "N/A")</dd>
+        </dl>
+        <dl>
+            <dt>Condición</dt><dd>@Model.Condicion</dd>
+            @if (Model.FechaVencimientoPago is { } vencePago)
+            {
+                <dt>Vence</dt><dd>@vencePago.ToString("dd/MM/yyyy")</dd>
+            }
+            <dt>Vendedor</dt><dd>@Model.Vendedor</dd>
+        </dl>
+    </section>
+
+    @if (Model.ENcfModificado is not null)
+    {
+        <section class="documento-fiscal__referencia">
+            <div><span class="text-muted">Modifica el comprobante:</span> <strong>@Model.ENcfModificado</strong></div>
+            <div><span class="text-muted">Motivo:</span> @Model.Motivo</div>
+        </section>
+    }
+
+    <table class="documento-fiscal__detalle">
+        <thead>
+            <tr><th>Código</th><th>Descripción</th><th class="text-end">Cant.</th><th class="text-end">Precio</th><th class="text-end">Desc.</th><th class="text-end">ITBIS</th><th class="text-end">Importe</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var l in Model.Lineas)
+        {
+            <tr>
+                <td>@l.CodigoSKU</td><td>@l.Descripcion</td><td class="text-end">@l.Cantidad</td>
+                <td class="text-end">@Monto(l.PrecioUnitario)</td><td class="text-end">@Monto(l.Descuento)</td>
+                <td class="text-end">@Monto(l.Itbis)</td><td class="text-end">@Monto(l.Importe)</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+
+    <footer class="documento-fiscal__pie">
+        @* La DGII ubica el código QR en la parte inferior izquierda de la representación impresa. *@
+        <div class="documento-fiscal__timbre">
+            @if (Model.QrPng is { } qr)
+            {
+                <img src="data:image/png;base64,@Convert.ToBase64String(qr)" alt="Código QR para consultar el comprobante en la DGII" width="120" height="120" />
+                <dl>
+                    <dt>Código de seguridad</dt><dd class="fw-bold">@Model.CodigoSeguridad</dd>
+                    @if (Model.FechaFirma is { } firma)
+                    {
+                        <dt>Fecha de firma digital</dt><dd>@NovaTech.Application.Ecf.FormatoEcf.Texto(firma)</dd>
+                    }
+                    @if (Model.EstadoDgii is { } estado)
+                    {
+                        <dt>Estado DGII</dt><dd>@estado.Texto()</dd>
+                    }
+                    <dd class="documento-fiscal__nota">@NovaTech.Application.Ecf.EmisorEcfSimulado.Leyenda: la consulta en la DGII responderá «No encontrado».</dd>
+                </dl>
+            }
+            else if (Model.EsPrefactura)
+            {
+                <p class="documento-fiscal__nota">Borrador pendiente de emisión. El e-NCF, la firma digital y el código QR se asignan al emitir.</p>
+            }
+            else
+            {
+                <p class="documento-fiscal__nota">Comprobante serie B, anterior a la facturación electrónica.</p>
+            }
+        </div>
+        <dl class="documento-fiscal__totales">
+            <dt>Subtotal gravado</dt><dd>@Monto(Model.SubTotal)</dd>
+            @if (Model.DescuentoTotal > 0)
+            {
+                <dt>Descuentos aplicados</dt><dd>@Monto(Model.DescuentoTotal)</dd>
+            }
+            <dt>ITBIS @((Model.TasaItbis * 100m).ToString("0.##", cultura)) %</dt><dd>@Monto(Model.Itbis)</dd>
+            <dt class="documento-fiscal__total">Total RD$</dt><dd class="documento-fiscal__total">@Monto(Model.Total)</dd>
+        </dl>
+    </footer>
+
+    @if (Model.EsPrefactura)
+    {
+        <p class="documento-fiscal__aviso">Documento sin valor fiscal. No constituye una factura ni un comprobante fiscal.</p>
+    }
+</article>
