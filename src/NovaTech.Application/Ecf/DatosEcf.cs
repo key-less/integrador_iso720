@@ -5,7 +5,11 @@ namespace NovaTech.Application.Ecf;
 
 public sealed record DatosEmisor(string Rnc, string RazonSocial, string NombreComercial, string Direccion);
 
-public sealed record DatosComprador(string Documento, string Nombre, string? Direccion);
+/// <summary>
+/// Comprador del e-CF. <paramref name="EsExtranjero"/>: el documento es un pasaporte, que el formato e-CF informa en
+/// <c>IdentificadorExtranjero</c>; <c>RNCComprador</c> solo admite un RNC o una cédula dominicana.
+/// </summary>
+public sealed record DatosComprador(string Documento, string Nombre, string? Direccion, bool EsExtranjero = false);
 
 /// <summary>Una línea del comprobante. <paramref name="Monto"/> es el importe neto de descuento y sin ITBIS.</summary>
 public sealed record LineaEcf(int Numero, string Descripcion, int Cantidad, decimal PrecioUnitario, decimal DescuentoMonto, decimal Monto);

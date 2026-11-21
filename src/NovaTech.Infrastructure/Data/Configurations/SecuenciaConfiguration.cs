@@ -26,6 +26,7 @@ public class SecuenciaConfiguration : IEntityTypeConfiguration<Secuencia>
             new Secuencia { Id = 4, Clave = Secuencia.Prefactura, Siguiente = 1 },
             new Secuencia { Id = 5, Clave = Secuencia.Venta, Siguiente = 1 },
             new Secuencia { Id = 6, Clave = Secuencia.Factura, Siguiente = 1 },
-            new Secuencia { Id = 7, Clave = Secuencia.NotaCredito, Siguiente = 1 });
+            new Secuencia { Id = 7, Clave = Secuencia.NotaCredito, Siguiente = 1 },
+            new Secuencia { Id = 8, Clave = Secuencia.Recibo, Siguiente = 1 });
     }
 }

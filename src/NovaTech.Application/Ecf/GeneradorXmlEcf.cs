@@ -69,7 +69,7 @@ public static class GeneradorXmlEcf
             new XElement("Version", Version),
             new XElement("IdDoc", Copiar(idDoc, "TipoeCF", "eNCF", "TipoIngresos", "TipoPago")),
             new XElement("Emisor", Copiar(emisor, "RNCEmisor", "RazonSocialEmisor", "FechaEmision")),
-            new XElement("Comprador", Copiar(comprador, "RNCComprador", "RazonSocialComprador")),
+            new XElement("Comprador", Copiar(comprador, "RNCComprador", "IdentificadorExtranjero", "RazonSocialComprador")),
             new XElement(origen.Element("Totales")!),
             new XElement("CodigoSeguridadeCF", codigoSeguridad));
 
@@ -86,8 +86,12 @@ public static class GeneradorXmlEcf
         new XElement("DireccionEmisor", d.Emisor.Direccion),
         new XElement("FechaEmision", FormatoEcf.Texto(d.FechaEmision)));
 
+    // Defecto de la auditoría de la Parte 3: el pasaporte de un cliente extranjero viajaba como RNCComprador,
+    // un campo que la DGII valida como RNC o cédula (9 u 11 dígitos), y el comprobante se habría rechazado.
     private static XElement Comprador(DatosEcf d) => new("Comprador",
-        new XElement("RNCComprador", d.Comprador.Documento),
+        d.Comprador.EsExtranjero
+            ? new XElement("IdentificadorExtranjero", d.Comprador.Documento)
+            : new XElement("RNCComprador", d.Comprador.Documento),
         new XElement("RazonSocialComprador", d.Comprador.Nombre),
         string.IsNullOrWhiteSpace(d.Comprador.Direccion) ? null : new XElement("DireccionComprador", d.Comprador.Direccion));
 

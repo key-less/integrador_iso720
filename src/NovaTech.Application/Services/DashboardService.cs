@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NovaTech.Application.DTOs;
 using NovaTech.Application.Interfaces;
+using NovaTech.Application.Validation;
 using NovaTech.Domain.Abstractions;
 using NovaTech.Domain.Enums;
 using NovaTech.Infrastructure.Data;
@@ -38,7 +39,7 @@ public class DashboardService : IDashboardService
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(c => c.SaldoPendiente > 0)
-            .Select(c => new { c.SaldoPendiente, c.FechaVencimiento })
+            .Select(c => new { c.SaldoPendiente, c.FechaVencimiento, c.EstadoCuenta })
             .ToListAsync();
 
         return new DashboardViewModel
@@ -68,7 +69,7 @@ public class DashboardService : IDashboardService
             VentasMesCantidad = ventasMes.Count,
             VentasMesTotal = ventasMes.Sum(),
             SaldoPorCobrar = cuentasAbiertas.Sum(c => c.SaldoPendiente),
-            CuentasVencidas = cuentasAbiertas.Count(c => c.FechaVencimiento < hoy)
+            CuentasVencidas = cuentasAbiertas.Count(c => PoliticaCobranza.EstaVencida(c.SaldoPendiente, c.FechaVencimiento, c.EstadoCuenta, hoy))
         };
     }
 }

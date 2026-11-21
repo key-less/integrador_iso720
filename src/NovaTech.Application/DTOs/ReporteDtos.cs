@@ -40,6 +40,12 @@ public class ReporteTabular
     public IReadOnlyList<PuntoGrafico>? Grafico { get; init; }
     public string? TituloGrafico { get; init; }
 
+    /// <summary>
+    /// Cifras clave del reporte (etiqueta y valor ya formateado), que se muestran en un recuadro antes del detalle:
+    /// totales de un cuadre de caja, del 607 o de un estado de cuenta. Es opcional; los reportes de la Parte 2 no la usan.
+    /// </summary>
+    public IReadOnlyList<FiltroAplicado>? Resumen { get; init; }
+
     public int TotalFilas => Grupos.Sum(g => g.Filas.Count);
 }
 

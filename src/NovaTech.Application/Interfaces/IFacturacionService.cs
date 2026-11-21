@@ -9,4 +9,6 @@ public interface IFacturacionService
     Task<ArchivoXml?> ObtenerXmlAsync(int id);
     Task<ResultadoPaginado<CuentaPorCobrarListItemDto>> ListarCuentasPorCobrarAsync(CuentaPorCobrarFiltroViewModel filtro);
     Task<ResultadoPago> RegistrarPagoAsync(PagoCuentaViewModel pago);
+    Task<ReciboDto?> ObtenerReciboAsync(int pagoId);
+    Task<IndicadoresFacturacionDto> ObtenerIndicadoresAsync();
 }

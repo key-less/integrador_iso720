@@ -51,7 +51,7 @@ public record DocumentoFiscalDto
 
 public record PrefacturaVistaPreviaDto(int Id, DocumentoFiscalDto Documento, IReadOnlyList<string> Avisos, TipoEcf TipoQueSeEmitira);
 
-public record PagoDto(DateTime Fecha, decimal Monto, MetodoPago MetodoPago, string? Referencia, string? Usuario);
+public record PagoDto(DateTime Fecha, decimal Monto, MetodoPago MetodoPago, string? Referencia, string? Usuario, int Id = 0, string? NumeroRecibo = null);
 
 public record ComprobanteDto(int Id, TipoEcf Tipo, string ENcf, EstadoDgii Estado, string? TrackId, string? Mensaje, DateTime FechaFirma, bool EsResumen);
 

@@ -38,6 +38,8 @@ public static class Permisos
     public const string ReporteProductosVendidos = "Reportes.ProductosVendidos";
     public const string ReporteCuentasPorCobrar = "Reportes.CuentasPorCobrar";
     public const string ReportesExportar = "Reportes.Exportar";
+    /// <summary>Reportes fiscales para la DGII (Formato 607 de ventas). Los ve quien declara impuestos, no la fuerza de ventas.</summary>
+    public const string ReporteFiscal = "Reportes.Fiscal";
 
     public const string UsuariosGestionar = "Usuarios.Gestionar";
     public const string RolesVer = "Roles.Ver";
@@ -50,7 +52,7 @@ public static class Permisos
         InventarioVer, InventarioGestionar,
         VentasCrear, VentasVerPropias, VentasVerTodas,
         FacturacionVer, FacturacionCobrar, FacturacionEmitir, FacturacionNotaCredito,
-        ReporteVentas, ReporteInventario, ReporteProductosVendidos, ReporteCuentasPorCobrar, ReportesExportar,
+        ReporteVentas, ReporteInventario, ReporteProductosVendidos, ReporteCuentasPorCobrar, ReportesExportar, ReporteFiscal,
         UsuariosGestionar, RolesVer
     ];
 }

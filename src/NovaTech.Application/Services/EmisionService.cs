@@ -237,10 +237,12 @@ public class EmisionService : IEmisionService
         var hoy = HoraDominicana.Hoy();
         var abiertas = await _context.CuentasPorCobrar
             .Where(c => c.ClienteId == cliente.Id && c.SaldoPendiente > 0)
-            .Select(c => new { c.SaldoPendiente, c.FechaVencimiento })
+            .Select(c => new { c.SaldoPendiente, c.FechaVencimiento, c.EstadoCuenta })
             .ToListAsync();
         var saldo = abiertas.Sum(c => c.SaldoPendiente);
-        var vencidas = abiertas.Any(c => c.FechaVencimiento < hoy);
+        // Defecto de la auditoría de la Parte 3: una cuenta en litigio bloqueaba el crédito aunque el reporte de CxC
+        // no la contara como vencida. Ahora las dos pantallas y la emisión usan la misma regla.
+        var vencidas = abiertas.Any(c => PoliticaCobranza.EstaVencida(c.SaldoPendiente, c.FechaVencimiento, c.EstadoCuenta, hoy));
 
         if (PoliticaVentas.CreditoPermitido(cliente.LimiteCredito, saldo, total, vencidas)) return null;
 
@@ -254,7 +256,7 @@ public class EmisionService : IEmisionService
         numero.ENcf,
         DateOnly.FromDateTime(numero.Vencimiento),
         CalculoVenta.Emisor(_ecf.Emisor),
-        new DatosComprador(cliente.NumeroDocumento, CalculoVenta.NombreFiscal(cliente), cliente.Direccion),
+        CalculoVenta.Comprador(cliente),
         DateOnly.FromDateTime(HoraDominicana.DesdeUtc(factura.FechaEmision)),
         factura.MetodoPago == MetodoPago.Credito,
         factura.MetodoPago == MetodoPago.Credito ? DateOnly.FromDateTime(factura.FechaVencimiento) : null,

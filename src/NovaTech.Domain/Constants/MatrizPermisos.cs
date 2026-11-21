@@ -20,7 +20,7 @@ public static class MatrizPermisos
                 Permisos.VentasCrear, Permisos.VentasVerPropias, Permisos.VentasVerTodas,
                 Permisos.FacturacionVer, Permisos.FacturacionCobrar, Permisos.FacturacionEmitir, Permisos.FacturacionNotaCredito,
                 Permisos.ReporteVentas, Permisos.ReporteInventario, Permisos.ReporteProductosVendidos,
-                Permisos.ReporteCuentasPorCobrar, Permisos.ReportesExportar
+                Permisos.ReporteCuentasPorCobrar, Permisos.ReportesExportar, Permisos.ReporteFiscal
             },
 
             [RolesSistema.Vendedor] = new HashSet<string>
@@ -44,7 +44,8 @@ public static class MatrizPermisos
             [RolesSistema.Facturacion] = new HashSet<string>
             {
                 Permisos.ClientesVer, Permisos.FacturacionVer, Permisos.FacturacionCobrar,
-                Permisos.ReporteCuentasPorCobrar, Permisos.ReportesExportar, Permisos.VentasVerTodas
+                Permisos.ReporteCuentasPorCobrar, Permisos.ReportesExportar, Permisos.VentasVerTodas,
+                Permisos.ReporteFiscal
             }
         };
 
