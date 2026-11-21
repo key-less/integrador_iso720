@@ -1,0 +1,193 @@
+@model PanelMensajeriaDto
+@using NovaTech.Application.Services
+@{
+    ViewData["Title"] = "Mensajería";
+    static string Fecha(DateTime? utc) => utc is { } f ? HoraDominicana.DesdeUtc(f).ToString("dd/MM/yyyy HH:mm:ss") : "-";
+    static string Corto(Guid id) => id.ToString()[..8];
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="h3 mb-0 text-gray-800">Mensajería</h2>
+        <p class="text-muted mb-0 small">Evento <code>VentaRealizada</code>: outbox de la Web → RabbitMQ (<code>novatech.ventas</code>) → NovaTech.Worker.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Index" class="btn btn-outline-secondary shadow-sm"><i class="bi bi-arrow-clockwise me-1"></i> Actualizar</a>
+        <a href="@Model.UrlPanelRabbitMq" target="_blank" rel="noopener noreferrer" class="btn btn-primary shadow-sm">
+            <i class="bi bi-box-arrow-up-right me-1"></i> Consola de RabbitMQ
+        </a>
+    </div>
+</div>
+
+@if (!Model.PublicadorHabilitado)
+{
+    <div class="alert alert-warning shadow-sm" role="status">
+        <i class="bi bi-pause-circle me-2"></i>El publicador del outbox está apagado (<code>Mensajeria:Habilitada = false</code>).
+        Los eventos se siguen guardando y se publicarán cuando se encienda.
+    </div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg">
+        <div class="card border-0 border-start border-4 border-warning shadow h-100 py-2">
+            <div class="card-body">
+                <div class="text-xs fw-bold text-warning text-uppercase mb-1">Pendientes en outbox</div>
+                <div class="h4 mb-0 fw-bold" id="total-pendientes">@Model.TotalPendientes</div>
+                @if (Model.TotalConError > 0) { <div class="small text-danger">@Model.TotalConError con error de publicación</div> }
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="card border-0 border-start border-4 border-success shadow h-100 py-2">
+            <div class="card-body">
+                <div class="text-xs fw-bold text-success text-uppercase mb-1">Publicados</div>
+                <div class="h4 mb-0 fw-bold" id="total-publicados">@Model.TotalPublicados</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="card border-0 border-start border-4 border-primary shadow h-100 py-2">
+            <div class="card-body">
+                <div class="text-xs fw-bold text-primary text-uppercase mb-1">Procesados por el Worker</div>
+                <div class="h4 mb-0 fw-bold" id="total-procesados">@Model.TotalProcesados</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="card border-0 border-start border-4 border-info shadow h-100 py-2">
+            <div class="card-body">
+                <div class="text-xs fw-bold text-info text-uppercase mb-1">Correos generados</div>
+                <div class="h4 mb-0 fw-bold" id="total-notificaciones">@Model.TotalNotificaciones</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow mb-4">
+    <div class="card-header bg-white fw-bold"><i class="bi bi-outbox me-2"></i>Outbox (MensajesSalida)</div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="tabla-outbox">
+                <thead>
+                    <tr><th>#</th><th>Evento</th><th>Venta</th><th class="text-end">Total</th><th>Creado</th><th>Publicado</th><th class="text-center">Intentos</th><th>Estado</th></tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Salida.Any())
+                    {
+                        <tr><td colspan="8" class="text-center text-muted py-3">Todavía no hay eventos. Emita una factura para generar uno.</td></tr>
+                    }
+                    @foreach (var m in Model.Salida)
+                    {
+                        <tr>
+                            <td>@m.Id</td>
+                            <td><code title="@m.EventoId">@Corto(m.EventoId)</code><div class="small text-muted">@m.Tipo · @m.ClaveEnrutamiento</div></td>
+                            <td>@(m.NumeroVenta ?? "-")</td>
+                            <td class="text-end">@(m.Total?.ToString("N2") ?? "-")</td>
+                            <td class="small">@Fecha(m.CreadoEn)</td>
+                            <td class="small">@Fecha(m.PublicadoEn)</td>
+                            <td class="text-center">@m.Intentos</td>
+                            <td>
+                                @switch (m.Estado)
+                                {
+                                    case EstadoMensajeSalida.Publicado:
+                                        <span class="badge bg-success">Publicado</span>
+                                        break;
+                                    case EstadoMensajeSalida.ConError:
+                                        <span class="badge bg-danger" title="@m.UltimoError">Con error</span>
+                                        <div class="small text-danger text-truncate" style="max-width: 18rem;" title="@m.UltimoError">@m.UltimoError</div>
+                                        break;
+                                    default:
+                                        <span class="badge bg-warning text-dark">Pendiente</span>
+                                        break;
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card shadow mb-4 h-100">
+            <div class="card-header bg-white fw-bold"><i class="bi bi-check2-circle me-2"></i>Eventos procesados (idempotencia)</div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0" id="tabla-procesados">
+                        <thead><tr><th>Evento</th><th>Tipo</th><th>Consumidor</th><th>Procesado</th></tr></thead>
+                        <tbody>
+                            @if (!Model.Procesados.Any())
+                            {
+                                <tr><td colspan="4" class="text-center text-muted py-3">El Worker todavía no ha procesado eventos.</td></tr>
+                            }
+                            @foreach (var p in Model.Procesados)
+                            {
+                                <tr><td><code title="@p.EventoId">@Corto(p.EventoId)</code></td><td>@p.Tipo</td><td class="small">@p.Consumidor</td><td class="small">@Fecha(p.ProcesadoEn)</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="small text-muted mt-2 mb-0">Un mismo evento aparece una sola vez: los duplicados se confirman sin repetir la acción.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card shadow mb-4 h-100">
+            <div class="card-header bg-white fw-bold"><i class="bi bi-calendar3 me-2"></i>Resumen de ventas diario</div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0" id="tabla-resumen">
+                        <thead><tr><th>Fecha</th><th class="text-end">Ventas</th><th class="text-end">Total (RD$)</th></tr></thead>
+                        <tbody>
+                            @if (!Model.Resumen.Any())
+                            {
+                                <tr><td colspan="3" class="text-center text-muted py-3">Sin datos.</td></tr>
+                            }
+                            @foreach (var r in Model.Resumen)
+                            {
+                                <tr><td>@r.Fecha.ToString("dd/MM/yyyy")</td><td class="text-end">@r.Cantidad</td><td class="text-end">@r.Total.ToString("N2")</td></tr>
+                            }
+                        </tbody>
+                        @if (Model.Resumen.Any())
+                        {
+                            <tfoot><tr class="fw-bold"><td>Total</td><td class="text-end">@Model.TotalVentasResumen</td><td class="text-end">@Model.MontoResumen.ToString("N2")</td></tr></tfoot>
+                        }
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow my-4">
+    <div class="card-header bg-white fw-bold"><i class="bi bi-envelope me-2"></i>Notificaciones de venta (correos simulados .eml)</div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="tabla-notificaciones">
+                <thead><tr><th>Venta</th><th>Destinatario</th><th>Asunto</th><th>Creada</th><th class="text-end">Correo</th></tr></thead>
+                <tbody>
+                    @if (!Model.Notificaciones.Any())
+                    {
+                        <tr><td colspan="5" class="text-center text-muted py-3">Sin notificaciones.</td></tr>
+                    }
+                    @foreach (var n in Model.Notificaciones)
+                    {
+                        <tr>
+                            <td>@n.VentaId</td>
+                            <td>@n.ClienteEmail</td>
+                            <td>@n.Asunto</td>
+                            <td class="small">@Fecha(n.CreadaEn)</td>
+                            <td class="text-end">
+                                <a asp-action="Correo" asp-route-id="@n.Id" class="btn btn-sm btn-outline-primary" title="Descargar @n.RutaArchivo">
+                                    <i class="bi bi-download me-1"></i>.eml
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

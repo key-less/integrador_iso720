@@ -97,6 +97,14 @@
                     <i class="bi bi-graph-up me-2"></i>Reportes
                 </a>
 
+                @* Mensajería (Parte 3): mismo criterio que el controlador, política AdminOnly (rol Administrador). *@
+                @if (User.IsInRole(RolesSistema.Administrador))
+                {
+                    <a asp-controller="Mensajeria" asp-action="Index" class="list-group-item list-group-item-action bg-transparent text-white @(controladorActual == "Mensajeria" ? "active-menu" : null)">
+                        <i class="bi bi-broadcast me-2"></i>Mensajería
+                    </a>
+                }
+
                 @if (User.TienePermiso(Permisos.UsuariosGestionar))
                 {
                     var adminAbierto = controladorActual is "Usuarios" or "Permisos" || seccionProximamente == "Administración";

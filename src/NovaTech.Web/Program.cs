@@ -5,12 +5,15 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using NovaTech.Application.Ecf;
 using NovaTech.Application.Interfaces;
+using NovaTech.Application.Mensajeria;
 using NovaTech.Application.Options;
 using NovaTech.Application.Seed;
 using NovaTech.Application.Services;
 using NovaTech.Domain.Abstractions;
 using NovaTech.Domain.Constants;
 using NovaTech.Infrastructure.Data;
+using NovaTech.Mensajeria;
+using NovaTech.Mensajeria.RabbitMq;
 using NovaTech.Web.Security;
 using NovaTech.Web.Validacion;
 
@@ -84,6 +87,21 @@ builder.Services.AddSingleton<IExportadorReportes, ExportadorReportes>();
 builder.Services.AddScoped<IPasswordHasher, PasswordHasher>();
 builder.Services.AddScoped<AdminSeeder>();
 builder.Services.AddScoped<DatosDemoSeeder>();
+
+// ── Mensajería (Parte 3) ──
+// Outbox transaccional: EmisionService graba VentaRealizada en MensajesSalida dentro de la transacción de emisión y
+// PublicadorOutbox la publica en RabbitMQ con publisher confirms. Con Mensajeria:Habilitada = false (valor por
+// defecto y el de Testing) el publicador no arranca y los eventos esperan en el outbox sin perderse.
+builder.Services.Configure<MensajeriaOptions>(builder.Configuration.GetSection(MensajeriaOptions.Seccion));
+var opcionesRabbit = builder.Configuration.GetSection(RabbitMqOptions.Seccion).Get<RabbitMqOptions>() ?? new RabbitMqOptions();
+builder.Services.AddSingleton(opcionesRabbit);
+// La conexión se abre la primera vez que se publica, no al arrancar: la Web inicia aunque RabbitMQ esté apagado.
+builder.Services.AddSingleton<IConexionBroker>(_ => new ConexionRabbitMq(opcionesRabbit, "NovaTech.Web"));
+builder.Services.AddSingleton<IPublicadorMensajes, PublicadorRabbitMq>();
+builder.Services.AddScoped<IBandejaSalida, BandejaSalida>();
+builder.Services.AddScoped<ProcesadorOutbox>();
+builder.Services.AddScoped<IMonitorMensajeriaService, MonitorMensajeriaService>();
+builder.Services.AddHostedService<PublicadorOutbox>();
 
 var app = builder.Build();
 

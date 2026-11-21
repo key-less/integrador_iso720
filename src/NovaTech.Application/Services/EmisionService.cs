@@ -5,12 +5,14 @@ using Microsoft.Extensions.Options;
 using NovaTech.Application.DTOs;
 using NovaTech.Application.Ecf;
 using NovaTech.Application.Interfaces;
+using NovaTech.Application.Mensajeria;
 using NovaTech.Application.Options;
 using NovaTech.Application.Validation;
 using NovaTech.Domain.Abstractions;
 using NovaTech.Domain.Entities;
 using NovaTech.Domain.Enums;
 using NovaTech.Infrastructure.Data;
+using NovaTech.Mensajeria.Eventos;
 
 namespace NovaTech.Application.Services;
 
@@ -30,10 +32,15 @@ public class EmisionService : IEmisionService
     private readonly EcfOptions _ecf;
     private readonly FirmadorXml _firmador;
     private readonly IEmisorEcf _emisor;
+    private readonly IBandejaSalida? _bandejaSalida;
 
+    /// <param name="bandejaSalida">Outbox de eventos (Parte 3). Es opcional a propósito: la Web siempre lo registra,
+    /// pero la semilla de datos históricos y las pruebas que no lo necesitan crean el servicio sin él, y en ese
+    /// caso no se publica <see cref="VentaRealizada"/>.</param>
     public EmisionService(ApplicationDbContext context, IUsuarioActual usuario, IOptions<FacturacionOptions> facturacion,
-        IOptions<EcfOptions> ecf, FirmadorXml firmador, IEmisorEcf emisor)
+        IOptions<EcfOptions> ecf, FirmadorXml firmador, IEmisorEcf emisor, IBandejaSalida? bandejaSalida = null)
     {
+        _bandejaSalida = bandejaSalida;
         _context = context;
         _usuario = usuario;
         _facturacion = facturacion.Value;
@@ -223,6 +230,11 @@ public class EmisionService : IEmisionService
 
         _context.RegistrosAuditoria.Add(AuditoriaService.Crear(_usuario, "VentaRegistrada", nameof(Venta), venta.NumeroVenta,
             $"Factura {factura.NumeroFactura} ({factura.NCF}), cliente {cliente.NombreCompleto}, {venta.Detalles.Count} línea(s), total {venta.TotalGeneral:N2}, {venta.MetodoPago}."));
+
+        // Outbox (Parte 3): el evento se graba con este mismo SaveChanges, dentro de la transacción de emisión;
+        // si la emisión se revierte, el evento desaparece con ella.
+        _bandejaSalida?.Agregar(new VentaRealizada(Guid.NewGuid(), ahora, venta.Id, cliente.Id, ahora, venta.TotalGeneral,
+            venta.NumeroVenta, factura.NumeroFactura, factura.NCF, venta.MetodoPago.ToString(), venta.UsuarioId));
 
         await _context.SaveChangesAsync();
 

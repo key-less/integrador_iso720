@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Contratos de eventos, topología y transporte RabbitMQ. No depende de Web ni de EF: lo referencian
+       Application (outbox) y el Worker (consumidor), y así ambos lados comparten exactamente los mismos nombres. -->
+  <ItemGroup>
+    <PackageReference Include="RabbitMQ.Client" />
+  </ItemGroup>
+
+</Project>

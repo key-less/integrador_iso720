@@ -1,0 +1,31 @@
+# Broker de mensajería de NovaTech (Parte 3). Solo para desarrollo y la demo académica.
+#   docker compose up -d        levanta RabbitMQ (AMQP en 5672, consola web en http://localhost:15672)
+#   docker compose down         lo detiene (los mensajes persisten en el volumen)
+#   docker compose down -v      lo detiene y borra el volumen (colas vacías y topología desde cero)
+# Las credenciales novatech/novatech son de desarrollo: fuera de este equipo se configuran por secreto.
+name: novatech
+
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: novatech-rabbitmq
+    hostname: novatech-rabbitmq   # RabbitMQ guarda sus datos por nombre de nodo; fijo, el volumen se reutiliza.
+    ports:
+      - "5672:5672"     # AMQP: la Web (productor) y el Worker (consumidor)
+      - "15672:15672"   # Consola de administración
+    environment:
+      RABBITMQ_DEFAULT_USER: novatech
+      RABBITMQ_DEFAULT_PASS: novatech
+      RABBITMQ_DEFAULT_VHOST: /
+    volumes:
+      - rabbitmq-datos:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  rabbitmq-datos:

@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\NovaTech.Domain\NovaTech.Domain.csproj" />
     <ProjectReference Include="..\NovaTech.Infrastructure\NovaTech.Infrastructure.csproj" />
+    <ProjectReference Include="..\NovaTech.Mensajeria\NovaTech.Mensajeria.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,68 @@
+using System.Text.Json;
+using NovaTech.Mensajeria.Eventos;
+
+namespace NovaTech.Mensajeria;
+
+/// <summary>El contenido del mensaje no se puede interpretar (JSON roto, campos faltantes o tipo equivocado).</summary>
+/// <remarks>Es un error permanente: reintentar no lo arregla, así que el mensaje va directo a la DLQ.</remarks>
+public sealed class EventoInvalidoException : Exception
+{
+    public EventoInvalidoException(string mensaje, Exception? causa = null) : base(mensaje, causa) { }
+}
+
+/// <summary>
+/// Serialización única de los eventos: JSON camelCase con las fechas en ISO 8601, igual para quien publica y para quien consume.
+/// </summary>
+public static class SerializadorEventos
+{
+    public static readonly JsonSerializerOptions Opciones = new(JsonSerializerDefaults.Web)
+    {
+        // Un número que llega como texto ("total": "11800") es un error del productor, no algo que se adivina.
+        NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict
+    };
+
+    /// <summary>Serializa con el tipo concreto del evento (no con la interfaz, que perdería sus campos).</summary>
+    public static string SerializarTexto(IEventoIntegracion evento) => JsonSerializer.Serialize(evento, evento.GetType(), Opciones);
+
+    public static VentaRealizada DeserializarVentaRealizada(ReadOnlySpan<byte> cuerpo)
+    {
+        VentaRealizada? evento;
+        try
+        {
+            using var documento = JsonDocument.Parse(cuerpo.ToArray());
+            if (documento.RootElement.ValueKind != JsonValueKind.Object) throw new EventoInvalidoException("El mensaje no es un objeto JSON.");
+
+            if (documento.RootElement.TryGetProperty("tipo", out var tipo) && tipo.ValueKind == JsonValueKind.String
+                && tipo.GetString() != VentaRealizada.NombreTipo)
+            {
+                throw new EventoInvalidoException($"Se esperaba un evento {VentaRealizada.NombreTipo} y llegó {tipo.GetString()}.");
+            }
+
+            evento = documento.RootElement.Deserialize<VentaRealizada>(Opciones);
+        }
+        catch (JsonException e)
+        {
+            throw new EventoInvalidoException($"El mensaje no es un JSON válido de {VentaRealizada.NombreTipo}: {e.Message}", e);
+        }
+
+        if (evento is null) throw new EventoInvalidoException("El mensaje está vacío.");
+        Validar(evento);
+        return evento;
+    }
+
+    /// <summary>Un campo ausente en el JSON llega con su valor por defecto; aquí se distingue de un dato real.</summary>
+    private static void Validar(VentaRealizada evento)
+    {
+        var faltantes = new List<string>();
+        if (evento.EventoId == Guid.Empty) faltantes.Add("eventoId");
+        if (evento.VentaId <= 0) faltantes.Add("ventaId");
+        if (evento.ClienteId <= 0) faltantes.Add("clienteId");
+        if (evento.Fecha == default) faltantes.Add("fecha");
+        if (evento.Total < 0) faltantes.Add("total (negativo)");
+
+        if (faltantes.Count > 0)
+        {
+            throw new EventoInvalidoException($"Al evento {VentaRealizada.NombreTipo} le faltan campos o tienen valores inválidos: {string.Join(", ", faltantes)}.");
+        }
+    }
+}
