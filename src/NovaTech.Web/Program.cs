@@ -11,6 +11,7 @@ using NovaTech.Application.Services;
 using NovaTech.Domain.Abstractions;
 using NovaTech.Domain.Constants;
 using NovaTech.Infrastructure.Data;
+using NovaTech.Web.Api;
 using NovaTech.Web.Security;
 using NovaTech.Web.Validacion;
 
@@ -85,6 +86,12 @@ builder.Services.AddScoped<IPasswordHasher, PasswordHasher>();
 builder.Services.AddScoped<AdminSeeder>();
 builder.Services.AddScoped<DatosDemoSeeder>();
 
+// ── API REST (Parte 3) ──
+// JWT Bearer (solo /api; la cookie sigue siendo el esquema por defecto), CORS "Spa", rate limiting del login,
+// ProblemDetails en español y Swagger. Todo el detalle vive en NovaTech.Web/Api/ConfiguracionApi.cs.
+builder.Services.AgregarApiRest(builder.Configuration);
+// ── fin API REST (Parte 3) ──
+
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
@@ -113,10 +120,21 @@ else
 app.UseMiddleware<EncabezadosSeguridadMiddleware>();
 app.UseStatusCodePagesWithReExecute("/Home/Error/{0}");
 
+// ── API REST (Parte 3) ── /api: errores en JSON (nunca la página HTML) y HTTPS obligatorio, sin redirección.
+app.UsarProteccionApi();
+
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
+// ── API REST (Parte 3) ── Swagger UI solo en Development y Testing; va antes de la autorización para ser público.
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing")) app.UsarDocumentacionApi();
+
 app.UseRouting();
+
+// ── API REST (Parte 3) ── CORS entre UseRouting y UseAuthentication (las preflight no llevan token);
+// el rate limiter después de UseRouting porque la política se declara por endpoint (POST /api/auth/token).
+app.UseCors();
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -124,6 +142,9 @@ app.UseAuthorization();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
+
+// ── API REST (Parte 3) ── cualquier /api sin endpoint responde 404 en JSON, no un 302 al login.
+app.MapearFallbackApi();
 
 app.Run();
 
