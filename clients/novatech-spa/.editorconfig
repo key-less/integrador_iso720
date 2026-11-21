@@ -1,0 +1,4 @@
+# Hereda la configuración de la raíz del repositorio; el código del cliente web usa 2 espacios,
+# la convención habitual del ecosistema TypeScript/React.
+[*.{ts,tsx,js,css,html}]
+indent_size = 2

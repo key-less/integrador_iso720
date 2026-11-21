@@ -1,0 +1,81 @@
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { PERMISOS, useAuth } from '../auth/AuthContext';
+import { API_URL } from '../config';
+import { useCarrito } from '../ventas/CarritoContext';
+
+export function Marca({ claro = false }: { claro?: boolean }) {
+  return (
+    <span className={`marca${claro ? ' marca--clara' : ''}`}>
+      <svg className="marca__logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <rect width="32" height="32" rx="7" fill="currentColor" />
+        <path d="M9 23V9h2.6l7.2 9.6V9H21v14h-2.6l-7.2-9.6V23z" fill="var(--marca-letra)" />
+        <circle cx="24.5" cy="8" r="2.5" fill="var(--nt-acento)" />
+      </svg>
+      <span className="marca__nombre">NovaTech</span>
+      <span className="marca__producto">Ventas</span>
+    </span>
+  );
+}
+
+/** Estructura común: cabecera con la marca y la navegación, contenido y pie. */
+export function Layout() {
+  const { usuario, cerrarSesion, tienePermiso } = useAuth();
+  const { carrito } = useCarrito();
+  const navegar = useNavigate();
+  const articulos = carrito.lineas.reduce((n, l) => n + l.cantidad, 0);
+  const puedeVender = tienePermiso(PERMISOS.ventasCrear, PERMISOS.facturacionEmitir);
+
+  return (
+    <div className="app">
+      <a className="saltar" href="#contenido">
+        Saltar al contenido
+      </a>
+      <header className="cabecera">
+        <div className="cabecera__interior">
+          <NavLink to="/catalogo" className="cabecera__marca" aria-label="NovaTech Ventas, ir al catálogo">
+            <Marca claro />
+          </NavLink>
+          <nav className="navegacion" aria-label="Principal">
+            <NavLink to="/catalogo">Catálogo</NavLink>
+            {puedeVender && (
+              <NavLink to="/ventas/nueva">
+                Nueva venta
+                {articulos > 0 && (
+                  <span className="navegacion__contador" aria-label={`${articulos} artículos en el carrito`}>
+                    {articulos}
+                  </span>
+                )}
+              </NavLink>
+            )}
+            {tienePermiso(PERMISOS.facturacionVer) && <NavLink to="/facturas">Facturas</NavLink>}
+          </nav>
+          {usuario && (
+            <div className="cabecera__usuario">
+              <span className="cabecera__nombre">
+                {usuario.nombre}
+                <span className="cabecera__rol">{usuario.rol}</span>
+              </span>
+              <button
+                type="button"
+                className="boton boton--fantasma"
+                onClick={() => {
+                  cerrarSesion();
+                  navegar('/login', { replace: true });
+                }}
+              >
+                Cerrar sesión
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
+      <main id="contenido" className="contenido" tabIndex={-1}>
+        <Outlet />
+      </main>
+      <footer className="pie">
+        <span>NovaTech · Cliente web de ventas y facturación electrónica</span>
+        <span className="texto-tenue">API: {API_URL}</span>
+      </footer>
+    </div>
+  );
+}

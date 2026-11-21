@@ -1,0 +1,19 @@
+# Dependencias y salida de compilación
+node_modules/
+dist/
+coverage/
+
+# Configuración local (la plantilla versionada es .env.example)
+.env
+.env.local
+.env.*.local
+# El .gitignore de la raíz ignora `.env.*`; la plantilla sí se versiona.
+!.env.example
+
+# Certificados exportados con dotnet dev-certs (nunca se versionan)
+certs/
+
+# Editores y sistema
+*.log
+.vite/
+.DS_Store

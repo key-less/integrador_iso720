@@ -1,0 +1,37 @@
+/**
+ * Configuración del cliente. `VITE_API_URL` se fija al compilar (archivo .env.local o variable de entorno);
+ * por defecto apunta al perfil https de NovaTech.Web.
+ */
+export const API_URL: string = import.meta.env.VITE_API_URL?.trim() || 'https://localhost:7180';
+
+/**
+ * Tasa de ITBIS que se usa SOLO para mostrar un total de referencia en el carrito.
+ * El total oficial lo calcula el servidor con su configuración (`Facturacion:TasaItbis`).
+ */
+export const TASA_ITBIS_REFERENCIA = 0.18;
+
+/** Mismo límite que `VentaCreateViewModel.MaximoDiasCredito` en el servidor. */
+export const MAXIMO_DIAS_CREDITO = 120;
+
+/** Mismo límite que `VentaCreateViewModel.MaximoLineas`. */
+export const MAXIMO_LINEAS = 50;
+
+/** Mismo rango que `VentaLineaViewModel.Cantidad`. */
+export const MAXIMA_CANTIDAD = 9999;
+
+/**
+ * Descuento máximo por rol, copiado de `PoliticaVentas.DescuentoMaximoPorcentaje` solo como ayuda visual.
+ * El servidor es quien decide (responde 422 `DescuentoNoPermitido` si se excede).
+ */
+export function descuentoMaximoPorRol(rol: string | undefined): number {
+  switch (rol) {
+    case 'Administrador':
+      return 30;
+    case 'Supervisor':
+      return 20;
+    case 'Vendedor':
+      return 10;
+    default:
+      return 0;
+  }
+}
