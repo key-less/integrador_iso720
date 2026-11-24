@@ -17,7 +17,6 @@ namespace NovaTech.Web.Api.Controllers;
 /// </list>
 /// </summary>
 [ApiController]
-[Produces("application/json")]
 [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 [IgnoreAntiforgeryToken]
 [EnableCors(ConfiguracionApi.PoliticaCors)]
