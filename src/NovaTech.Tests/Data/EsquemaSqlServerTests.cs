@@ -62,7 +62,7 @@ public class EsquemaSqlServerTests
     {
         var claves = Entidad(typeof(Secuencia)).GetSeedData().Select(d => (string)d[nameof(Secuencia.Clave)]!);
 
-        claves.Should().BeEquivalentTo(["E31", "E32", "E34", "P", "V", "F", "NC"]);
+        claves.Should().BeEquivalentTo(["E31", "E32", "E34", "P", "V", "F", "NC", "REC"]);
     }
 
     [Fact]
