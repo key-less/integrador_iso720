@@ -14,7 +14,7 @@ export function ProductoDetalle() {
   const { id } = useParams();
   const productoId = Number(id);
   const { http, tienePermiso } = useAuth();
-  const { carrito, despachar } = useCarrito();
+  const { carrito, despachar, incierto } = useCarrito();
   const [cantidad, setCantidad] = useState(1);
   const [agregado, setAgregado] = useState<number | null>(null);
   const puedeVender = tienePermiso(PERMISOS.ventasCrear, PERMISOS.facturacionEmitir);
@@ -94,7 +94,7 @@ export function ProductoDetalle() {
                   />
                   {yaEnCarrito > 0 && <p className="campo__ayuda">Ya tiene {yaEnCarrito} en el carrito.</p>}
                 </div>
-                <button type="submit" className="boton boton--primario boton--bloque" disabled={!p.activo || disponible <= 0}>
+                <button type="submit" className="boton boton--primario boton--bloque" disabled={!p.activo || disponible <= 0 || incierto !== null}>
                   Agregar al carrito
                 </button>
               </form>

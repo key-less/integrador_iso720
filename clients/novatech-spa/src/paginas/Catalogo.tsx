@@ -21,7 +21,7 @@ export function EstadoExistencia({ producto }: { producto: ProductoApi }) {
 
 export function Catalogo() {
   const { http, tienePermiso } = useAuth();
-  const { carrito, despachar } = useCarrito();
+  const { carrito, despachar, incierto } = useCarrito();
   const [busqueda, setBusqueda] = useState('');
   const [soloConStock, setSoloConStock] = useState(false);
   const [pagina, setPagina] = useState(1);
@@ -124,7 +124,8 @@ export function Catalogo() {
                           <button
                             type="button"
                             className="boton boton--secundario boton--chico"
-                            disabled={agotado}
+                            disabled={agotado || incierto !== null}
+                            title={incierto ? 'Hay una venta con resultado incierto: resuélvala en Nueva venta.' : undefined}
                             onClick={() => despachar({ tipo: 'agregar', producto: p })}
                             aria-label={`Agregar ${p.nombre} al carrito`}
                           >

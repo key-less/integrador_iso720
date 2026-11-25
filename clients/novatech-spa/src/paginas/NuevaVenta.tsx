@@ -12,7 +12,6 @@ import { TEXTO_METODO_PAGO, TEXTO_TIPO_COMPROBANTE, TEXTO_TIPO_DOCUMENTO, format
 import { useCarga, useRetardo } from '../hooks';
 import { avisosCredito, avisosLineas, calcularLinea, calcularTotales, cantidadMaxima, lineasSolicitud } from '../ventas/carrito';
 import { useCarrito } from '../ventas/CarritoContext';
-import { IntentoVenta } from '../ventas/intentoVenta';
 
 const METODOS: MetodoPago[] = ['Efectivo', 'Tarjeta', 'Transferencia', 'Credito'];
 
@@ -174,11 +173,10 @@ function AgregarProducto() {
 
 export function NuevaVenta() {
   const { http, usuario, tienePermiso } = useAuth();
-  const { carrito, despachar, registrarFactura } = useCarrito();
+  const { carrito, despachar, registrarFactura, intento, incierto, marcarIncierto } = useCarrito();
   const navegar = useNavigate();
-  const intento = useRef(new IntentoVenta());
   const enviandoRef = useRef(false);
-  const [envio, setEnvio] = useState<Envio>({ fase: intento.current.incierto ? 'incierto' : 'inactivo' } as Envio);
+  const [envio, setEnvio] = useState<Envio>(incierto ? { fase: 'incierto', error: incierto.error } : { fase: 'inactivo' });
   const [buscandoCliente, setBuscandoCliente] = useState(carrito.cliente === null);
   const avisoRef = useRef<HTMLDivElement>(null);
 
@@ -197,7 +195,7 @@ export function NuevaVenta() {
     if (!carrito.cliente || carrito.lineas.length === 0 || enviandoRef.current) return;
     // Doble protección contra el doble clic: el botón se deshabilita y, además, la ref corta envíos simultáneos.
     enviandoRef.current = true;
-    const claveOperacion = intento.current.claveParaEnvio();
+    const claveOperacion = intento.claveParaEnvio();
     setEnvio({ fase: 'enviando' });
     try {
       const venta = await crearVenta(http, {
@@ -207,7 +205,8 @@ export function NuevaVenta() {
         diasCredito: carrito.metodoPago === 'Credito' ? carrito.diasCredito : undefined,
         lineas: lineasSolicitud(carrito.lineas),
       });
-      intento.current.registrar('exito');
+      intento.registrar('exito');
+      marcarIncierto(null);
       registrarFactura({
         facturaId: venta.facturaId,
         numeroFactura: venta.numeroFactura,
@@ -220,7 +219,8 @@ export function NuevaVenta() {
       navegar(`/facturas/${venta.facturaId}`, { state: estado });
     } catch (error) {
       const definitivo = error instanceof ApiError && error.status < 500;
-      intento.current.registrar(definitivo ? 'rechazo' : 'incierto');
+      intento.registrar(definitivo ? 'rechazo' : 'incierto');
+      marcarIncierto(definitivo ? null : { error });
       setEnvio(definitivo ? { fase: 'rechazado', error } : { fase: 'incierto', error });
     } finally {
       enviandoRef.current = false;
@@ -228,7 +228,8 @@ export function NuevaVenta() {
   }
 
   function descartarIntento() {
-    intento.current.descartar();
+    intento.descartar();
+    marcarIncierto(null);
     setEnvio({ fase: 'inactivo' });
   }
 

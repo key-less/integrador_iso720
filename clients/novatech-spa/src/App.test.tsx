@@ -192,6 +192,47 @@ describe('nueva venta', () => {
     });
   });
 
+  it('si el resultado quedó incierto y se sale de la pantalla, al volver el reintento conserva la misma claveOperacion', async () => {
+    let intentos = 0;
+    const api = crearApiFalsa({
+      ...manejadoresBase(),
+      'POST /api/ventas': () => {
+        intentos += 1;
+        if (intentos === 1) throw new TypeError('Failed to fetch');
+        return json(
+          {
+            ventaId: 10,
+            numeroVenta: 'VEN-000010',
+            facturaId: 42,
+            numeroFactura: 'FAC-000042',
+            encf: 'E310000000042',
+            total: 1180,
+            estadoDgii: 'Aceptado',
+            esReintento: true,
+            mensaje: 'La venta ya estaba registrada.',
+          },
+          200,
+        );
+      },
+    });
+    const usuario = await armarVenta(api);
+    await usuario.click(screen.getByRole('button', { name: 'Emitir factura' }));
+    expect(await screen.findByText('No sabemos si la venta se registró.')).toBeInTheDocument();
+
+    // Se va al catálogo y se vuelve: el intento incierto no puede olvidarse.
+    await usuario.click(screen.getByRole('link', { name: 'Catálogo' }));
+    await screen.findByRole('heading', { name: /Cat/ });
+    await usuario.click(screen.getByRole('link', { name: /Nueva venta/ }));
+
+    expect(await screen.findByText('No sabemos si la venta se registró.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Emitir factura' })).toBeDisabled();
+    await usuario.click(screen.getByRole('button', { name: 'Reintentar envío' }));
+    expect(await screen.findByRole('heading', { name: 'Factura FAC-000042' })).toBeInTheDocument();
+
+    const [primera, segunda] = ventasEnviadas(api.solicitudes);
+    expect(segunda!.claveOperacion).toBe(primera!.claveOperacion);
+  });
+
   it('un 422 se explica en lenguaje de negocio, deja corregir la venta y el reenvío usa otra clave', async () => {
     let intentos = 0;
     const api = crearApiFalsa({

@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useMemo, useReducer, useState, type Dispatch, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useReducer, useRef, useState, type Dispatch, type ReactNode } from 'react';
 import { CARRITO_VACIO, reducirCarrito, type AccionCarrito, type EstadoCarrito } from './carrito';
+import { IntentoVenta } from './intentoVenta';
 
 export interface FacturaReciente {
   facturaId: number;
@@ -15,6 +16,14 @@ interface ValorCarrito {
   /** Facturas emitidas en esta sesión, para volver a ellas (la API no tiene listado de facturas). */
   recientes: FacturaReciente[];
   registrarFactura(f: FacturaReciente): void;
+  /**
+   * Intento de venta en curso. Vive aquí y no en la pantalla: si el resultado quedó incierto y el usuario
+   * navega a otra pantalla, al volver el reintento debe usar la MISMA `claveOperacion`.
+   */
+  intento: IntentoVenta;
+  /** Error del último envío incierto (null si no hay uno pendiente). Mientras exista, el carrito no se edita. */
+  incierto: { error: unknown } | null;
+  marcarIncierto(estado: { error: unknown } | null): void;
 }
 
 const CarritoContexto = createContext<ValorCarrito | null>(null);
@@ -25,14 +34,27 @@ const CarritoContexto = createContext<ValorCarrito | null>(null);
  * sesión desaparece y otro usuario no hereda el carrito.
  */
 export function CarritoProvider({ children }: { children: ReactNode }) {
-  const [carrito, despachar] = useReducer(reducirCarrito, CARRITO_VACIO);
+  const [carrito, despacharSinFiltro] = useReducer(reducirCarrito, CARRITO_VACIO);
+  const intento = useRef(new IntentoVenta()).current;
+  const [incierto, marcarIncierto] = useState<{ error: unknown } | null>(null);
+  // Con un envío incierto el carrito queda congelado: el reintento tiene que ser exactamente la misma operación.
+  const despachar = useCallback<Dispatch<AccionCarrito>>(
+    (accion) => {
+      if (intento.incierto) return;
+      despacharSinFiltro(accion);
+    },
+    [intento],
+  );
   const [recientes, setRecientes] = useState<FacturaReciente[]>([]);
 
   const registrarFactura = useCallback((f: FacturaReciente) => {
     setRecientes((actuales) => [f, ...actuales.filter((r) => r.facturaId !== f.facturaId)].slice(0, 10));
   }, []);
 
-  const valor = useMemo(() => ({ carrito, despachar, recientes, registrarFactura }), [carrito, recientes, registrarFactura]);
+  const valor = useMemo(
+    () => ({ carrito, despachar, recientes, registrarFactura, intento, incierto, marcarIncierto }),
+    [carrito, despachar, recientes, registrarFactura, intento, incierto],
+  );
   return <CarritoContexto.Provider value={valor}>{children}</CarritoContexto.Provider>;
 }
 
