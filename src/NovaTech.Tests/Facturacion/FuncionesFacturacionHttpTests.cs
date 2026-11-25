@@ -224,4 +224,27 @@ public class FuncionesFacturacionHttpTests : IClassFixture<NovaTechWebFactory>
             respuesta.Headers.Location!.OriginalString.Should().Contain("AccessDenied", ruta);
         }
     }
+
+    [Fact]
+    public async Task TC148_EstadoDeCuenta_MuestraLaFechaLocalDelMovimiento_SinConvertirlaDosVeces()
+    {
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
+        var (clienteId, productoId) = await SembrarAsync("edc2");
+        var (facturaId, _) = await FacturarACreditoAsync(cliente, clienteId, productoId);
+        // 01:30 hora dominicana de hace 15 días (05:30 UTC): con una doble conversión se vería como el día anterior a las 21:30.
+        var dia = NovaTech.Application.Services.HoraDominicana.Hoy().AddDays(-15);
+        var emisionUtc = dia.AddHours(1.5) - NovaTech.Application.Services.HoraDominicana.Desfase;
+        await _factory.EnContextoAsync(async c =>
+        {
+            await c.Facturas.Where(f => f.Id == facturaId).ExecuteUpdateAsync(s => s.SetProperty(f => f.FechaEmision, emisionUtc));
+            return 0;
+        });
+        var desde = dia.AddDays(-5).ToString("yyyy-MM-dd");
+        var hasta = dia.AddDays(5).ToString("yyyy-MM-dd");
+
+        var html = await cliente.GetStringAsync($"/Facturacion/EstadoCuenta?clienteId={clienteId}&desde={desde}&hasta={hasta}");
+
+        html.Should().Contain($"<td>{dia:dd/MM/yyyy}</td>");
+        html.Should().NotContain($"<td>{dia.AddDays(-1):dd/MM/yyyy}</td>");
+    }
 }

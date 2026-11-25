@@ -90,7 +90,7 @@ else
                 @foreach (var m in Model.Movimientos)
                 {
                     <tr>
-                        <td>@HoraDominicana.DesdeUtc(m.Fecha).ToString("dd/MM/yyyy")</td>
+                        <td>@m.Fecha.ToString("dd/MM/yyyy")</td>
                         <td>@m.Tipo.Texto()</td>
                         <td>
                             @if (m.PagoId is { } pagoId)
