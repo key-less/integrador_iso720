@@ -8,6 +8,72 @@
 
 <h2 class="h3 mb-4 text-gray-800">Facturas Emitidas</h2>
 
+@{
+    var indicadores = (IndicadoresFacturacionDto)ViewBag.Indicadores;
+    string Dinero(decimal valor) => $"RD$ {valor:N2}";
+}
+<div class="row row-cols-2 row-cols-lg-5 g-3 mb-4">
+    <div class="col">
+        <div class="card shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small text-uppercase">Facturado en el mes</div>
+            <div class="h5 mb-0">@Dinero(indicadores.FacturadoNetoMes)</div>
+            <div class="small text-muted">@indicadores.FacturasMes factura(s)@(indicadores.NotasCreditoMes > 0 ? $"; NC {Dinero(indicadores.NotasCreditoMes)}" : null)</div>
+        </div></div>
+    </div>
+    <div class="col">
+        <div class="card shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small text-uppercase">Cobrado en el mes</div>
+            <div class="h5 mb-0">@Dinero(indicadores.CobradoMes)</div>
+            <div class="small text-muted">Recibos de ingreso del mes</div>
+        </div></div>
+    </div>
+    <div class="col">
+        <div class="card shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small text-uppercase">CxC abierta</div>
+            <div class="h5 mb-0">@Dinero(indicadores.CxcAbierta)</div>
+            <div class="small text-muted">Saldo pendiente de clientes</div>
+        </div></div>
+    </div>
+    <div class="col">
+        <div class="card shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small text-uppercase">CxC vencida</div>
+            <div class="h5 mb-0 text-danger">@Dinero(indicadores.CxcVencida)</div>
+            <div class="small text-muted">@(indicadores.PorcentajeVencido.ToString("P1")) de la cartera</div>
+        </div></div>
+    </div>
+    <div class="col">
+        <div class="card shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small text-uppercase">DSO</div>
+            <div class="h5 mb-0">@(indicadores.Dso is { } dso ? $"{dso:N1} días" : "—")</div>
+            <div class="small text-muted">Días promedio de cobro (@indicadores.DiasVentanaDso días)</div>
+        </div></div>
+    </div>
+</div>
+
+@if (indicadores.Morosos.Count > 0)
+{
+    <div class="card shadow mb-4">
+        <div class="card-header bg-light fw-bold">Clientes con mayor saldo vencido</div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0 align-middle">
+                <thead><tr><th>Cliente</th><th class="text-end">Saldo vencido</th><th class="text-end">Días máx.</th><th class="text-end">Facturas</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var m in indicadores.Morosos)
+                {
+                    <tr>
+                        <td>@m.Cliente</td>
+                        <td class="text-end">@Dinero(m.SaldoVencido)</td>
+                        <td class="text-end">@m.DiasMaximoAtraso</td>
+                        <td class="text-end">@m.Facturas</td>
+                        <td class="text-end"><a asp-action="EstadoCuenta" asp-route-clienteId="@m.ClienteId" class="btn btn-sm btn-outline-primary">Estado de cuenta</a></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
 <div class="card shadow mb-4">
     <div class="card-body">
         <form method="get" class="row g-2 mb-3">

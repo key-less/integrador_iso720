@@ -8,6 +8,17 @@
 
 <h2 class="h3 mb-4 text-gray-800">Cuentas por Cobrar</h2>
 
+@if (TempData["ReciboPagoId"] is int reciboPagoId)
+{
+    <div class="alert alert-success d-flex flex-wrap align-items-center gap-2 shadow-sm">
+        <i class="bi bi-check-circle-fill"></i>
+        <span>Cobro registrado.</span>
+        <a asp-action="Recibo" asp-route-id="@reciboPagoId" target="_blank" class="btn btn-sm btn-success">
+            <i class="bi bi-receipt me-1"></i> Imprimir recibo de ingreso
+        </a>
+    </div>
+}
+
 <div class="card shadow mb-4">
     <div class="card-body">
         <form method="get" class="row g-2 mb-3">
@@ -26,22 +37,38 @@
         </form>
         <div class="table-responsive">
             <table class="table table-hover align-middle">
-                <thead><tr><th>Factura</th><th>Cliente</th><th>Vence</th><th class="text-end">Original</th><th class="text-end">Saldo</th><th>Estado</th><th style="width:430px">Registrar pago</th></tr></thead>
+                <thead><tr><th>Factura</th><th>Cliente</th><th>Vence</th><th class="text-end">Original</th><th class="text-end">Saldo</th><th>Estado</th><th>Recibo</th><th style="width:430px">Registrar pago</th></tr></thead>
                 <tbody>
                 @foreach (var c in Model.Items)
                 {
                     <tr>
                         <td><a asp-action="Details" asp-route-id="@c.FacturaId">@c.NumeroFactura</a></td>
-                        <td>@c.Cliente</td>
+                        <td>
+                            @c.Cliente
+                            @if (c.ClienteId > 0)
+                            {
+                                <div class="small"><a asp-action="EstadoCuenta" asp-route-clienteId="@c.ClienteId">Estado de cuenta</a></div>
+                            }
+                        </td>
                         <td>@c.FechaVencimiento.ToString("dd/MM/yyyy")@(c.DiasVencida > 0 ? $" ({c.DiasVencida} d)" : "")</td>
                         <td class="text-end">@c.MontoOriginal.ToString("N2")</td>
                         <td class="text-end fw-bold">@c.SaldoPendiente.ToString("N2")</td>
                         <td><span class="badge @(c.EstadoCuenta == EstadoCuenta.Saldada ? "bg-success" : c.EstadoCuenta == EstadoCuenta.Vencida ? "bg-danger" : "bg-secondary")">@c.EstadoCuenta.Texto()</span></td>
                         <td>
+                            @if (c.UltimoPagoId is { } pagoId)
+                            {
+                                <a asp-action="Recibo" asp-route-id="@pagoId" target="_blank" class="btn btn-sm btn-outline-secondary" title="Último recibo de ingreso">
+                                    <i class="bi bi-receipt me-1"></i>@(c.UltimoRecibo ?? "Ver")
+                                </a>
+                            }
+                        </td>
+                        <td>
                             @if (c.SaldoPendiente > 0)
                             {
                                 <form asp-action="RegistrarPago" method="post" class="d-flex gap-1">
                                     <input type="hidden" name="CuentaId" value="@c.Id" />
+                                    @* Clave de idempotencia: se genera al dibujar el formulario, así un doble clic o un reenvío no cobra dos veces. *@
+                                    <input type="hidden" name="ClaveOperacion" value="@Guid.NewGuid()" />
                                     <input type="number" name="Monto" class="form-control form-control-sm" min="0.01" max="@c.SaldoPendiente.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.01" required placeholder="Monto" aria-label="Monto del pago" />
                                     <select name="MetodoPago" class="form-select form-select-sm" aria-label="Método de pago">
                                         <option value="@((int)MetodoPago.Efectivo)">Efectivo</option>
@@ -55,7 +82,7 @@
                         </td>
                     </tr>
                 }
-                @if (!Model.Items.Any()) { <tr><td colspan="7" class="text-center text-muted py-4">No hay cuentas por cobrar.</td></tr> }
+                @if (!Model.Items.Any()) { <tr><td colspan="8" class="text-center text-muted py-4">No hay cuentas por cobrar.</td></tr> }
                 </tbody>
             </table>
         </div>

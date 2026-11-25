@@ -19,6 +19,10 @@
         <div class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-primary" data-imprimir><i class="bi bi-printer me-1"></i> Imprimir</button>
             <a asp-action="Pdf" asp-route-id="@Model.Id" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1"></i> PDF</a>
+            @if (User.TienePermiso(Permisos.ClientesVer))
+            {
+                <a asp-action="EstadoCuenta" asp-route-clienteId="@Model.ClienteId" class="btn btn-outline-primary"><i class="bi bi-journal-text me-1"></i> Estado de cuenta</a>
+            }
             @if (c is not null && User.TienePermiso(Permisos.FacturacionEmitir))
             {
                 <a asp-action="Xml" asp-route-id="@Model.Id" class="btn btn-outline-secondary"><i class="bi bi-filetype-xml me-1"></i> XML firmado</a>
@@ -87,11 +91,25 @@
                 <div class="card-header bg-light fw-bold">Pagos recibidos</div>
                 <div class="table-responsive">
                     <table class="table table-sm mb-0 align-middle">
-                        <thead><tr><th>Fecha</th><th>Método</th><th>Referencia</th><th>Registró</th><th class="text-end">Monto</th></tr></thead>
+                        <thead><tr><th>Fecha</th><th>Método</th><th>Referencia</th><th>Registró</th><th class="text-end">Monto</th><th>Recibo</th></tr></thead>
                         <tbody>
                         @foreach (var p in Model.Pagos)
                         {
-                            <tr><td>@HoraDominicana.DesdeUtc(p.Fecha).ToString("dd/MM/yyyy HH:mm")</td><td>@p.MetodoPago.Texto()</td><td>@(p.Referencia ?? "-")</td><td>@p.Usuario</td><td class="text-end">@p.Monto.ToString("N2")</td></tr>
+                            <tr>
+                                <td>@HoraDominicana.DesdeUtc(p.Fecha).ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@p.MetodoPago.Texto()</td>
+                                <td>@(p.Referencia ?? "-")</td>
+                                <td>@p.Usuario</td>
+                                <td class="text-end">@p.Monto.ToString("N2")</td>
+                                <td>
+                                    @if (p.Id > 0)
+                                    {
+                                        <a asp-action="Recibo" asp-route-id="@p.Id" target="_blank" class="btn btn-sm btn-outline-secondary" title="Ver recibo de ingreso">
+                                            <i class="bi bi-receipt me-1"></i>@(p.NumeroRecibo ?? "Recibo")
+                                        </a>
+                                    }
+                                </td>
+                            </tr>
                         }
                         </tbody>
                     </table>
