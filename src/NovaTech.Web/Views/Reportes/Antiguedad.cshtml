@@ -1,0 +1,22 @@
+@model ReporteVistaModel
+@using NovaTech.Application.Interfaces
+@{
+    var f = (ReporteAntiguedadFiltro)Model.Filtro;
+    var clientes = (IReadOnlyList<OpcionCatalogo>)ViewBag.Clientes;
+}
+
+<h2 class="h3 mb-4 text-gray-800">Reporte: Antigüedad de saldos</h2>
+
+<form method="get" class="card shadow mb-4 d-print-none"><div class="card-body row g-2">
+    <div class="col-md-3"><label class="form-label small" for="FechaCorte">Fecha de corte</label><input type="date" class="form-control" id="FechaCorte" name="FechaCorte" value="@f.FechaCorte?.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-md-4"><label class="form-label small" for="ClienteId">Cliente</label>
+        <select class="form-select" id="ClienteId" name="ClienteId"><option value="">Todos</option>@foreach (var c in clientes) { <option value="@c.Id" selected="@(f.ClienteId == c.Id)">@c.Texto</option> }</select></div>
+    <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-1"></i>Generar</button></div>
+    <div class="text-danger small">@Html.ValidationSummary(true)@Html.ValidationMessage("FechaCorte")</div>
+</div></form>
+
+@if (Model.Reporte is { } reporte)
+{
+    <partial name="_ReporteExportar" />
+    <partial name="_Reporte" model="reporte" />
+}

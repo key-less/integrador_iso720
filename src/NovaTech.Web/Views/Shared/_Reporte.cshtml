@@ -18,6 +18,20 @@
         @if (!string.IsNullOrWhiteSpace(Model.Alcance)) { <div class="small text-danger fst-italic">Alcance: @Model.Alcance</div> }
     </div>
     <div class="card-body">
+        @if (Model.Resumen is { Count: > 0 } resumen)
+        {
+            <div class="row g-2 mb-3">
+                @foreach (var dato in resumen)
+                {
+                    <div class="col-6 col-md-3">
+                        <div class="border rounded p-2 h-100 bg-light">
+                            <div class="small text-muted text-uppercase">@dato.Etiqueta</div>
+                            <div class="fw-bold">@dato.Valor</div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
         @if (Model.TotalFilas == 0)
         {
             <p class="text-center text-muted py-4 mb-0">No hay datos para los filtros seleccionados.</p>
