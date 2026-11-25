@@ -1,0 +1,1628 @@
+{
+  "openapi": "3.0.4",
+  "info": {
+    "title": "NovaTech API",
+    "description": "API REST de NovaTech Solutions: catálogo, clientes, ventas con facturación electrónica (e-CF) y consulta de facturas.\n\n**Autenticación:** obtenga un token en `POST /api/auth/token` y envíelo como `Authorization: Bearer <token>` (botón *Authorize*). El token dura 30 minutos y deja de servir si el usuario se desactiva.\n\n**Errores:** todas las respuestas de error son `application/problem+json` (RFC 9457) con `title` y `detail` en español, `traceId` y, en los rechazos de negocio, `codigo` (por ejemplo `StockInsuficiente`).\n\n**Idempotencia:** `POST /api/ventas` exige una `claveOperacion` (UUID) por venta; si se repite, responde 200 con la venta ya registrada.",
+    "contact": {
+      "name": "NovaTech Solutions",
+      "email": "facturacion@novatech.com.do"
+    },
+    "version": "v1"
+  },
+  "paths": {
+    "/api/auth/token": {
+      "post": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Obtiene un token de acceso (JWT) con email y contraseña.",
+        "description": "Aplica las mismas reglas que el inicio de sesión de las pantallas: tras varios intentos fallidos la cuenta se\r\nbloquea unos minutos. La respuesta ante una cuenta bloqueada es la misma que ante una contraseña incorrecta,\r\npara no revelar qué cuentas existen. Además hay un límite de 5 solicitudes por minuto por dirección IP.\r\n            \r\n    POST /api/auth/token\r\n    { \"email\": \"admin@novatech.com\", \"password\": \"su-contraseña\" }",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudToken"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Token emitido. Envíelo como `Authorization: Bearer <accessToken>`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaToken"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaToken"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan el email o la contraseña, o el email no tiene formato válido.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales incorrectas, usuario inactivo o cuenta bloqueada temporalmente.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Se superaron las 5 solicitudes por minuto desde esta IP.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/clientes": {
+      "get": {
+        "tags": [
+          "Clientes"
+        ],
+        "summary": "Lista los clientes activos con su crédito disponible.",
+        "description": "Requiere el permiso `Clientes.Ver`.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Busca en el documento, el nombre, la razón social y el email.",
+            "schema": {
+              "maxLength": 100,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "description": "Página (empieza en 1).",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "tamanoPagina",
+            "in": "query",
+            "description": "Registros por página (1 a 50; por defecto 10).",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de clientes.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteApiPaginaApi"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteApiPaginaApi"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteApiPaginaApi"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Algún parámetro está fuera de rango.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin token, o el token está vencido, alterado o pertenece a un usuario desactivado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El token es válido, pero el rol del usuario no tiene el permiso requerido.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/clientes/{id}": {
+      "get": {
+        "tags": [
+          "Clientes"
+        ],
+        "summary": "Obtiene un cliente con su saldo pendiente, crédito disponible y si tiene cuentas vencidas.",
+        "description": "Requiere el permiso `Clientes.Ver`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del cliente.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El cliente.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteApi"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteApi"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe un cliente con ese identificador.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin token, o el token está vencido, alterado o pertenece a un usuario desactivado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El token es válido, pero el rol del usuario no tiene el permiso requerido.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/facturas/{id}": {
+      "get": {
+        "tags": [
+          "Facturas"
+        ],
+        "summary": "Obtiene una factura con sus líneas, comprobante electrónico, cobros y notas de crédito.",
+        "description": "Requiere el permiso `Facturacion.Ver`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la factura (el `facturaId` que devuelve `POST /api/ventas`).",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La factura.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacturaApi"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacturaApi"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacturaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe, o pertenece a otro vendedor.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin token, o el token está vencido, alterado o pertenece a un usuario desactivado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El token es válido, pero el rol del usuario no tiene el permiso requerido.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/facturas/{id}/pdf": {
+      "get": {
+        "tags": [
+          "Facturas"
+        ],
+        "summary": "Descarga la representación impresa de la factura (PDF tamaño carta con el código QR de la DGII).",
+        "description": "Requiere el permiso `Facturacion.Ver`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la factura.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El PDF.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe, o pertenece a otro vendedor.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin token, o el token está vencido, alterado o pertenece a un usuario desactivado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El token es válido, pero el rol del usuario no tiene el permiso requerido.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/productos": {
+      "get": {
+        "tags": [
+          "Productos"
+        ],
+        "summary": "Lista los productos activos, con búsqueda y paginación.",
+        "description": "Requiere el permiso `Productos.Ver`.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Busca en el nombre y la descripción; un SKU exacto también coincide.",
+            "schema": {
+              "maxLength": 100,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "categoriaId",
+            "in": "query",
+            "description": "Filtra por categoría.",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "soloConStock",
+            "in": "query",
+            "description": "Si es verdadero, solo los productos con existencia mayor a cero.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "description": "Página (empieza en 1).",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "tamanoPagina",
+            "in": "query",
+            "description": "Registros por página (1 a 50; por defecto 10).",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de productos.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductoApiPaginaApi"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductoApiPaginaApi"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductoApiPaginaApi"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Algún parámetro está fuera de rango.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin token, o el token está vencido, alterado o pertenece a un usuario desactivado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El token es válido, pero el rol del usuario no tiene el permiso requerido.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/productos/{id}": {
+      "get": {
+        "tags": [
+          "Productos"
+        ],
+        "summary": "Obtiene un producto por su identificador (incluye los descontinuados).",
+        "description": "Requiere el permiso `Productos.Ver`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del producto.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El producto.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductoApi"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductoApi"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductoApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe un producto con ese identificador.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin token, o el token está vencido, alterado o pertenece a un usuario desactivado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El token es válido, pero el rol del usuario no tiene el permiso requerido.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/ventas": {
+      "post": {
+        "tags": [
+          "Ventas"
+        ],
+        "summary": "Registra una venta y emite su factura electrónica (e-CF) en una sola transacción.",
+        "description": "Pasa por las mismas reglas de negocio que la pantalla de ventas: precios del catálogo, descuento máximo según el rol,\r\nexistencia, límite de crédito y cuentas vencidas, y numeración fiscal (e-NCF). Si algo falla no queda nada registrado.\r\n            \r\n**Idempotencia**: si la solicitud se repite con la misma `claveOperacion` (un reintento después de un corte de red,\r\npor ejemplo), no se crea otra factura: se responde **200** con la venta original y `esReintento = true`.\r\n            \r\n    POST /api/ventas\r\n    {\r\n      \"claveOperacion\": \"3f2b8c4e-9a1d-4e7b-b1c2-5d6e7f809a1b\",\r\n      \"clienteId\": 7,\r\n      \"metodoPago\": \"Credito\",\r\n      \"diasCredito\": 30,\r\n      \"lineas\": [ { \"productoId\": 12, \"cantidad\": 2, \"descuentoPorcentaje\": 0 } ]\r\n    }\n\nRequiere el permiso `Ventas.Crear` y `Facturacion.Emitir`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudVenta"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Venta registrada y facturada. `Location` apunta a `/api/facturas/{facturaId}`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaVenta"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaVenta"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaVenta"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Reintento: la venta ya existía con esa `claveOperacion` y no se duplicó.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaVenta"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaVenta"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaVenta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "La solicitud tiene errores de validación (campos faltantes, cantidades fuera de rango, productos repetidos).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de concurrencia (`codigo = Concurrencia`), o la clave ya la usó otra operación.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regla de negocio incumplida. `codigo` indica cuál: `StockInsuficiente`, `CreditoNoPermitido`,\r\n             `DescuentoNoPermitido`, `ClienteNoDisponible` o `ProductoNoDisponible`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "No se pudo firmar el comprobante (`codigo = ErrorEmision`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "El rango de e-NCF autorizado está agotado o vencido (`codigo = SecuenciaAgotada`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin token, o el token está vencido, alterado o pertenece a un usuario desactivado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El token es válido, pero el rol del usuario no tiene el permiso requerido.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ClienteApi": {
+        "required": [
+          "email",
+          "nombre",
+          "numeroDocumento",
+          "telefono"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "example": 7
+          },
+          "tipoDocumento": {
+            "$ref": "#/components/schemas/TipoDocumento"
+          },
+          "numeroDocumento": {
+            "type": "string",
+            "example": "131246753"
+          },
+          "nombre": {
+            "type": "string",
+            "example": "Distribuidora Caribe"
+          },
+          "razonSocial": {
+            "type": "string",
+            "nullable": true,
+            "example": "Distribuidora Caribe, SRL"
+          },
+          "email": {
+            "type": "string",
+            "example": "compras@caribe.com.do"
+          },
+          "telefono": {
+            "type": "string",
+            "example": "809-555-0110"
+          },
+          "direccion": {
+            "type": "string",
+            "nullable": true,
+            "example": "Av. Winston Churchill 1099, Santo Domingo"
+          },
+          "limiteCredito": {
+            "type": "number",
+            "format": "double",
+            "example": 250000
+          },
+          "saldoPendiente": {
+            "type": "number",
+            "description": "Suma de las cuentas por cobrar abiertas.",
+            "format": "double",
+            "example": 35400
+          },
+          "creditoDisponible": {
+            "type": "number",
+            "description": "Límite menos saldo pendiente (nunca negativo).",
+            "format": "double",
+            "example": 214600
+          },
+          "tieneCuentasVencidas": {
+            "type": "boolean",
+            "description": "Si es verdadero, la venta a crédito se rechaza hasta que se ponga al día.",
+            "example": false
+          },
+          "tipoComprobante": {
+            "$ref": "#/components/schemas/TipoEcf"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Cliente con su situación de crédito al momento de la consulta."
+      },
+      "ClienteApiPaginaApi": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClienteApi"
+            }
+          },
+          "pagina": {
+            "type": "integer",
+            "description": "Página devuelta (empieza en 1).",
+            "format": "int32",
+            "example": 1
+          },
+          "tamanoPagina": {
+            "type": "integer",
+            "format": "int32",
+            "example": 10
+          },
+          "totalPaginas": {
+            "type": "integer",
+            "format": "int32",
+            "example": 3
+          },
+          "totalRegistros": {
+            "type": "integer",
+            "format": "int32",
+            "example": 27
+          }
+        },
+        "additionalProperties": false,
+        "description": "Página de resultados."
+      },
+      "ClienteFacturaApi": {
+        "required": [
+          "documento",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "example": 7
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre fiscal (razón social si la tiene).",
+            "example": "Distribuidora Caribe, SRL"
+          },
+          "documento": {
+            "type": "string",
+            "example": "131246753"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Cliente facturado."
+      },
+      "ComprobanteApi": {
+        "required": [
+          "encf"
+        ],
+        "type": "object",
+        "properties": {
+          "encf": {
+            "type": "string",
+            "example": "E310000000040"
+          },
+          "estadoDgii": {
+            "$ref": "#/components/schemas/EstadoDgii"
+          },
+          "trackId": {
+            "type": "string",
+            "description": "Identificador de seguimiento devuelto por la DGII.",
+            "nullable": true
+          },
+          "codigoSeguridad": {
+            "type": "string",
+            "description": "Código de seguridad (primeros caracteres de la firma digital).",
+            "nullable": true,
+            "example": "A1b2C3"
+          },
+          "fechaFirma": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "urlConsulta": {
+            "type": "string",
+            "description": "URL de consulta del timbre en la DGII (la misma que codifica el QR).",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Comprobante fiscal electrónico (e-CF)."
+      },
+      "EstadoDgii": {
+        "enum": [
+          "PendienteEnvio",
+          "EnProceso",
+          "Aceptado",
+          "AceptadoCondicional",
+          "Rechazado"
+        ],
+        "type": "string"
+      },
+      "EstadoFactura": {
+        "enum": [
+          "Emitida",
+          "Pagada",
+          "Anulada"
+        ],
+        "type": "string"
+      },
+      "FacturaApi": {
+        "required": [
+          "cliente",
+          "lineas",
+          "notasCredito",
+          "numeroFactura",
+          "pagos",
+          "vendedor"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "example": 40
+          },
+          "numeroFactura": {
+            "type": "string",
+            "example": "FAC-2026-000040"
+          },
+          "encf": {
+            "type": "string",
+            "description": "e-NCF vigente de la factura.",
+            "nullable": true,
+            "example": "E310000000040"
+          },
+          "tipoComprobante": {
+            "$ref": "#/components/schemas/TipoEcf"
+          },
+          "fechaEmision": {
+            "type": "string",
+            "description": "Fecha y hora de emisión (hora local de República Dominicana).",
+            "format": "date-time"
+          },
+          "fechaVencimiento": {
+            "type": "string",
+            "description": "Fecha límite de pago; en ventas de contado coincide con la emisión.",
+            "format": "date-time"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoFactura"
+          },
+          "metodoPago": {
+            "$ref": "#/components/schemas/MetodoPago"
+          },
+          "cliente": {
+            "$ref": "#/components/schemas/ClienteFacturaApi"
+          },
+          "vendedor": {
+            "type": "string",
+            "example": "Vendedora Demo"
+          },
+          "lineas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineaFacturaApi"
+            }
+          },
+          "subTotal": {
+            "type": "number",
+            "description": "Suma de importes netos de las líneas, sin ITBIS.",
+            "format": "double",
+            "example": 17000
+          },
+          "descuentoTotal": {
+            "type": "number",
+            "format": "double",
+            "example": 0
+          },
+          "itbis": {
+            "type": "number",
+            "format": "double",
+            "example": 3060
+          },
+          "total": {
+            "type": "number",
+            "format": "double",
+            "example": 20060
+          },
+          "saldoPendiente": {
+            "type": "number",
+            "description": "Saldo por cobrar. Cero en ventas de contado o facturas saldadas.",
+            "format": "double",
+            "example": 20060
+          },
+          "comprobante": {
+            "$ref": "#/components/schemas/ComprobanteApi"
+          },
+          "pagos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PagoApi"
+            }
+          },
+          "notasCredito": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotaCreditoApi"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "description": "Factura electrónica con su comprobante, cobros y notas de crédito."
+      },
+      "LineaFacturaApi": {
+        "required": [
+          "producto",
+          "sku"
+        ],
+        "type": "object",
+        "properties": {
+          "producto": {
+            "type": "string",
+            "example": "Memoria RAM DDR5 32 GB"
+          },
+          "sku": {
+            "type": "string",
+            "example": "RAM-DDR5-32"
+          },
+          "cantidad": {
+            "type": "integer",
+            "format": "int32",
+            "example": 2
+          },
+          "precioUnitario": {
+            "type": "number",
+            "format": "double",
+            "example": 8500
+          },
+          "descuento": {
+            "type": "number",
+            "description": "Monto descontado en la línea.",
+            "format": "double",
+            "example": 0
+          },
+          "itbis": {
+            "type": "number",
+            "format": "double",
+            "example": 3060
+          },
+          "total": {
+            "type": "number",
+            "description": "Importe neto de la línea (cantidad por precio menos descuento), sin ITBIS.",
+            "format": "double",
+            "example": 17000
+          }
+        },
+        "additionalProperties": false,
+        "description": "Línea de la factura."
+      },
+      "LineaSolicitudVenta": {
+        "type": "object",
+        "properties": {
+          "productoId": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32",
+            "example": 12
+          },
+          "cantidad": {
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32",
+            "example": 2
+          },
+          "descuentoPorcentaje": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number",
+            "description": "Descuento de la línea en porcentaje. El máximo depende del rol del usuario.",
+            "format": "double",
+            "example": 0
+          }
+        },
+        "additionalProperties": false,
+        "description": "Línea de la venta."
+      },
+      "MetodoPago": {
+        "enum": [
+          "Efectivo",
+          "Tarjeta",
+          "Transferencia",
+          "Credito"
+        ],
+        "type": "string"
+      },
+      "NotaCreditoApi": {
+        "required": [
+          "motivo",
+          "numeroNota"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "example": 3
+          },
+          "numeroNota": {
+            "type": "string",
+            "example": "NC-2026-000003"
+          },
+          "encf": {
+            "type": "string",
+            "nullable": true,
+            "example": "E340000000003"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "monto": {
+            "type": "number",
+            "format": "double",
+            "example": 8500
+          },
+          "esTotal": {
+            "type": "boolean",
+            "description": "Verdadero si anuló la factura completa.",
+            "example": false
+          },
+          "motivo": {
+            "type": "string",
+            "example": "Devolución de una unidad defectuosa"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Nota de crédito emitida contra la factura."
+      },
+      "PagoApi": {
+        "type": "object",
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "monto": {
+            "type": "number",
+            "format": "double",
+            "example": 5000
+          },
+          "metodoPago": {
+            "$ref": "#/components/schemas/MetodoPago"
+          },
+          "referencia": {
+            "type": "string",
+            "nullable": true,
+            "example": "TRF-889120"
+          },
+          "usuario": {
+            "type": "string",
+            "description": "Usuario que registró el cobro.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Cobro aplicado a la factura."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "instance": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": { },
+        "example": {
+          "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+          "title": "Regla de negocio incumplida",
+          "status": 422,
+          "detail": "Existencia insuficiente de RAM-DDR5-32 - Memoria RAM DDR5 32 GB. La venta no fue registrada.",
+          "instance": "/api/ventas",
+          "codigo": "StockInsuficiente",
+          "traceId": "00-6f1c2b3a4d5e6f708192a3b4c5d6e7f8-1a2b3c4d5e6f7081-00"
+        }
+      },
+      "ProductoApi": {
+        "required": [
+          "categoria",
+          "nombre",
+          "sku"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "example": 12
+          },
+          "sku": {
+            "type": "string",
+            "description": "Código SKU.",
+            "example": "RAM-DDR5-32"
+          },
+          "nombre": {
+            "type": "string",
+            "example": "Memoria RAM DDR5 32 GB"
+          },
+          "descripcion": {
+            "type": "string",
+            "nullable": true,
+            "example": "Kit 2x16 GB 5600 MHz"
+          },
+          "categoria": {
+            "type": "string",
+            "example": "Componentes"
+          },
+          "precio": {
+            "type": "number",
+            "description": "Precio de venta sin ITBIS, en pesos dominicanos.",
+            "format": "double",
+            "example": 8500
+          },
+          "stock": {
+            "type": "integer",
+            "description": "Existencia disponible.",
+            "format": "int32",
+            "example": 14
+          },
+          "stockMinimo": {
+            "type": "integer",
+            "format": "int32",
+            "example": 5
+          },
+          "activo": {
+            "type": "boolean",
+            "description": "Falso si el producto fue descontinuado (solo aparece al consultarlo por id).",
+            "example": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Producto del catálogo. El costo no se expone: es un dato interno."
+      },
+      "ProductoApiPaginaApi": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductoApi"
+            }
+          },
+          "pagina": {
+            "type": "integer",
+            "description": "Página devuelta (empieza en 1).",
+            "format": "int32",
+            "example": 1
+          },
+          "tamanoPagina": {
+            "type": "integer",
+            "format": "int32",
+            "example": 10
+          },
+          "totalPaginas": {
+            "type": "integer",
+            "format": "int32",
+            "example": 3
+          },
+          "totalRegistros": {
+            "type": "integer",
+            "format": "int32",
+            "example": 27
+          }
+        },
+        "additionalProperties": false,
+        "description": "Página de resultados."
+      },
+      "RespuestaToken": {
+        "required": [
+          "accessToken",
+          "usuario"
+        ],
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "description": "JWT firmado (HS256). Se envía en el encabezado `Authorization: Bearer <token>`.",
+            "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          },
+          "tokenType": {
+            "type": "string",
+            "description": "Siempre `Bearer`.",
+            "example": "Bearer"
+          },
+          "expiraEn": {
+            "type": "integer",
+            "description": "Segundos de vida del token desde su emisión.",
+            "format": "int32",
+            "example": 1800
+          },
+          "usuario": {
+            "$ref": "#/components/schemas/UsuarioApi"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Token de acceso emitido."
+      },
+      "RespuestaVenta": {
+        "required": [
+          "mensaje",
+          "numeroFactura",
+          "numeroVenta"
+        ],
+        "type": "object",
+        "properties": {
+          "ventaId": {
+            "type": "integer",
+            "format": "int32",
+            "example": 42
+          },
+          "numeroVenta": {
+            "type": "string",
+            "example": "VEN-2026-000042"
+          },
+          "facturaId": {
+            "type": "integer",
+            "format": "int32",
+            "example": 40
+          },
+          "numeroFactura": {
+            "type": "string",
+            "example": "FAC-2026-000040"
+          },
+          "encf": {
+            "type": "string",
+            "description": "Número de comprobante fiscal electrónico.",
+            "nullable": true,
+            "example": "E310000000040"
+          },
+          "total": {
+            "type": "number",
+            "description": "Total con ITBIS.",
+            "format": "double",
+            "example": 20060
+          },
+          "estadoDgii": {
+            "$ref": "#/components/schemas/EstadoDgii"
+          },
+          "esReintento": {
+            "type": "boolean",
+            "description": "Verdadero si la venta ya existía con la misma `claveOperacion` y no se duplicó.",
+            "example": false
+          },
+          "mensaje": {
+            "type": "string",
+            "example": "Venta VEN-2026-000042 registrada y facturada (FAC-2026-000040, e-NCF E310000000040)."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Resultado de registrar una venta."
+      },
+      "SolicitudToken": {
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "maxLength": 150,
+            "minLength": 0,
+            "type": "string",
+            "description": "Correo electrónico del usuario.",
+            "format": "email",
+            "example": "admin@novatech.com"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string",
+            "description": "Contraseña del usuario.",
+            "example": "su-contraseña"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Credenciales para obtener un token de acceso."
+      },
+      "SolicitudVenta": {
+        "required": [
+          "claveOperacion",
+          "clienteId",
+          "lineas",
+          "metodoPago"
+        ],
+        "type": "object",
+        "properties": {
+          "claveOperacion": {
+            "type": "string",
+            "description": "Clave de idempotencia (UUID) generada por el cliente para esta venta.",
+            "format": "uuid",
+            "example": "3f2b8c4e-9a1d-4e7b-b1c2-5d6e7f809a1b"
+          },
+          "clienteId": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer",
+            "description": "Identificador del cliente.",
+            "format": "int32",
+            "example": 7
+          },
+          "metodoPago": {
+            "$ref": "#/components/schemas/MetodoPago"
+          },
+          "diasCredito": {
+            "maximum": 120,
+            "minimum": 1,
+            "type": "integer",
+            "description": "Plazo en días; solo aplica a ventas a crédito. Si se omite se usa 30.",
+            "format": "int32",
+            "nullable": true,
+            "example": 30
+          },
+          "lineas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineaSolicitudVenta"
+            },
+            "description": "Productos vendidos (entre 1 y 50, sin repetir producto)."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Solicitud para registrar y facturar una venta en una sola operación. El precio de cada producto sale siempre\r\ndel catálogo, nunca de la solicitud. `claveOperacion` la genera el cliente una sola vez por venta: si la\r\nsolicitud se repite con la misma clave (por un reintento de red, por ejemplo), no se crea otra factura."
+      },
+      "TipoDocumento": {
+        "enum": [
+          "RNC",
+          "Cedula",
+          "Pasaporte"
+        ],
+        "type": "string"
+      },
+      "TipoEcf": {
+        "enum": [
+          "CreditoFiscal",
+          "Consumo",
+          "NotaCredito"
+        ],
+        "type": "string"
+      },
+      "UsuarioApi": {
+        "required": [
+          "email",
+          "nombre",
+          "permisos",
+          "rol"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "example": 1
+          },
+          "nombre": {
+            "type": "string",
+            "example": "Administrador NovaTech"
+          },
+          "email": {
+            "type": "string",
+            "example": "admin@novatech.com"
+          },
+          "rol": {
+            "type": "string",
+            "example": "Administrador"
+          },
+          "permisos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Permisos que concede el rol (por ejemplo `Ventas.Crear`). Sirven para mostrar u ocultar opciones; el servidor valida siempre."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Usuario autenticado."
+      },
+      "ValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "instance": {
+            "type": "string",
+            "nullable": true
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "additionalProperties": { },
+        "example": {
+          "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+          "title": "La solicitud tiene errores de validación",
+          "status": 400,
+          "detail": "Revise los campos indicados en 'errors' y repita la solicitud.",
+          "errors": {
+            "Lineas[0].Cantidad": [
+              "La cantidad debe estar entre 1 y 9999."
+            ]
+          },
+          "traceId": "00-6f1c2b3a4d5e6f708192a3b4c5d6e7f8-1a2b3c4d5e6f7081-00"
+        }
+      }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "description": "Token obtenido en POST /api/auth/token. Escriba solo el token, sin el prefijo 'Bearer'.",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Autenticación",
+      "description": "Emisión de tokens de acceso."
+    },
+    {
+      "name": "Clientes",
+      "description": "Clientes y su situación de crédito."
+    },
+    {
+      "name": "Facturas",
+      "description": "Consulta de facturas electrónicas."
+    },
+    {
+      "name": "Productos",
+      "description": "Catálogo de productos."
+    },
+    {
+      "name": "Ventas",
+      "description": "Registro de ventas con emisión inmediata de la factura electrónica."
+    }
+  ]
+}

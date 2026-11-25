@@ -12,25 +12,26 @@ namespace NovaTech.Application.Services;
 /// </summary>
 internal static class ConstructorPrefactura
 {
-    public sealed record Resultado(string? Error, Cliente? Cliente = null, List<DetalleVenta>? Lineas = null);
+    /// <summary>Si hay <paramref name="Error"/>, <paramref name="Motivo"/> lo clasifica para la API (ver <see cref="MotivoRechazoVenta"/>).</summary>
+    public sealed record Resultado(string? Error, Cliente? Cliente = null, List<DetalleVenta>? Lineas = null, MotivoRechazoVenta Motivo = MotivoRechazoVenta.Ninguno);
 
     public static async Task<Resultado> ConstruirAsync(ApplicationDbContext context, string? rol, VentaCreateViewModel model)
     {
         if (model.Lineas.Count == 0 || model.Lineas.Any(l => l.Cantidad < 1 || l.DescuentoPorcentaje < 0))
         {
-            return new Resultado("La venta debe tener al menos un producto con cantidad mayor a cero.");
+            return new Resultado("La venta debe tener al menos un producto con cantidad mayor a cero.", Motivo: MotivoRechazoVenta.Validacion);
         }
 
         var cliente = await context.Clientes.FirstOrDefaultAsync(c => c.Id == model.ClienteId);
-        if (cliente is null) return new Resultado("El cliente seleccionado no existe o está inactivo.");
+        if (cliente is null) return new Resultado("El cliente seleccionado no existe o está inactivo.", Motivo: MotivoRechazoVenta.ClienteNoDisponible);
 
         var ids = model.Lineas.Select(l => l.ProductoId).Distinct().ToList();
         var productos = await context.Productos.Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
-        if (productos.Count != ids.Count) return new Resultado("Uno de los productos seleccionados no existe o está inactivo.");
+        if (productos.Count != ids.Count) return new Resultado("Uno de los productos seleccionados no existe o está inactivo.", Motivo: MotivoRechazoVenta.ProductoNoDisponible);
 
         if (DescuentoExcedido(rol, model.Lineas.Select(l => (productos[l.ProductoId].CodigoSKU, l.DescuentoPorcentaje))) is { } error)
         {
-            return new Resultado(error);
+            return new Resultado(error, Motivo: MotivoRechazoVenta.DescuentoNoPermitido);
         }
 
         // Orden estable por producto: evita interbloqueos entre emisiones simultáneas al descontar inventario.

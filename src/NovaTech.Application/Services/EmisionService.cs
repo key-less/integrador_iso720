@@ -69,7 +69,7 @@ public class EmisionService : IEmisionService
 
     public async Task<ResultadoVenta> EmitirDirectoAsync(VentaCreateViewModel model)
     {
-        if (_usuario.Id is not { } usuarioId) return new ResultadoVenta(false, "No se pudo identificar al usuario que registra la venta.");
+        if (_usuario.Id is not { } usuarioId) return new ResultadoVenta(false, "No se pudo identificar al usuario que registra la venta.", Motivo: MotivoRechazoVenta.Validacion);
 
         // Idempotencia, primera barrera: si esta clave ya generó una venta, se devuelve esa venta sin repetir nada.
         if (await BuscarPorClaveAsync(model.ClaveOperacion) is { } previa) return previa;
@@ -81,7 +81,7 @@ public class EmisionService : IEmisionService
             await using var transaccion = await _context.Database.BeginTransactionAsync();
 
             var construido = await ConstructorPrefactura.ConstruirAsync(_context, _usuario.Rol, model);
-            if (construido.Error is not null) return new ResultadoVenta(false, construido.Error);
+            if (construido.Error is not null) return new ResultadoVenta(false, construido.Error, Motivo: construido.Motivo);
 
             var venta = new Venta
             {
@@ -139,29 +139,30 @@ public class EmisionService : IEmisionService
             .AlcanceDeVentas(_usuario)
             .Where(v => v.Id == ventaId && v.EstadoVenta == EstadoVenta.Pendiente)
             .ExecuteUpdateAsync(s => s.SetProperty(v => v.EstadoVenta, EstadoVenta.Facturada));
-        if (filas == 0) return (new ResultadoVenta(false, "La prefactura no existe o ya fue emitida."), null);
+        // Sin filas afectadas, lo normal es que otra solicitud ya la emitiera: se clasifica como concurrencia.
+        if (filas == 0) return (new ResultadoVenta(false, "La prefactura no existe o ya fue emitida.", Motivo: MotivoRechazoVenta.Concurrencia), null);
 
         _context.ChangeTracker.Clear();
         var venta = await _context.Ventas.IgnoreQueryFilters().Include(v => v.Detalles).SingleAsync(v => v.Id == ventaId);
 
         // ---- Validaciones con los datos de hoy, no con los del día en que se guardó la prefactura -----------
         var cliente = await _context.Clientes.FirstOrDefaultAsync(c => c.Id == venta.ClienteId);
-        if (cliente is null) return Fallo("El cliente seleccionado no existe o está inactivo.");
+        if (cliente is null) return Fallo("El cliente seleccionado no existe o está inactivo.", MotivoRechazoVenta.ClienteNoDisponible);
 
         var ids = venta.Detalles.Select(d => d.ProductoId).ToList();
         var productos = await _context.Productos.Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
-        if (productos.Count != ids.Count) return Fallo("Uno de los productos seleccionados no existe o está inactivo.");
+        if (productos.Count != ids.Count) return Fallo("Uno de los productos seleccionados no existe o está inactivo.", MotivoRechazoVenta.ProductoNoDisponible);
 
         if (ConstructorPrefactura.DescuentoExcedido(_usuario.Rol, venta.Detalles.Select(d => (productos[d.ProductoId].CodigoSKU, d.DescuentoPorcentaje))) is { } descuento)
         {
-            return Fallo(descuento);
+            return Fallo(descuento, MotivoRechazoVenta.DescuentoNoPermitido);
         }
 
         foreach (var linea in venta.Detalles) CalculoVenta.AplicarPrecio(linea, productos[linea.ProductoId].PrecioUnitario);
         CalculoVenta.AplicarTotales(venta, venta.Detalles, _facturacion.TasaItbis);
 
         var esCredito = venta.MetodoPago == MetodoPago.Credito;
-        if (esCredito && await CreditoRechazadoAsync(cliente, venta.TotalGeneral) is { } credito) return Fallo(credito);
+        if (esCredito && await CreditoRechazadoAsync(cliente, venta.TotalGeneral) is { } credito) return Fallo(credito, MotivoRechazoVenta.CreditoNoPermitido);
 
         // ---- Inventario ---------------------------------------------------------------------------------------
         foreach (var linea in venta.Detalles.OrderBy(d => d.ProductoId))
@@ -180,7 +181,7 @@ public class EmisionService : IEmisionService
             if (actualizadas == 0)
             {
                 var producto = productos[linea.ProductoId];
-                return Fallo($"Existencia insuficiente de {producto.CodigoSKU} - {producto.Nombre}. La venta no fue registrada.");
+                return Fallo($"Existencia insuficiente de {producto.CodigoSKU} - {producto.Nombre}. La venta no fue registrada.", MotivoRechazoVenta.StockInsuficiente);
             }
         }
 
@@ -202,7 +203,7 @@ public class EmisionService : IEmisionService
 
         var tipo = CalculoVenta.TipoPara(cliente.TipoDocumento);
         var comprobante = await CrearComprobanteAsync(tipo, n => DatosDeFactura(venta, cliente, factura, tipo, n));
-        if (comprobante.Error is not null) return Fallo(comprobante.Error);
+        if (comprobante.Error is not null) return Fallo(comprobante.Error, comprobante.Motivo);
 
         factura.NCF = comprobante.Comprobante!.ENcf;
         factura.Comprobantes.Add(comprobante.Comprobante);
@@ -229,7 +230,7 @@ public class EmisionService : IEmisionService
         return (new ResultadoVenta(true, $"Venta {venta.NumeroVenta} registrada y facturada ({factura.NumeroFactura}, e-NCF {factura.NCF}).",
             venta.Id, venta.NumeroVenta, factura.NumeroFactura, FacturaId: factura.Id), comprobante.Comprobante.Id);
 
-        static (ResultadoVenta, int?) Fallo(string mensaje) => (new ResultadoVenta(false, mensaje), null);
+        static (ResultadoVenta, int?) Fallo(string mensaje, MotivoRechazoVenta motivo) => (new ResultadoVenta(false, mensaje, Motivo: motivo), null);
     }
 
     private async Task<string?> CreditoRechazadoAsync(Cliente cliente, decimal total)
@@ -270,7 +271,7 @@ public class EmisionService : IEmisionService
     // Comprobante: numeración fiscal + XML + firma
     // ----------------------------------------------------------------------------------------------------------
 
-    internal sealed record ComprobanteCreado(ComprobanteElectronico? Comprobante, string? Error);
+    internal sealed record ComprobanteCreado(ComprobanteElectronico? Comprobante, string? Error, MotivoRechazoVenta Motivo = MotivoRechazoVenta.Ninguno);
 
     /// <summary>
     /// Toma el siguiente e-NCF, genera el XML y lo firma. No guarda: devuelve la entidad para que el llamador
@@ -278,7 +279,7 @@ public class EmisionService : IEmisionService
     /// </summary>
     internal async Task<ComprobanteCreado> CrearComprobanteAsync(TipoEcf tipo, Func<Secuencias.NumeroFiscal, DatosEcf> construir)
     {
-        if (await Secuencias.TomarENcfAsync(_context, tipo) is not { } numero) return new ComprobanteCreado(null, Secuencias.MensajeAgotada(tipo));
+        if (await Secuencias.TomarENcfAsync(_context, tipo) is not { } numero) return new ComprobanteCreado(null, Secuencias.MensajeAgotada(tipo), MotivoRechazoVenta.SecuenciaAgotada);
 
         var datos = construir(numero);
         ResultadoFirma firma;
@@ -288,7 +289,7 @@ public class EmisionService : IEmisionService
         }
         catch (Exception e) when (e is CryptographicException or InvalidOperationException or IOException)
         {
-            return new ComprobanteCreado(null, MensajeFirma);
+            return new ComprobanteCreado(null, MensajeFirma, MotivoRechazoVenta.ErrorEmision);
         }
 
         return new ComprobanteCreado(new ComprobanteElectronico
@@ -356,7 +357,7 @@ public class EmisionService : IEmisionService
     public async Task<ResultadoVenta> ReemitirAsync(int facturaId)
     {
         var vigenteId = await ComprobanteVigenteAsync(facturaId);
-        if (vigenteId is null) return new ResultadoVenta(false, "La factura no existe o no tiene comprobante electrónico.");
+        if (vigenteId is null) return new ResultadoVenta(false, "La factura no existe o no tiene comprobante electrónico.", Motivo: MotivoRechazoVenta.Validacion);
 
         int nuevoId;
         Factura factura;
@@ -370,7 +371,7 @@ public class EmisionService : IEmisionService
                 .Where(c => c.FacturaId == facturaId).OrderByDescending(c => c.Id).FirstAsync();
             if (vigente.EstadoDgii != EstadoDgii.Rechazado)
             {
-                return new ResultadoVenta(false, $"Solo se reemite un comprobante rechazado; el actual está {vigente.EstadoDgii.Texto()}.");
+                return new ResultadoVenta(false, $"Solo se reemite un comprobante rechazado; el actual está {vigente.EstadoDgii.Texto()}.", Motivo: MotivoRechazoVenta.Validacion);
             }
 
             factura = await _context.Facturas.IgnoreQueryFilters()
@@ -382,7 +383,7 @@ public class EmisionService : IEmisionService
             if (creado.Error is not null)
             {
                 await transaccion.RollbackAsync();
-                return new ResultadoVenta(false, creado.Error);
+                return new ResultadoVenta(false, creado.Error, Motivo: creado.Motivo);
             }
 
             factura.NCF = creado.Comprobante!.ENcf;
@@ -396,7 +397,7 @@ public class EmisionService : IEmisionService
 
         var envio = await EnviarAsync(nuevoId);
         return new ResultadoVenta(envio.Exito, envio.Exito ? $"Factura {factura.NumeroFactura} reemitida con e-NCF {factura.NCF}." : envio.Mensaje,
-            factura.VentaId, NumeroFactura: factura.NumeroFactura, FacturaId: factura.Id);
+            factura.VentaId, NumeroFactura: factura.NumeroFactura, FacturaId: factura.Id, Motivo: envio.Exito ? MotivoRechazoVenta.Ninguno : MotivoRechazoVenta.ErrorEmision);
     }
 
     private async Task<int?> ComprobanteVigenteAsync(int facturaId) =>

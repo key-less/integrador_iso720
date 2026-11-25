@@ -2,6 +2,10 @@
 
   <PropertyGroup>
     <UserSecretsId>0a9d0ca9-32a6-4390-9ede-e9c2a5e42295</UserSecretsId>
+    <!-- Los comentarios XML de los controladores y contratos de la API alimentan Swagger (OpenAPI).
+         CS1591 (miembro publico sin comentario) se silencia: solo se documenta lo que expone la API. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -9,6 +13,11 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Swashbuckle.AspNetCore" />
   </ItemGroup>
 
   <ItemGroup>

@@ -63,4 +63,18 @@
     <PackageVersion Include="FluentAssertions" Version="7.2.2" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="$(AspNetTestingVersion)" />
   </ItemGroup>
+
+  <!-- API REST (Parte 3): autenticacion JWT Bearer, atada al TFM igual que EF Core (el paquete
+       comparte version con ASP.NET Core), y documentacion OpenAPI con Swashbuckle. Swashbuckle 9.x
+       usa Microsoft.OpenApi 1.6 y soporta net8.0 y net10.0 con el mismo codigo. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <JwtBearerVersion>8.0.11</JwtBearerVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <JwtBearerVersion>10.0.12</JwtBearerVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="$(JwtBearerVersion)" />
+    <PackageVersion Include="Swashbuckle.AspNetCore" Version="9.0.6" />
+  </ItemGroup>
 </Project>

@@ -75,7 +75,36 @@ public record ProductoVentaDto(int Id, string CodigoSKU, string Nombre, decimal 
 
 public record FormularioVentaDto(IReadOnlyList<ClienteVentaDto> Clientes, IReadOnlyList<ProductoVentaDto> Productos, decimal TasaItbis, decimal DescuentoMaximoPorcentaje);
 
-public record ResultadoVenta(bool Exito, string Mensaje, int? VentaId = null, string? NumeroVenta = null, string? NumeroFactura = null, bool EsReintento = false, int? FacturaId = null);
+/// <summary>
+/// Por qué se rechazó una venta. Viaja junto al mensaje para que quien consume el resultado (la API REST, por ejemplo)
+/// pueda reaccionar sin interpretar el texto, que es para personas y puede cambiar de redacción.
+/// </summary>
+public enum MotivoRechazoVenta
+{
+    /// <summary>La operación no fue rechazada.</summary>
+    Ninguno,
+    /// <summary>Los datos de la venta están incompletos o mal formados.</summary>
+    Validacion,
+    /// <summary>El cliente no existe o está inactivo.</summary>
+    ClienteNoDisponible,
+    /// <summary>Uno de los productos no existe o está inactivo.</summary>
+    ProductoNoDisponible,
+    /// <summary>No hay existencia suficiente de un producto.</summary>
+    StockInsuficiente,
+    /// <summary>La venta a crédito excede el crédito disponible o el cliente tiene cuentas vencidas.</summary>
+    CreditoNoPermitido,
+    /// <summary>El descuento supera el máximo autorizado para el rol del usuario.</summary>
+    DescuentoNoPermitido,
+    /// <summary>Otra operación cambió la venta al mismo tiempo (ya fue emitida, por ejemplo).</summary>
+    Concurrencia,
+    /// <summary>El rango de e-NCF autorizado por la DGII está agotado o vencido.</summary>
+    SecuenciaAgotada,
+    /// <summary>No se pudo generar o firmar el comprobante electrónico.</summary>
+    ErrorEmision
+}
+
+public record ResultadoVenta(bool Exito, string Mensaje, int? VentaId = null, string? NumeroVenta = null, string? NumeroFactura = null, bool EsReintento = false, int? FacturaId = null,
+    MotivoRechazoVenta Motivo = MotivoRechazoVenta.Ninguno);
 
 public record VentaListItemDto(
     int Id,
