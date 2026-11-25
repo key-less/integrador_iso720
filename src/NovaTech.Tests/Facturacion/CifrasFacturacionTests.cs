@@ -6,6 +6,7 @@ using NovaTech.Application.Services;
 using NovaTech.Domain.Constants;
 using NovaTech.Domain.Entities;
 using NovaTech.Domain.Enums;
+using NovaTech.Infrastructure.Data;
 using NovaTech.Tests.Helpers;
 using NovaTech.Tests.Services;
 
@@ -729,5 +730,110 @@ public class CifrasFacturacionTests
 
         ajeno.FacturadoMes.Should().Be(0m);
         propio.FacturadoMes.Should().Be(118m);
+    }
+
+    // ---- Revisión adversarial -------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task TC150_Antiguedad_UnCorteAnteriorALaAnulacion_ConservaLaDeudaDeEseDia_YCuadraConElEstadoDeCuenta()
+    {
+        var e = await EscenarioFacturacion.CrearAsync(stockA: 100);
+        var hoy = Hoy();
+        var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 10));   // 1,180.00
+        await e.RetrofecharFacturaAsync(facturaId, diasAtras: 40, plazoDias: 30);           // vence hace 10 días
+        await NotaTotalAsync(e, facturaId);                                                 // anulada hoy
+        var corte = hoy.AddDays(-20);
+
+        var alCorte = await ServicioReportes(e).AntiguedadSaldosAsync(new ReporteAntiguedadFiltro { FechaCorte = corte });
+        var deHoy = await ServicioReportes(e).AntiguedadSaldosAsync(new ReporteAntiguedadFiltro());
+        var estado = (await ServicioEstado(e).ObtenerAsync(e.Empresa.Id, hoy.AddDays(-60), corte))!;
+
+        alCorte.TotalGeneral![1].Should().Be(1_180m, "hace 20 días la factura existía, no estaba anulada y faltaban 10 días para vencer");
+        alCorte.TotalGeneral[7].Should().Be(estado.Antiguedad.Total, "los dos reportes reconstruyen la misma cartera al mismo corte");
+        estado.Antiguedad.Corriente.Should().Be(1_180m);
+        deHoy.TotalFilas.Should().Be(0, "hoy la nota de crédito ya canceló la deuda");
+    }
+
+    [Fact]
+    public async Task TC151_CobroConUnaClaveYaUsadaEnOtraCuenta_SeRechazaSinCobrarNiRevelarElReciboAjeno()
+    {
+        var e = await EscenarioFacturacion.CrearAsync(stockA: 100);
+        var primera = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 10));     // 1,180.00
+        var segunda = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 5));      // 590.00
+        var clave = Guid.NewGuid();
+        var cobro = await CobrarAsync(e, primera, 400m, clave: clave);
+
+        var r = await e.Facturacion.RegistrarPagoAsync(new PagoCuentaViewModel
+        {
+            CuentaId = await e.CuentaDeAsync(segunda),
+            Monto = 100m,
+            MetodoPago = MetodoPago.Efectivo,
+            ClaveOperacion = clave
+        });
+        e.Context.ChangeTracker.Clear();
+
+        r.Exito.Should().BeFalse("la segunda cuenta no se cobró: informar éxito haría creer al cajero que sí");
+        r.PagoId.Should().BeNull();
+        r.Mensaje.Should().NotContain(cobro.NumeroRecibo!);
+        (await e.Context.Pagos.CountAsync()).Should().Be(1);
+        (await e.Context.CuentasPorCobrar.AsNoTracking().Where(c => c.FacturaId == segunda).Select(c => c.SaldoPendiente).SingleAsync()).Should().Be(590m);
+    }
+
+    /// <summary>
+    /// Doble clic sobre el cobro del saldo completo. Las dos solicitudes pasan la primera barrera (ninguna ve aún el
+    /// cobro de la otra) y leen el mismo saldo; la primera confirma antes de que la segunda abra su transacción, así
+    /// que el UPDATE condicionado de la segunda no afecta filas. El navegador muestra la respuesta de la segunda.
+    /// El interceptor reproduce ese orden de forma determinista: al abrirse la transacción de la segunda solicitud,
+    /// la primera se ejecuta completa sobre la misma base.
+    /// </summary>
+    [Fact]
+    public async Task TC152_DobleClicSobreElSaldoCompleto_LaSolicitudQuePierdeLaCarrera_DevuelveElReciboEnVezDeUnError()
+    {
+        var e = await EscenarioFacturacion.CrearAsync();
+        var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 1));   // 118.00
+        var cuentaId = await e.CuentaDeAsync(facturaId);
+        var clave = Guid.NewGuid();
+        PagoCuentaViewModel Formulario() => new() { CuentaId = cuentaId, Monto = 118m, MetodoPago = MetodoPago.Efectivo, ClaveOperacion = clave };
+
+        ResultadoPago? primera = null;
+        var carrera = new PrimeraSolicitudGanaLaCarrera(async () =>
+        {
+            primera = await ServiciosPrueba.Facturacion(e.Context, e.Actor).RegistrarPagoAsync(Formulario());
+            e.Context.ChangeTracker.Clear();
+        });
+        var opciones = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlite(e.Context.Database.GetDbConnection())
+            .AddInterceptors(carrera)
+            .Options;
+        await using var contextoSegunda = new SqliteTestDbContext(opciones);
+
+        var segunda = await ServiciosPrueba.Facturacion(contextoSegunda, e.Actor).RegistrarPagoAsync(Formulario());
+
+        primera!.Exito.Should().BeTrue(primera.Mensaje);
+        segunda.Exito.Should().BeTrue("el cobro sí quedó registrado; un «el saldo cambió» haría que el cajero cobre otra vez");
+        segunda.EsReintento.Should().BeTrue();
+        segunda.PagoId.Should().Be(primera.PagoId);
+        segunda.NumeroRecibo.Should().Be(primera.NumeroRecibo);
+        (await e.Context.Pagos.CountAsync()).Should().Be(1);
+        (await e.Context.CuentasPorCobrar.AsNoTracking().Where(c => c.Id == cuentaId).Select(c => c.SaldoPendiente).SingleAsync()).Should().Be(0m);
+    }
+
+    /// <summary>Ejecuta una acción una sola vez, justo antes de que el contexto abra su primera transacción.</summary>
+    private sealed class PrimeraSolicitudGanaLaCarrera(Func<Task> accion) : Microsoft.EntityFrameworkCore.Diagnostics.DbTransactionInterceptor
+    {
+        private bool _ejecutada;
+
+        public override async ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbTransaction>> TransactionStartingAsync(
+            System.Data.Common.DbConnection connection, Microsoft.EntityFrameworkCore.Diagnostics.TransactionStartingEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbTransaction> result, CancellationToken cancellationToken = default)
+        {
+            if (!_ejecutada)
+            {
+                _ejecutada = true;
+                await accion();
+            }
+
+            return result;
+        }
     }
 }

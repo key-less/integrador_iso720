@@ -14,7 +14,7 @@ public class Pago : BaseEntity
 
     /// <summary>
     /// Número del recibo de ingreso (<c>REC-00000001</c>), consecutivo y sin huecos. Es nulo solo en los cobros
-    /// registrados antes de la versión 3.0, que se numeran al sembrar los datos de demostración.
+    /// registrados antes de la versión 3.0: su recibo se muestra como <c>S/N-{Id}</c>, sin inventar un número.
     /// </summary>
     public string? NumeroRecibo { get; set; }
 

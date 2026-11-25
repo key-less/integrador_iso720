@@ -376,8 +376,11 @@ public class ReporteService : IReporteService
         var corte = filtro.FechaCorte ?? DateOnly.FromDateTime(HoraDominicana.Hoy());
         var fin = HoraDominicana.FinExclusivoUtc(corte);
 
-        var query = _context.CuentasPorCobrar.IgnoreQueryFilters().AsNoTracking()
-            .Where(c => c.Factura.EstadoFactura != EstadoFactura.Anulada);
+        // No se excluyen las facturas anuladas: la nota de crédito que las anula es un abono con fecha, y Cartera ya
+        // la descuenta desde ese día. Defecto de la revisión adversarial de la Parte 3: con el filtro por estado
+        // actual, una fecha de corte anterior a la anulación perdía una deuda que en ese momento sí existía, y el
+        // reporte no cuadraba con la antigüedad del estado de cuenta del mismo cliente al mismo corte.
+        var query = _context.CuentasPorCobrar.IgnoreQueryFilters().AsNoTracking();
         if (filtro.ClienteId is { } clienteId) query = query.Where(c => c.ClienteId == clienteId);
 
         // Se recalcula el saldo a la fecha de corte: el saldo guardado es el de hoy, no el del día consultado.

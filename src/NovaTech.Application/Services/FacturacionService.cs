@@ -230,7 +230,7 @@ public class FacturacionService : IFacturacionService
 
         // Primera barrera: va antes de validar el saldo, porque después del primer cobro la cuenta puede estar
         // saldada y el reintento terminaría en un error confuso en lugar de mostrar su recibo.
-        if (await BuscarCobroPorClaveAsync(clave) is { } previo) return previo;
+        if (await BuscarCobroPorClaveAsync(clave, pago.CuentaId) is { } previo) return previo;
 
         var monto = decimal.Round(pago.Monto, 2, MidpointRounding.AwayFromZero);
         if (monto <= 0) return new ResultadoPago(false, "El monto del pago debe ser mayor a 0.");
@@ -272,6 +272,10 @@ public class FacturacionService : IFacturacionService
             if (filas == 0)
             {
                 await transaccion.RollbackAsync();
+                // Defecto de la revisión adversarial de la Parte 3: en un doble clic sobre el saldo completo, el primer
+                // envío confirma y el UPDATE del segundo ya no encuentra saldo. Si fue la misma clave, el cobro existe:
+                // se devuelve su recibo en vez de «el saldo cambió», que haría al cajero cobrar otra vez.
+                if (await BuscarCobroPorClaveAsync(clave, cuenta.Id) is { } ganador) return ganador;
                 return new ResultadoPago(false, "El saldo cambió mientras se procesaba el pago. Revise la cuenta e intente de nuevo.");
             }
 
@@ -309,7 +313,7 @@ public class FacturacionService : IFacturacionService
         {
             // Segunda barrera: otra solicitud con la misma clave ganó la carrera; esta transacción ya se revirtió.
             _context.ChangeTracker.Clear();
-            if (await BuscarCobroPorClaveAsync(clave) is { } concurrente) return concurrente;
+            if (await BuscarCobroPorClaveAsync(clave, pago.CuentaId) is { } concurrente) return concurrente;
             throw;
         }
 
@@ -317,12 +321,21 @@ public class FacturacionService : IFacturacionService
         return new ResultadoPago(true, $"Pago registrado con el recibo {registrado.NumeroRecibo}. {mensaje}", saldo, registrado.Id, registrado.NumeroRecibo);
     }
 
-    private async Task<ResultadoPago?> BuscarCobroPorClaveAsync(Guid clave)
+    /// <summary>
+    /// Busca el cobro ya registrado con la clave. La clave solo cuenta como reintento si es de la misma cuenta:
+    /// si llega con otra cuenta (formulario manipulado o un cliente de API que reutiliza claves), se rechaza sin
+    /// cobrar y sin revelar el recibo ajeno. Defecto de la revisión adversarial de la Parte 3: antes respondía
+    /// «el cobro ya había sido registrado» y la segunda cuenta quedaba sin cobrar aunque el cajero viera un éxito.
+    /// </summary>
+    private async Task<ResultadoPago?> BuscarCobroPorClaveAsync(Guid clave, int cuentaId)
     {
         var previo = await _context.Pagos.AsNoTracking()
             .Where(p => p.ClaveOperacion == clave)
-            .Select(p => new { p.Id, p.NumeroRecibo, p.CuentaPorCobrar.SaldoPendiente })
+            .Select(p => new { p.Id, p.NumeroRecibo, p.CuentaPorCobrarId, p.CuentaPorCobrar.SaldoPendiente })
             .FirstOrDefaultAsync();
+
+        if (previo is not null && previo.CuentaPorCobrarId != cuentaId)
+            return new ResultadoPago(false, "La clave de operación ya se usó en el cobro de otra cuenta. Recargue la pantalla e intente de nuevo.");
 
         return previo is null
             ? null
