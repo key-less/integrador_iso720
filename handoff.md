@@ -1,5 +1,61 @@
 # Project Handoff — NovaTech (ISO720 Integrador, Parte 2)
 
+## Parte 3 — integración (2026-11-24)
+
+Rama `feature/parte3`, integrada a partir de `parte3/api`, `parte3/mensajeria`, `parte3/spa` y `parte3/facturacion` con `git merge --no-ff`. Sin push y sin merge a `master`. Al terminar, `git status` solo muestra `?? .claude/` y `?? CLAUDE.md`.
+
+- **Commits de integración**: `f6d90b8` (api), `bbf01b2` (mensajería), `c97069b` (spa), `86e7731` (facturación), `196824d` (renumeración TC y formato) y `c95bfe2` (migración V30_Parte3 y script SQL idempotente).
+- **Pruebas net8.0**: 772 total, 772 aprobadas, 0 fallidas, 0 omitidas (47 s, con RabbitMQ real arriba vía `docker compose`). Sin broker: 765 aprobadas y 7 omitidas (14 s).
+- **Pruebas net10.0** (SDK 10.0.303, ejecutadas desde `$TEMP` con la ruta completa del `.sln`, broker arriba): 772 total, 772 aprobadas, 0 fallidas (50 s). Sin broker: 765 aprobadas y 7 omitidas (17 s).
+- **Cuadre de cifras**: 594 (api) + 91 de mensajería (606 − 515) + 87 de facturación (602 − 515) = 772. SPA: Vitest 64/64 y `npm run build` sin errores (no afecta al conteo de .NET).
+- **Migración `V30_Parte3`**: nueva en `NovaTech.Infrastructure/Migrations` (con su `.Designer.cs`) y snapshot actualizado. Genera `Pagos.ClaveOperacion` (único filtrado), `Pagos.NumeroRecibo` (único filtrado), `Pagos.SaldoAnterior`, `MensajesSalida`, `MensajesProcesados`, `NotificacionesVenta`, `ResumenesVentasDiarios` (con `RowVersion` y check de cantidad) y la secuencia `REC` (Id 8). `docs/script.sql` regenerado de forma idempotente: +219 líneas, 0 eliminadas. `dotnet ef migrations has-pending-model-changes` responde que no hay cambios pendientes. No se ejecutó `database update` ni `database drop`.
+- **Build y calidad**: 0 advertencias y 0 errores en net8.0 y net10.0. `dotnet list package --vulnerable --include-transitive` sin paquetes vulnerables en los 7 proyectos. `dotnet format --verify-no-changes` deja solo diagnósticos ENDOFLINE y WHITESPACE por `\r\n` (12296 y 11).
+
+### Conflictos resueltos
+
+- **`Program.cs`**: se conservan los bloques de API REST (primero) y de Mensajería (después, con marca de cierre `// ── fin Mensajería (Parte 3) ──`). Los `using` quedan ordenados.
+- **`appsettings.json`**: Jwt, Cors, Mensajeria (`Habilitada=false`) y RabbitMQ (guest).
+- **`appsettings.Development.json`**: Jwt:Clave, Mensajeria:Habilitada=true y RabbitMQ novatech/novatech. JSON validado.
+- **`EmisionService`**: fusión sin conflictos de texto, con las tres contribuciones: `Motivo` en cada rechazo (api), `_bandejaSalida?.Agregar(new VentaRealizada(...))` antes del `SaveChanges` (mensajería) y los cambios de facturación en `CreditoRechazadoAsync` (usa `PoliticaCobranza.EstaVencida`) y en el comprobante (usa `CalculoVenta.Comprador`).
+- **`_Layout.cshtml`, permisos y servicios de facturación**: revisados a mano tras la fusión sin conflictos; `Reportes.Fiscal` presente en `Permisos` y `MatrizPermisos`.
+
+### Renumeración de casos TC
+
+Mensajería usa TC70-TC122 y facturación usaba TC90-TC152, con solapamiento en TC90-TC122. Mensajería conserva sus números. Los 63 casos de facturación suben 33 posiciones (n → n+33) y quedan en **TC123-TC185**.
+
+| Antes (facturación) | Ahora |
+|---|---|
+| TC90-TC108 | TC123-TC141 |
+| TC109-TC119 | TC142-TC152 |
+| TC120-TC147 | TC153-TC180 |
+| TC148-TC149 | TC181-TC182 |
+| TC150-TC152 | TC183-TC185 |
+
+Equivalencias de referencia: TC118 (607 en PDF devuelve 400) es TC151; TC122/TC123 (ReciboDto) son TC155/TC156; TC149 (ruta EstadoCuenta) es TC182; TC150 (antigüedad al corte) es TC183; TC151 (clave de cobro en otra cuenta) es TC184; TC152 (carrera del saldo completo) es TC185. Ningún archivo de `docs/` citaba esos números hasta hoy.
+
+### Defectos corregidos durante la integración
+
+- **Orden de `using` en `Program.cs`**: mi resolución del conflicto dejó `NovaTech.Web.Api` antes de `NovaTech.Mensajeria`. Corregido en `196824d`.
+- **Colisión de TC90-TC122** entre mensajería y facturación. Corregida renumerando facturación a TC123-TC185 en `196824d`.
+
+### Riesgos
+
+- **Migración sin verificar en SQL Server real**: `V30_Parte3` no se aplicó a LocalDB, por instrucción expresa. Falta comprobar el `InsertData` de `Secuencias` (Id 8, con `IDENTITY_INSERT`) y los índices filtrados sobre una base v2.5 con datos. Si alguien insertó a mano una secuencia con Id 8 en una LocalDB existente, el `InsertData` fallaría.
+- **Pagos anteriores**: quedan con `NumeroRecibo`, `ClaveOperacion` y `SaldoAnterior` en NULL. El código los muestra como `S/N-{Id}`. La migración no asigna recibos retroactivos.
+- **Pruebas `Categoria=RabbitMQ`** (7): usan las colas reales de la aplicación, y TC120/TC121 las borran y las vuelven a declarar. No deben correrse con una Web o un Worker con `Mensajeria:Habilitada=true` conectados al mismo broker.
+- **`EmisionService`**: la bandeja de salida es opcional. Si otro código construye `EmisionService` a mano sin bandeja, no se publica `VentaRealizada` y nada avisa.
+- **Entorno**: tras compilar net10.0 con SDK 10, `dotnet list package` con SDK 8 necesita un `dotnet restore` previo porque `project.assets.json` queda desincronizado.
+- **OpenAPI**: las pruebas reescriben `docs/api/openapi.json` con LF. El blob es idéntico al de HEAD; con `core.autocrlf=true`, Git lo marca como modificado. Basta `git checkout -- docs/api/openapi.json`.
+- **Cifras de facturación**: las pruebas dependen de la hora local dominicana (UTC-4). La prueba de concurrencia real con SQL Server no se ha hecho; TC152 reproduce el orden sobre SQLite con un interceptor.
+- **SPA**: solo probada contra una API falsa en Vitest. Un 500 `ErrorEmision` o un 503 `SecuenciaAgotada` se trata como resultado incierto, y el carrito queda bloqueado hasta Reintentar o Descartar.
+
+### Pendiente
+
+- **Paso 3 del contrato §6**: evento `PagoRegistrado` y envío del recibo por correo desde el Worker. Pasos a seguir: un record `IEventoIntegracion` en `NovaTech.Mensajeria/Eventos`, su clave en `Topologia`, `Agregar` en `FacturacionService.RegistrarPagoAsync` solo cuando `EsReintento=false` (incluido el nuevo camino de la carrera), un procesador en el Worker, sus `CamposObligatorios` en `SerializadorEventos` y una prueba de outbox similar a TC122.
+- **Paso 5 del contrato §6**: revisión adversarial con cuatro lentes (seguridad JWT/CORS/IDOR, fallos de mensajería, corrección de facturación y coherencia con el contrato).
+- **Paso 6 del contrato §6**: ejecución real con Docker, Web, Worker y SPA. Incluye `dotnet ef database update` contra `(localdb)\mssqllocaldb` (o aplicar `docs/script.sql`), newman, `scripts/demo-flujo-integral.ps1`, capturas en `docs/evidencias/100+` y prueba manual de la SPA contra la API real (certificado HTTPS, CORS, descarga del PDF). La Web en `https://localhost:7180` y la SPA en `https://localhost:5173`.
+- **Paso 7 del contrato §6**: documentación final, presentación y guion de la demo.
+
 ## v2.5 — Facturación con prefactura y e-CF (2026-11-13)
 
 Rama `feature/v2.5-facturacion`, **sin commits todavía** (todo está en el árbol de trabajo). Spec y plan en `docs/superpowers/`.
