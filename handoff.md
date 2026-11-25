@@ -33,6 +33,16 @@ Mensajería usa TC70-TC122 y facturación usaba TC90-TC152, con solapamiento en 
 
 Equivalencias de referencia: TC118 (607 en PDF devuelve 400) es TC151; TC122/TC123 (ReciboDto) son TC155/TC156; TC149 (ruta EstadoCuenta) es TC182; TC150 (antigüedad al corte) es TC183; TC151 (clave de cobro en otra cuenta) es TC184; TC152 (carrera del saldo completo) es TC185. Ningún archivo de `docs/` citaba esos números hasta hoy.
 
+### Paso 3: PagoRegistrado (2026-11-25)
+
+- **Evento**: `PagoRegistrado` en `NovaTech.Mensajeria/Eventos` (clave `pago.registrado`, exchange `novatech.ventas`). Cola `novatech.recibos.pagos` con `.reintento` (TTL 5 s) y `.dlq`, declaradas por Web y Worker. `SerializadorEventos` valida sus ocho campos obligatorios (falta de campo = poison).
+- **Productor**: `FacturacionService.RegistrarPagoAsync` agrega el evento por `IBandejaSalida` (opcional, como en `EmisionService`) tras el primer `SaveChanges` (necesita el Id del pago) y antes del commit: dos guardados en la misma transacción. No se emite en el reintento idempotente ni en la carrera.
+- **Worker**: `ProcesadorPagoRegistrado` (misma idempotencia por `MensajeProcesado`, auditoría `PagoRegistradoRecibido`, `NotificacionPago`, `.eml` con `ConstructorCorreoRecibo`). `ManejadorEntregas` ahora recibe `IProcesadorEvento` y los nombres de su cola de reintento y DLQ; `ConsumidorVentasRabbitMq` consume las dos colas en el mismo canal.
+- **Migración `V31_PagoRegistrado`**: tabla `NotificacionesPago` (`EventoId` único, índice por `PagoId`). `docs/script.sql` regenerado de forma idempotente (+53 líneas, 0 eliminadas). No se aplicó a ninguna base.
+- **Pantalla `/Mensajeria`**: el outbox muestra número de recibo e importe de los cobros; nueva tabla «Recibos de ingreso enviados» con descarga `/Mensajeria/Recibo/{id}` (solo Administrador).
+- **Pruebas**: TC186-TC203 (25 casos con el Theory de TC192). TC122 se acotó a `Tipo == "VentaRealizada"` porque comparte base con TC201. 797 en net8.0 y net10.0 con broker (0 omitidas); sin broker 789 aprobadas y 8 omitidas.
+- **Riesgo**: una cola nueva no cambia las existentes, pero al desplegar sobre un RabbitMQ con colas anteriores solo se crean las tres nuevas; no hay conflicto de argumentos.
+
 ### Defectos corregidos durante la integración
 
 - **Orden de `using` en `Program.cs`**: mi resolución del conflicto dejó `NovaTech.Web.Api` antes de `NovaTech.Mensajeria`. Corregido en `196824d`.
@@ -51,7 +61,7 @@ Equivalencias de referencia: TC118 (607 en PDF devuelve 400) es TC151; TC122/TC1
 
 ### Pendiente
 
-- **Paso 3 del contrato §6**: evento `PagoRegistrado` y envío del recibo por correo desde el Worker. Pasos a seguir: un record `IEventoIntegracion` en `NovaTech.Mensajeria/Eventos`, su clave en `Topologia`, `Agregar` en `FacturacionService.RegistrarPagoAsync` solo cuando `EsReintento=false` (incluido el nuevo camino de la carrera), un procesador en el Worker, sus `CamposObligatorios` en `SerializadorEventos` y una prueba de outbox similar a TC122.
+- **Paso 3 del contrato §6**: hecho (ver «Paso 3: PagoRegistrado» más abajo). El adjunto PDF del recibo queda fuera: `IExportadorFactura` vive en Application y el emisor sale de `EcfOptions` de la Web; el Worker no referencia Application.
 - **Paso 5 del contrato §6**: revisión adversarial con cuatro lentes (seguridad JWT/CORS/IDOR, fallos de mensajería, corrección de facturación y coherencia con el contrato).
 - **Paso 6 del contrato §6**: ejecución real con Docker, Web, Worker y SPA. Incluye `dotnet ef database update` contra `(localdb)\mssqllocaldb` (o aplicar `docs/script.sql`), newman, `scripts/demo-flujo-integral.ps1`, capturas en `docs/evidencias/100+` y prueba manual de la SPA contra la API real (certificado HTTPS, CORS, descarga del PDF). La Web en `https://localhost:7180` y la SPA en `https://localhost:5173`.
 - **Paso 7 del contrato §6**: documentación final, presentación y guion de la demo.
