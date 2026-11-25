@@ -299,7 +299,7 @@ public class RabbitMqRealTests : IAsyncLifetime
 
             (await EsperarAsync(async () => await ContarAsync(Topologia.ColaDlq) == 1, TimeSpan.FromSeconds(45)))
                 .Should().BeTrue("el error transitorio agota sus reintentos y termina en la DLQ en vez de rebotar para siempre");
-            var muerto = await _canal.BasicGetAsync(Topologia.ColaDlq, autoAck: true);
+            var muerto = await _canal!.BasicGetAsync(Topologia.ColaDlq, autoAck: true);
             Encabezados.LeerIntento(new Dictionary<string, object?>(muerto!.BasicProperties.Headers!)).Should().Be(PoliticaReintentos.MaximoReintentos);
         }
         finally
