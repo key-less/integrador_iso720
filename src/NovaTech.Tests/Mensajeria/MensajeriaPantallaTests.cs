@@ -1,9 +1,11 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using NovaTech.Application.Mensajeria;
 using NovaTech.Domain.Entities;
+using NovaTech.Domain.Enums;
 using NovaTech.Tests.Integracion;
 
 namespace NovaTech.Tests.Mensajeria;
@@ -176,6 +178,60 @@ public class MensajeriaPantallaTests : IClassFixture<NovaTechWebFactory>
         {
             File.Delete(fuera);
         }
+    }
+
+    /// <summary>
+    /// Revisión adversarial: todas las pruebas del outbox armaban EmisionService a mano con la bandeja. Esta comprueba
+    /// el cableado real de la Web (el parámetro opcional IBandejaSalida resuelto por DI): una venta emitida por HTTP
+    /// deja su VentaRealizada en el outbox, pendiente porque en Testing el publicador está apagado.
+    /// </summary>
+    [Fact]
+    public async Task TC122_UnaVentaEmitidaPorLaWeb_DejaSuVentaRealizadaEnElOutbox()
+    {
+        var sufijo = Guid.NewGuid().ToString("N")[..8];
+        var (clienteId, productoId) = await _factory.EnContextoAsync(async ctx =>
+        {
+            var producto = new Producto
+            {
+                Categoria = new Categoria { Nombre = "Cat MQ " + sufijo }, CodigoSKU = "MQ-" + sufijo, Nombre = "Producto MQ " + sufijo,
+                PrecioUnitario = 100m, CostoUnitario = 40m, Inventario = new Inventario { CantidadStock = 10 }
+            };
+            var clienteVenta = new Cliente
+            {
+                NumeroDocumento = "MQ" + sufijo, TipoDocumento = TipoDocumento.Pasaporte, NombreCompleto = "Cliente MQ " + sufijo,
+                Email = sufijo + "@mq.com", Telefono = "1", LimiteCredito = 10_000m
+            };
+            ctx.AddRange(producto, clienteVenta);
+            await ctx.SaveChangesAsync();
+            return (clienteVenta.Id, producto.Id);
+        });
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+
+        var guardar = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/Nueva", new Dictionary<string, string>
+        {
+            ["ClaveOperacion"] = Guid.NewGuid().ToString(),
+            ["ClienteId"] = clienteId.ToString(),
+            ["MetodoPago"] = "Efectivo",
+            ["DiasCredito"] = "30",
+            ["accion"] = "previsualizar",
+            ["Lineas[0].ProductoId"] = productoId.ToString(),
+            ["Lineas[0].Cantidad"] = "2",
+            ["Lineas[0].DescuentoPorcentaje"] = "0"
+        });
+        guardar.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var ventaId = int.Parse(guardar.Headers.Location!.OriginalString.Split('/').Last());
+        var emitir = await NovaTechWebFactory.EnviarFormularioAsync(cliente, $"/Facturacion/Emitir/{ventaId}", new Dictionary<string, string>());
+        emitir.Headers.Location!.OriginalString.Should().Contain("/Facturacion/Details/");
+
+        var eventos = await _factory.EnContextoAsync(ctx => ctx.MensajesSalida.AsNoTracking().ToListAsync());
+        var evento = eventos
+            .Select(m => (Fila: m, Json: System.Text.Json.JsonDocument.Parse(m.Contenido).RootElement))
+            .Where(x => x.Json.GetProperty("ventaId").GetInt32() == ventaId)
+            .Should().ContainSingle("la emisión por la Web graba exactamente un evento para la venta").Subject;
+        evento.Fila.Tipo.Should().Be("VentaRealizada");
+        evento.Fila.PublicadoEn.Should().BeNull("en Testing el publicador del outbox está apagado");
+        evento.Json.GetProperty("clienteId").GetInt32().Should().Be(clienteId);
+        evento.Json.GetProperty("total").GetDecimal().Should().Be(236m, "2 x 100 + ITBIS 18 %");
     }
 
     private string CarpetaCorreos()

@@ -294,7 +294,7 @@ public class RabbitMqRealTests : IAsyncLifetime
             // Se publica en el canal de la prueba (que no vuelve a declarar la topología), igual que una Web cuyo
             // canal ya estaba abierto antes de que se borrara la cola.
             var fila = await e.Context.MensajesSalida.SingleAsync();
-            await new PublicadorEnCanal(_canal, TimeSpan.FromSeconds(10)).PublicarAsync(new MensajeAPublicar(
+            await new PublicadorEnCanal(_canal!, TimeSpan.FromSeconds(10)).PublicarAsync(new MensajeAPublicar(
                 Topologia.ExchangeVentas, fila.ClaveEnrutamiento, fila.EventoId.ToString(), fila.Tipo, Encoding.UTF8.GetBytes(fila.Contenido)));
 
             (await EsperarAsync(async () => await ContarAsync(Topologia.ColaDlq) == 1, TimeSpan.FromSeconds(45)))
