@@ -56,6 +56,19 @@
     <PackageVersion Include="QRCoder" Version="1.6.0" />
   </ItemGroup>
 
+  <!-- Mensajería (Parte 3): cliente oficial de RabbitMQ (API async de la serie 7.x, Apache-2.0/MPL-2.0) y el host
+       genérico del Worker. Hosting sigue el tren del runtime, igual que EF Core. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <ExtensionsHostingVersion>8.0.1</ExtensionsHostingVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <ExtensionsHostingVersion>10.0.12</ExtensionsHostingVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="RabbitMQ.Client" Version="7.2.2" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="$(ExtensionsHostingVersion)" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />

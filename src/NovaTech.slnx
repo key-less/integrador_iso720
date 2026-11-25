@@ -2,6 +2,8 @@
   <Project Path="NovaTech.Application/NovaTech.Application.csproj" />
   <Project Path="NovaTech.Domain/NovaTech.Domain.csproj" />
   <Project Path="NovaTech.Infrastructure/NovaTech.Infrastructure.csproj" />
+  <Project Path="NovaTech.Mensajeria/NovaTech.Mensajeria.csproj" />
   <Project Path="NovaTech.Tests/NovaTech.Tests.csproj" />
   <Project Path="NovaTech.Web/NovaTech.Web.csproj" />
+  <Project Path="NovaTech.Worker/NovaTech.Worker.csproj" />
 </Solution>
