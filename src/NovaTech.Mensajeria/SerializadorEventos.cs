@@ -21,6 +21,9 @@ public static class SerializadorEventos
         NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict
     };
 
+    /// <summary>Campos que el enunciado exige en <see cref="VentaRealizada"/>, más el identificador del evento.</summary>
+    private static readonly string[] CamposObligatorios = ["eventoId", "ventaId", "clienteId", "fecha", "total"];
+
     /// <summary>Serializa con el tipo concreto del evento (no con la interfaz, que perdería sus campos).</summary>
     public static string SerializarTexto(IEventoIntegracion evento) => JsonSerializer.Serialize(evento, evento.GetType(), Opciones);
 
@@ -36,6 +39,16 @@ public static class SerializadorEventos
                 && tipo.GetString() != VentaRealizada.NombreTipo)
             {
                 throw new EventoInvalidoException($"Se esperaba un evento {VentaRealizada.NombreTipo} y llegó {tipo.GetString()}.");
+            }
+
+            // Un campo ausente llegaría con su valor por defecto, y para "total" el 0 es un valor posible: sin esta
+            // comprobación el evento incompleto se aceptaba como una venta de RD$ 0.00.
+            var faltantes = CamposObligatorios
+                .Where(campo => !documento.RootElement.EnumerateObject().Any(p => string.Equals(p.Name, campo, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            if (faltantes.Count > 0)
+            {
+                throw new EventoInvalidoException($"Al evento {VentaRealizada.NombreTipo} le faltan campos obligatorios: {string.Join(", ", faltantes)}.");
             }
 
             evento = documento.RootElement.Deserialize<VentaRealizada>(Opciones);

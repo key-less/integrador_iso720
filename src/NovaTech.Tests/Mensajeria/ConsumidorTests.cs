@@ -309,4 +309,35 @@ public class ConsumidorTests
         resumen.Total.Should().Be(118m + 59m);
         (await e.Context.NotificacionesVenta.CountAsync()).Should().Be(2);
     }
+
+    /// <summary>
+    /// Revisión adversarial: un campo obligatorio del evento que falta en el JSON llegaba con su valor por defecto.
+    /// Para <c>total</c> el 0 es un valor posible, así que el mensaje se aceptaba: se confirmaba, sumaba una venta de
+    /// RD$ 0.00 al resumen diario y enviaba el correo. Un mensaje al que le faltan campos es poison y va a la DLQ.
+    /// </summary>
+    [Theory]
+    [InlineData("total")]
+    [InlineData("fecha")]
+    [InlineData("ventaId")]
+    [InlineData("clienteId")]
+    [InlineData("eventoId")]
+    public async Task TC119_EventoSinUnCampoObligatorio_EsPoisonYNoTocaElResumen(string campo)
+    {
+        var (e, broker, correos) = await VentaPublicadaAsync();
+        var original = broker.Cola(Topologia.ColaAuditoria).Single();
+        var json = System.Text.Json.Nodes.JsonNode.Parse(original.Cuerpo.Span)!.AsObject();
+        json.Remove(campo).Should().BeTrue($"el evento publicado por la Web trae {campo}");
+        var incompleto = new MensajeEntrante(Encoding.UTF8.GetBytes(json.ToJsonString()), original.MessageId, original.Tipo, original.Encabezados);
+        var canal = new CanalEntregaSimulado();
+
+        var resultado = await ArmadoMensajeria.Manejador(ArmadoMensajeria.Procesador(e.Context, correos), broker).ManejarAsync(incompleto, canal);
+
+        resultado.Decision.Should().Be(DecisionMensaje.EnviarADlq);
+        resultado.Detalle.Should().Contain(campo);
+        canal.Eventos.Should().Equal("nack-dlq");
+        e.Context.ChangeTracker.Clear();
+        (await e.Context.ResumenesVentasDiarios.CountAsync()).Should().Be(0);
+        (await e.Context.MensajesProcesados.CountAsync()).Should().Be(0);
+        correos.Llamadas.Should().Be(0);
+    }
 }
