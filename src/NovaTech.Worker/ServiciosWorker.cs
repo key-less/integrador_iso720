@@ -44,6 +44,7 @@ public static class ServiciosWorker
         services.AddSingleton<IEscritorCorreos>(sp =>
             new EscritorCorreosEml(ResolverCarpeta(raizContenido, sp.GetRequiredService<IOptions<WorkerOptions>>().Value.CarpetaCorreos)));
         services.AddScoped<ProcesadorVentaRealizada>();
+        services.AddScoped<ProcesadorPagoRegistrado>();
         services.AddScoped<HerramientaDemo>();
         return services;
     }

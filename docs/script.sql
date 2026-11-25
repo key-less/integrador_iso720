@@ -1454,3 +1454,56 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125161321_V31_PagoRegistrado'
+)
+BEGIN
+    CREATE TABLE [NotificacionesPago] (
+        [Id] int NOT NULL IDENTITY,
+        [EventoId] uniqueidentifier NOT NULL,
+        [PagoId] int NOT NULL,
+        [NumeroRecibo] nvarchar(30) NOT NULL,
+        [ClienteEmail] nvarchar(256) NOT NULL,
+        [Asunto] nvarchar(200) NOT NULL,
+        [RutaArchivo] nvarchar(260) NOT NULL,
+        [CreadaEn] datetime2 NOT NULL,
+        CONSTRAINT [PK_NotificacionesPago] PRIMARY KEY ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125161321_V31_PagoRegistrado'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_NotificacionesPago_EventoId] ON [NotificacionesPago] ([EventoId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125161321_V31_PagoRegistrado'
+)
+BEGIN
+    CREATE INDEX [IX_NotificacionesPago_PagoId] ON [NotificacionesPago] ([PagoId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125161321_V31_PagoRegistrado'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261125161321_V31_PagoRegistrado', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

@@ -15,7 +15,7 @@ namespace NovaTech.Worker.Procesamiento;
 /// la marca de idempotencia, la auditoría, el resumen diario y la notificación. Si algo falla, no queda nada a medias
 /// y el mensaje se puede reprocesar desde cero.
 /// </summary>
-public sealed class ProcesadorVentaRealizada
+public sealed class ProcesadorVentaRealizada : IProcesadorEvento
 {
     public const string AccionAuditoria = "VentaRealizadaRecibida";
 

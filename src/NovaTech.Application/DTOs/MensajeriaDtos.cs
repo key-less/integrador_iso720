@@ -18,7 +18,8 @@ public record MensajeSalidaDto(
     int Intentos,
     string? UltimoError,
     string? NumeroVenta,
-    decimal? Total)
+    decimal? Total,
+    string? NumeroRecibo = null)
 {
     public EstadoMensajeSalida Estado =>
         PublicadoEn is not null ? EstadoMensajeSalida.Publicado
@@ -29,6 +30,8 @@ public record MensajeSalidaDto(
 public record MensajeProcesadoDto(long Id, Guid EventoId, string Tipo, DateTime ProcesadoEn, string Consumidor);
 
 public record NotificacionVentaDto(int Id, Guid EventoId, int VentaId, string ClienteEmail, string Asunto, string RutaArchivo, DateTime CreadaEn);
+
+public record NotificacionPagoDto(int Id, Guid EventoId, int PagoId, string NumeroRecibo, string ClienteEmail, string Asunto, string RutaArchivo, DateTime CreadaEn);
 
 public record ResumenVentasDiarioDto(DateTime Fecha, int Cantidad, decimal Total);
 
@@ -43,7 +46,8 @@ public record PanelMensajeriaDto(
     IReadOnlyList<NotificacionVentaDto> Notificaciones,
     IReadOnlyList<ResumenVentasDiarioDto> Resumen,
     string UrlPanelRabbitMq,
-    bool PublicadorHabilitado)
+    bool PublicadorHabilitado,
+    IReadOnlyList<NotificacionPagoDto> Recibos)
 {
     public int TotalVentasResumen => Resumen.Sum(r => r.Cantidad);
     public decimal MontoResumen => Resumen.Sum(r => r.Total);

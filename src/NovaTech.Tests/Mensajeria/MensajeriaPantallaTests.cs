@@ -240,6 +240,7 @@ public class MensajeriaPantallaTests : IClassFixture<NovaTechWebFactory>
 
         var eventos = await _factory.EnContextoAsync(ctx => ctx.MensajesSalida.AsNoTracking().ToListAsync());
         var evento = eventos
+            .Where(m => m.Tipo == "VentaRealizada")   // el outbox de la fábrica compartida también guarda PagoRegistrado (TC201)
             .Select(m => (Fila: m, Json: System.Text.Json.JsonDocument.Parse(m.Contenido).RootElement))
             .Where(x => x.Json.GetProperty("ventaId").GetInt32() == ventaId)
             .Should().ContainSingle("la emisión por la Web graba exactamente un evento para la venta").Subject;
@@ -247,6 +248,154 @@ public class MensajeriaPantallaTests : IClassFixture<NovaTechWebFactory>
         evento.Fila.PublicadoEn.Should().BeNull("en Testing el publicador del outbox está apagado");
         evento.Json.GetProperty("clienteId").GetInt32().Should().Be(clienteId);
         evento.Json.GetProperty("total").GetDecimal().Should().Be(236m, "2 x 100 + ITBIS 18 %");
+    }
+
+    /// <summary>Venta a crédito emitida por la Web (vendedor) y su cuenta por cobrar, lista para cobrarse.</summary>
+    private async Task<(int CuentaId, int ClienteId)> CuentaPorCobrarPorLaWebAsync()
+    {
+        var sufijo = Guid.NewGuid().ToString("N")[..8];
+        var (clienteId, productoId) = await _factory.EnContextoAsync(async ctx =>
+        {
+            var producto = new Producto
+            {
+                Categoria = new Categoria { Nombre = "Cat PG " + sufijo },
+                CodigoSKU = "PG-" + sufijo,
+                Nombre = "Producto PG " + sufijo,
+                PrecioUnitario = 100m,
+                CostoUnitario = 40m,
+                Inventario = new Inventario { CantidadStock = 10 }
+            };
+            var clienteVenta = new Cliente
+            {
+                NumeroDocumento = "PG" + sufijo,
+                TipoDocumento = TipoDocumento.Pasaporte,
+                NombreCompleto = "Cliente PG " + sufijo,
+                Email = sufijo + "@pg.com",
+                Telefono = "1",
+                LimiteCredito = 10_000m
+            };
+            ctx.AddRange(producto, clienteVenta);
+            await ctx.SaveChangesAsync();
+            return (clienteVenta.Id, producto.Id);
+        });
+        var vendedor = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var guardar = await NovaTechWebFactory.EnviarFormularioAsync(vendedor, "/Facturacion/Nueva", new Dictionary<string, string>
+        {
+            ["ClaveOperacion"] = Guid.NewGuid().ToString(),
+            ["ClienteId"] = clienteId.ToString(),
+            ["MetodoPago"] = "Credito",
+            ["DiasCredito"] = "30",
+            ["accion"] = "previsualizar",
+            ["Lineas[0].ProductoId"] = productoId.ToString(),
+            ["Lineas[0].Cantidad"] = "2",
+            ["Lineas[0].DescuentoPorcentaje"] = "0"
+        });
+        guardar.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var ventaId = int.Parse(guardar.Headers.Location!.OriginalString.Split('/').Last());
+        var emitir = await NovaTechWebFactory.EnviarFormularioAsync(vendedor, $"/Facturacion/Emitir/{ventaId}", new Dictionary<string, string>());
+        emitir.Headers.Location!.OriginalString.Should().Contain("/Facturacion/Details/");
+
+        var cuentaId = await _factory.EnContextoAsync(ctx =>
+            ctx.CuentasPorCobrar.AsNoTracking().Where(c => c.Factura.VentaId == ventaId).Select(c => c.Id).SingleAsync());
+        return (cuentaId, clienteId);
+    }
+
+    /// <summary>
+    /// Paso 3 del contrato §6: un cobro hecho por la Web (POST /Facturacion/RegistrarPago) deja su PagoRegistrado en el
+    /// outbox, pendiente porque en Testing el publicador está apagado. Comprueba el cableado real por DI (el parámetro
+    /// opcional IBandejaSalida de FacturacionService), que las pruebas con servicios armados a mano no cubren.
+    /// </summary>
+    [Fact]
+    public async Task TC201_UnCobroRegistradoPorLaWeb_DejaSuPagoRegistradoPendienteEnElOutbox_YUnReenvioNoLoDuplica()
+    {
+        var (cuentaId, clienteId) = await CuentaPorCobrarPorLaWebAsync();
+        var admin = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
+        var formulario = new Dictionary<string, string>
+        {
+            ["CuentaId"] = cuentaId.ToString(),
+            ["ClaveOperacion"] = Guid.NewGuid().ToString(),
+            ["Monto"] = "100",
+            ["MetodoPago"] = "Transferencia",
+            ["Referencia"] = "TRX-201"
+        };
+
+        var cobro = await NovaTechWebFactory.EnviarFormularioAsync(admin, "/Facturacion/RegistrarPago", formulario);
+        var reenvio = await NovaTechWebFactory.EnviarFormularioAsync(admin, "/Facturacion/RegistrarPago", formulario);
+
+        cobro.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        reenvio.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var (pagos, eventos) = await _factory.EnContextoAsync(async ctx => (
+            await ctx.Pagos.AsNoTracking().Where(p => p.CuentaPorCobrarId == cuentaId).ToListAsync(),
+            await ctx.MensajesSalida.AsNoTracking().Where(m => m.Tipo == "PagoRegistrado").ToListAsync()));
+        pagos.Should().ContainSingle("el reenvío con la misma clave no cobra de nuevo");
+        var evento = eventos
+            .Select(m => (Fila: m, Json: System.Text.Json.JsonDocument.Parse(m.Contenido).RootElement))
+            .Where(x => x.Json.GetProperty("cuentaPorCobrarId").GetInt32() == cuentaId)
+            .Should().ContainSingle("el cobro por la Web graba exactamente un evento, y el reenvío no otro").Subject;
+        evento.Fila.ClaveEnrutamiento.Should().Be("pago.registrado");
+        evento.Fila.PublicadoEn.Should().BeNull("en Testing el publicador del outbox está apagado");
+        evento.Json.GetProperty("pagoId").GetInt32().Should().Be(pagos[0].Id);
+        evento.Json.GetProperty("numeroRecibo").GetString().Should().Be(pagos[0].NumeroRecibo);
+        evento.Json.GetProperty("clienteId").GetInt32().Should().Be(clienteId);
+        evento.Json.GetProperty("monto").GetDecimal().Should().Be(100m);
+        evento.Json.GetProperty("saldoNuevo").GetDecimal().Should().Be(136m, "236.00 de la factura menos el pago");
+        evento.Json.GetProperty("metodoPago").GetString().Should().Be("Transferencia");
+    }
+
+    [Fact]
+    public async Task TC202_LaPantallaMuestraElEventoPagoRegistradoYLosRecibos_YPermiteDescargarSuEml()
+    {
+        var carpeta = CarpetaCorreos();
+        Directory.CreateDirectory(carpeta);
+        var nombre = $"TC202-{Guid.NewGuid():N}.eml";
+        var ruta = Path.Combine(carpeta, nombre);
+        await File.WriteAllTextAsync(ruta, "From: prueba@novatech.com.do\r\nSubject: Recibo de prueba\r\n\r\ncuerpo");
+        var recibo = "REC-PANT-" + Guid.NewGuid().ToString("N")[..6];
+        try
+        {
+            var (conArchivo, sinArchivo) = await _factory.EnContextoAsync(async ctx =>
+            {
+                ctx.MensajesSalida.Add(new MensajeSalida
+                {
+                    EventoId = Guid.NewGuid(),
+                    Tipo = "PagoRegistrado",
+                    ClaveEnrutamiento = "pago.registrado",
+                    Contenido = "{\"numeroRecibo\":\"" + recibo + "\",\"monto\":4321.5}"
+                });
+                var a = new NotificacionPago { EventoId = Guid.NewGuid(), PagoId = 1, NumeroRecibo = recibo, ClienteEmail = "recibo.pantalla@test.com", Asunto = "Recibo de ingreso " + recibo, RutaArchivo = nombre };
+                var b = new NotificacionPago { EventoId = Guid.NewGuid(), PagoId = 2, NumeroRecibo = "REC-FALTA", ClienteEmail = "b@test.com", Asunto = "Sin archivo", RutaArchivo = $"no-existe-{Guid.NewGuid():N}.eml" };
+                ctx.NotificacionesPago.AddRange(a, b);
+                await ctx.SaveChangesAsync();
+                return (a.Id, b.Id);
+            });
+            var admin = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
+
+            var pantalla = WebUtility.HtmlDecode(await (await admin.GetAsync("/Mensajeria")).Content.ReadAsStringAsync());
+            var descarga = await admin.GetAsync($"/Mensajeria/Recibo/{conArchivo}");
+            var faltante = await admin.GetAsync($"/Mensajeria/Recibo/{sinArchivo}");
+            var inexistente = await admin.GetAsync("/Mensajeria/Recibo/999999");
+            var vendedor = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+            var sinPermiso = await vendedor.GetAsync($"/Mensajeria/Recibo/{conArchivo}");
+
+            pantalla.Should().Contain("PagoRegistrado · pago.registrado", "el outbox muestra el evento de cobro")
+                .And.Contain("4,321.50", "con su importe")
+                .And.Contain("Recibos de ingreso enviados")
+                .And.Contain("recibo.pantalla@test.com")
+                .And.Contain("Recibo de ingreso " + recibo)
+                .And.Contain("/Mensajeria/Recibo/", "cada recibo enlaza a su .eml");
+            descarga.StatusCode.Should().Be(HttpStatusCode.OK);
+            descarga.Content.Headers.ContentType!.MediaType.Should().Be("message/rfc822");
+            (await descarga.Content.ReadAsStringAsync()).Should().Contain("Subject: Recibo de prueba");
+            faltante.StatusCode.Should().Be(HttpStatusCode.Redirect);
+            faltante.Headers.Location!.OriginalString.Should().EndWith("/Mensajeria");
+            inexistente.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            sinPermiso.StatusCode.Should().Be(HttpStatusCode.Redirect, "solo el Administrador ve los recibos");
+            sinPermiso.Headers.Location!.OriginalString.Should().Contain("AccessDenied");
+        }
+        finally
+        {
+            File.Delete(ruta);
+        }
     }
 
     private string CarpetaCorreos()

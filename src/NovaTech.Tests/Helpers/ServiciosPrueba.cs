@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using NovaTech.Application.Ecf;
+using NovaTech.Application.Mensajeria;
 using NovaTech.Application.Options;
 using NovaTech.Application.Services;
 using NovaTech.Domain.Abstractions;
@@ -32,6 +33,6 @@ public static class ServiciosPrueba
     public static NotaCreditoService NotasCredito(ApplicationDbContext context, IUsuarioActual usuario, EcfOptions? ecf = null, IEmisorEcf? emisor = null) =>
         new(context, usuario, Emision(context, usuario, ecf, emisor), OpcionesFacturacion(), Options.Create(ecf ?? OpcionesEcf()));
 
-    public static FacturacionService Facturacion(ApplicationDbContext context, IUsuarioActual usuario) =>
-        new(context, usuario, OpcionesFacturacion(), Options.Create(OpcionesEcf()));
+    public static FacturacionService Facturacion(ApplicationDbContext context, IUsuarioActual usuario, IBandejaSalida? bandeja = null) =>
+        new(context, usuario, OpcionesFacturacion(), Options.Create(OpcionesEcf()), bandeja);
 }

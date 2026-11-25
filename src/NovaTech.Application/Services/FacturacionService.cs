@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using NovaTech.Application.DTOs;
 using NovaTech.Application.Ecf;
 using NovaTech.Application.Interfaces;
+using NovaTech.Application.Mensajeria;
 using NovaTech.Application.Options;
 using NovaTech.Application.Validation;
 using NovaTech.Domain.Abstractions;
@@ -10,6 +11,7 @@ using NovaTech.Domain.Constants;
 using NovaTech.Domain.Entities;
 using NovaTech.Domain.Enums;
 using NovaTech.Infrastructure.Data;
+using NovaTech.Mensajeria.Eventos;
 
 namespace NovaTech.Application.Services;
 
@@ -19,13 +21,17 @@ public class FacturacionService : IFacturacionService
     private readonly IUsuarioActual _usuario;
     private readonly FacturacionOptions _facturacion;
     private readonly EcfOptions _ecf;
+    // Opcional, igual que en EmisionService: sin bandeja el cobro funciona igual, pero no se publica PagoRegistrado.
+    private readonly IBandejaSalida? _bandejaSalida;
 
-    public FacturacionService(ApplicationDbContext context, IUsuarioActual usuario, IOptions<FacturacionOptions> facturacion, IOptions<EcfOptions> ecf)
+    public FacturacionService(ApplicationDbContext context, IUsuarioActual usuario, IOptions<FacturacionOptions> facturacion, IOptions<EcfOptions> ecf,
+        IBandejaSalida? bandejaSalida = null)
     {
         _context = context;
         _usuario = usuario;
         _facturacion = facturacion.Value;
         _ecf = ecf.Value;
+        _bandejaSalida = bandejaSalida;
     }
 
     private IQueryable<Factura> FacturasVisibles()
@@ -246,7 +252,7 @@ public class FacturacionService : IFacturacionService
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(c => c.Id == pago.CuentaId)
-            .Select(c => new { c.Id, c.FacturaId, c.SaldoPendiente, Factura = c.Factura.NumeroFactura })
+            .Select(c => new { c.Id, c.FacturaId, c.ClienteId, c.SaldoPendiente, Factura = c.Factura.NumeroFactura })
             .FirstOrDefaultAsync();
 
         if (cuenta is null) return new ResultadoPago(false, "La cuenta por cobrar no existe.");
@@ -307,6 +313,18 @@ public class FacturacionService : IFacturacionService
             _context.RegistrosAuditoria.Add(AuditoriaService.Crear(_usuario, "PagoRegistrado", nameof(CuentaPorCobrar), cuenta.Id.ToString(),
                 $"Recibo {registrado.NumeroRecibo}, factura {cuenta.Factura}, pago {monto:N2} ({pago.MetodoPago}{(referencia is null ? "" : $", ref. {referencia}")}), saldo restante {saldo:N2}."));
             await _context.SaveChangesAsync();
+
+            // Evento PagoRegistrado (recibo por correo en el Worker). Va en la misma transacción que el cobro, así que
+            // existe si y solo si el cobro se confirmó, y solo aquí: un reintento idempotente o el camino de la carrera
+            // ya devolvieron el cobro existente más arriba y nunca llegan a este punto. Necesita el Id del pago, que
+            // la base asigna en el primer SaveChanges; por eso son dos guardados dentro de la misma transacción.
+            if (_bandejaSalida is not null)
+            {
+                _bandejaSalida.Agregar(new PagoRegistrado(Guid.NewGuid(), ahora, registrado.Id, registrado.NumeroRecibo!, cuenta.Id,
+                    cuenta.FacturaId, cuenta.Factura, cuenta.ClienteId, monto, saldo, pago.MetodoPago.ToString(), _usuario.Id));
+                await _context.SaveChangesAsync();
+            }
+
             await transaccion.CommitAsync();
         }
         catch (DbUpdateException)

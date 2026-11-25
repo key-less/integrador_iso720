@@ -12,6 +12,9 @@ public interface IMonitorMensajeriaService
 
     /// <summary>Notificación por id, para descargar su .eml. Nulo si no existe.</summary>
     Task<NotificacionVentaDto?> ObtenerNotificacionAsync(int id);
+
+    /// <summary>Notificación de un recibo de ingreso por id, para descargar su .eml. Nulo si no existe.</summary>
+    Task<NotificacionPagoDto?> ObtenerNotificacionPagoAsync(int id);
 }
 
 /// <summary>Consultas de solo lectura de la pantalla Mensajería: outbox, idempotencia, notificaciones y resumen diario.</summary>
@@ -35,8 +38,8 @@ public sealed class MonitorMensajeriaService : IMonitorMensajeriaService
         var salida = (await _context.MensajesSalida.AsNoTracking().OrderByDescending(m => m.Id).Take(filas).ToListAsync())
             .Select(m =>
             {
-                var (numeroVenta, total) = LeerResumen(m.Contenido);
-                return new MensajeSalidaDto(m.Id, m.EventoId, m.Tipo, m.ClaveEnrutamiento, m.CreadoEn, m.PublicadoEn, m.Intentos, m.UltimoError, numeroVenta, total);
+                var (numeroVenta, total, numeroRecibo) = LeerResumen(m.Contenido);
+                return new MensajeSalidaDto(m.Id, m.EventoId, m.Tipo, m.ClaveEnrutamiento, m.CreadoEn, m.PublicadoEn, m.Intentos, m.UltimoError, numeroVenta, total, numeroRecibo);
             })
             .ToList();
 
@@ -46,6 +49,10 @@ public sealed class MonitorMensajeriaService : IMonitorMensajeriaService
 
         var notificaciones = await _context.NotificacionesVenta.AsNoTracking().OrderByDescending(n => n.Id).Take(filas)
             .Select(n => new NotificacionVentaDto(n.Id, n.EventoId, n.VentaId, n.ClienteEmail, n.Asunto, n.RutaArchivo, n.CreadaEn))
+            .ToListAsync();
+
+        var recibos = await _context.NotificacionesPago.AsNoTracking().OrderByDescending(n => n.Id).Take(filas)
+            .Select(n => new NotificacionPagoDto(n.Id, n.EventoId, n.PagoId, n.NumeroRecibo, n.ClienteEmail, n.Asunto, n.RutaArchivo, n.CreadaEn))
             .ToListAsync();
 
         // El orden por fecha (no por decimal) es traducible en SQL Server y en SQLite.
@@ -58,13 +65,15 @@ public sealed class MonitorMensajeriaService : IMonitorMensajeriaService
             conError,
             publicados,
             await _context.MensajesProcesados.CountAsync(),
-            await _context.NotificacionesVenta.CountAsync(),
+            // «Correos generados» suma los de venta y los de recibo.
+            await _context.NotificacionesVenta.CountAsync() + await _context.NotificacionesPago.CountAsync(),
             salida,
             procesados,
             notificaciones,
             resumen,
             _opciones.UrlPanelRabbitMq,
-            _opciones.Habilitada);
+            _opciones.Habilitada,
+            recibos);
     }
 
     public Task<NotificacionVentaDto?> ObtenerNotificacionAsync(int id) =>
@@ -72,20 +81,31 @@ public sealed class MonitorMensajeriaService : IMonitorMensajeriaService
             .Select(n => new NotificacionVentaDto(n.Id, n.EventoId, n.VentaId, n.ClienteEmail, n.Asunto, n.RutaArchivo, n.CreadaEn))
             .FirstOrDefaultAsync();
 
-    /// <summary>Lee del JSON guardado lo que ayuda a reconocer el evento en pantalla; si no se puede, no lo muestra.</summary>
-    private static (string? NumeroVenta, decimal? Total) LeerResumen(string contenido)
+    public Task<NotificacionPagoDto?> ObtenerNotificacionPagoAsync(int id) =>
+        _context.NotificacionesPago.AsNoTracking().Where(n => n.Id == id)
+            .Select(n => new NotificacionPagoDto(n.Id, n.EventoId, n.PagoId, n.NumeroRecibo, n.ClienteEmail, n.Asunto, n.RutaArchivo, n.CreadaEn))
+            .FirstOrDefaultAsync();
+
+    /// <summary>
+    /// Lee del JSON guardado lo que ayuda a reconocer el evento en pantalla; si no se puede, no lo muestra. El importe
+    /// es <c>total</c> en una venta y <c>monto</c> en un cobro.
+    /// </summary>
+    private static (string? NumeroVenta, decimal? Total, string? NumeroRecibo) LeerResumen(string contenido)
     {
         try
         {
             using var documento = JsonDocument.Parse(contenido);
             var raiz = documento.RootElement;
             var numero = raiz.TryGetProperty("numeroVenta", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
-            decimal? total = raiz.TryGetProperty("total", out var t) && t.ValueKind == JsonValueKind.Number ? t.GetDecimal() : null;
-            return (numero, total);
+            var recibo = raiz.TryGetProperty("numeroRecibo", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
+            decimal? total = raiz.TryGetProperty("total", out var t) && t.ValueKind == JsonValueKind.Number ? t.GetDecimal()
+                : raiz.TryGetProperty("monto", out var m) && m.ValueKind == JsonValueKind.Number ? m.GetDecimal()
+                : null;
+            return (numero, total, recibo);
         }
         catch (JsonException)
         {
-            return (null, null);
+            return (null, null, null);
         }
     }
 }

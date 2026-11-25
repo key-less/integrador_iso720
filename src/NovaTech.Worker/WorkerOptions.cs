@@ -28,5 +28,8 @@ public sealed class WorkerOptions
     /// <summary>Nombre con el que se registra el consumidor en <c>MensajesProcesados</c>.</summary>
     public string NombreConsumidor { get; set; } = "NovaTech.Worker.Auditoria";
 
+    /// <summary>Nombre con el que se registra el consumidor de recibos (<c>PagoRegistrado</c>) en <c>MensajesProcesados</c>.</summary>
+    public string NombreConsumidorRecibos { get; set; } = "NovaTech.Worker.Recibos";
+
     public string Remitente { get; set; } = "NovaTech Solutions <facturacion@novatech.com.do>";
 }

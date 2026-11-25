@@ -6,6 +6,15 @@ idempotencia (`MensajeProcesado`), una auditoría (`VentaRealizadaRecibida`), el
 `NotificacionVenta` con su correo simulado `.eml` (carpeta `Worker:CarpetaCorreos`, por defecto `App_Data/correos`).
 El ACK se envía **después** del commit.
 
+## Recibo de ingreso (`PagoRegistrado`)
+
+Además de las ventas, el Worker consume `PagoRegistrado` (clave `pago.registrado` del mismo exchange `novatech.ventas`) desde
+`novatech.recibos.pagos`, con su propia cola de reintento (`.reintento`) y DLQ (`.dlq`) y las mismas reglas de arriba. Por cada cobro,
+en una sola transacción: marca de idempotencia (consumidor `NovaTech.Worker.Recibos`), auditoría `PagoRegistradoRecibido` y una
+`NotificacionPago` con el `.eml` del recibo (datos leídos de la base). El `.eml` no lleva el PDF del recibo: el generador vive en
+`NovaTech.Application`, que el Worker no referencia. La Web lo emite desde `FacturacionService.RegistrarPagoAsync`, dentro de la
+transacción del cobro y solo si el cobro es nuevo (un reintento con la misma clave no lo repite).
+
 ## Arranque
 
 ```powershell

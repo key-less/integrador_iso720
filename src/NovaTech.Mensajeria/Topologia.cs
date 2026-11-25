@@ -10,6 +10,8 @@ namespace NovaTech.Mensajeria;
 ///                                                     ▲                       │
 ///                                                     └──── TTL 5 s ──── novatech.auditoria.ventas.reintento ◄── (error transitorio)
 /// </code>
+/// El evento <c>PagoRegistrado</c> sigue el mismo recorrido con <c>novatech.recibos.pagos</c> (clave <c>pago.registrado</c>),
+/// su cola <c>.reintento</c> y su <c>.dlq</c>.
 /// La cola de reintento no tiene consumidores: el mensaje espera su TTL y RabbitMQ lo devuelve (dead-letter) a la
 /// cola principal a través del exchange por defecto. Es la forma estándar de tener un "retraso" sin plugins.
 /// Si se cambian los argumentos de una cola ya creada, RabbitMQ rechaza la declaración (PRECONDITION_FAILED):
@@ -25,6 +27,15 @@ public static class Topologia
     public const string ColaDlq = "novatech.auditoria.ventas.dlq";
 
     public const string ClaveVentaRealizada = "venta.realizada";
+
+    // Recibos de ingreso (PagoRegistrado): misma forma que la de ventas (principal, reintento y DLQ), en el mismo
+    // exchange de ventas y con el mismo exchange de mensajes muertos, pero con colas y claves propias para que un
+    // problema con los recibos no detenga la auditoría de ventas ni al revés.
+    public const string ColaRecibos = "novatech.recibos.pagos";
+    public const string ColaRecibosReintento = "novatech.recibos.pagos.reintento";
+    public const string ColaRecibosDlq = "novatech.recibos.pagos.dlq";
+
+    public const string ClavePagoRegistrado = "pago.registrado";
 
     /// <summary>Exchange por defecto de AMQP: enruta por nombre de cola.</summary>
     public const string ExchangePorDefecto = "";
@@ -58,12 +69,26 @@ public static class Topologia
             ["x-dead-letter-exchange"] = ExchangePorDefecto,
             ["x-dead-letter-routing-key"] = ColaAuditoria
         }),
-        new(ColaDlq, new Dictionary<string, object?>())
+        new(ColaDlq, new Dictionary<string, object?>()),
+        new(ColaRecibos, new Dictionary<string, object?>
+        {
+            ["x-dead-letter-exchange"] = ExchangeMuertos,
+            ["x-dead-letter-routing-key"] = ColaRecibosDlq
+        }),
+        new(ColaRecibosReintento, new Dictionary<string, object?>
+        {
+            ["x-message-ttl"] = (int)RetrasoReintento.TotalMilliseconds,
+            ["x-dead-letter-exchange"] = ExchangePorDefecto,
+            ["x-dead-letter-routing-key"] = ColaRecibos
+        }),
+        new(ColaRecibosDlq, new Dictionary<string, object?>())
     ];
 
     public static IReadOnlyList<Enlace> Enlaces { get; } =
     [
         new(ColaAuditoria, ExchangeVentas, ClaveVentaRealizada),
-        new(ColaDlq, ExchangeMuertos, ColaDlq)
+        new(ColaDlq, ExchangeMuertos, ColaDlq),
+        new(ColaRecibos, ExchangeVentas, ClavePagoRegistrado),
+        new(ColaRecibosDlq, ExchangeMuertos, ColaRecibosDlq)
     ];
 }

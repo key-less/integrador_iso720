@@ -9,7 +9,7 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h2 class="h3 mb-0 text-gray-800">Mensajería</h2>
-        <p class="text-muted mb-0 small">Evento <code>VentaRealizada</code>: outbox de la Web → RabbitMQ (<code>novatech.ventas</code>) → NovaTech.Worker.</p>
+        <p class="text-muted mb-0 small">Eventos <code>VentaRealizada</code> y <code>PagoRegistrado</code>: outbox de la Web → RabbitMQ (<code>novatech.ventas</code>) → NovaTech.Worker.</p>
     </div>
     <div class="d-flex gap-2">
         <a asp-action="Index" class="btn btn-outline-secondary shadow-sm"><i class="bi bi-arrow-clockwise me-1"></i> Actualizar</a>
@@ -69,19 +69,19 @@
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0" id="tabla-outbox">
                 <thead>
-                    <tr><th>#</th><th>Evento</th><th>Venta</th><th class="text-end">Total</th><th>Creado</th><th>Publicado</th><th class="text-center">Intentos</th><th>Estado</th></tr>
+                    <tr><th>#</th><th>Evento</th><th>Documento</th><th class="text-end">Importe</th><th>Creado</th><th>Publicado</th><th class="text-center">Intentos</th><th>Estado</th></tr>
                 </thead>
                 <tbody>
                     @if (!Model.Salida.Any())
                     {
-                        <tr><td colspan="8" class="text-center text-muted py-3">Todavía no hay eventos. Emita una factura para generar uno.</td></tr>
+                        <tr><td colspan="8" class="text-center text-muted py-3">Todavía no hay eventos. Emita una factura o registre un cobro para generar uno.</td></tr>
                     }
                     @foreach (var m in Model.Salida)
                     {
                         <tr>
                             <td>@m.Id</td>
                             <td><code title="@m.EventoId">@Corto(m.EventoId)</code><div class="small text-muted">@m.Tipo · @m.ClaveEnrutamiento</div></td>
-                            <td>@(m.NumeroVenta ?? "-")</td>
+                            <td>@(m.NumeroVenta ?? m.NumeroRecibo ?? "-")</td>
                             <td class="text-end">@(m.Total?.ToString("N2") ?? "-")</td>
                             <td class="small">@Fecha(m.CreadoEn)</td>
                             <td class="small">@Fecha(m.PublicadoEn)</td>
@@ -181,6 +181,37 @@
                             <td class="small">@Fecha(n.CreadaEn)</td>
                             <td class="text-end">
                                 <a asp-action="Correo" asp-route-id="@n.Id" class="btn btn-sm btn-outline-primary" title="Descargar @n.RutaArchivo">
+                                    <i class="bi bi-download me-1"></i>.eml
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow my-4">
+    <div class="card-header bg-white fw-bold"><i class="bi bi-receipt me-2"></i>Recibos de ingreso enviados (evento PagoRegistrado, .eml)</div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="tabla-recibos">
+                <thead><tr><th>Recibo</th><th>Destinatario</th><th>Asunto</th><th>Creado</th><th class="text-end">Correo</th></tr></thead>
+                <tbody>
+                    @if (!Model.Recibos.Any())
+                    {
+                        <tr><td colspan="5" class="text-center text-muted py-3">Sin recibos. Registre un cobro para generar uno.</td></tr>
+                    }
+                    @foreach (var r in Model.Recibos)
+                    {
+                        <tr>
+                            <td>@r.NumeroRecibo</td>
+                            <td>@r.ClienteEmail</td>
+                            <td>@r.Asunto</td>
+                            <td class="small">@Fecha(r.CreadaEn)</td>
+                            <td class="text-end">
+                                <a asp-action="Recibo" asp-route-id="@r.Id" class="btn btn-sm btn-outline-primary" title="Descargar @r.RutaArchivo">
                                     <i class="bi bi-download me-1"></i>.eml
                                 </a>
                             </td>

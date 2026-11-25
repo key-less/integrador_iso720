@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NovaTech.Mensajeria;
+using NovaTech.Mensajeria.Eventos;
 using NovaTech.Mensajeria.RabbitMq;
 using NovaTech.Worker.Procesamiento;
 using RabbitMQ.Client;
@@ -55,8 +56,11 @@ internal sealed class PublicadorReintentosVigilado : IPublicadorMensajes
     }
 }
 
+/// <summary>Una cola que el Worker consume: su cola de reintento, su DLQ y el procesador que le corresponde.</summary>
+internal sealed record ColaConsumida(string Cola, string ColaReintento, string ColaDlq, string TipoPorDefecto, Func<IServiceProvider, IProcesadorEvento> Procesador);
+
 /// <summary>
-/// Transporte RabbitMQ del consumidor: conecta (reintentando si el broker no está), declara la topología, fija
+/// Transporte RabbitMQ del consumidor (ventas y recibos de pago): conecta (reintentando si el broker no está), declara la topología, fija
 /// <c>BasicQos(prefetch)</c> y consume con <c>autoAck = false</c>. Cada entrega se procesa en su propio scope
 /// de DI, con su propio DbContext.
 /// </summary>
@@ -64,6 +68,15 @@ public sealed class ConsumidorVentasRabbitMq : BackgroundService
 {
     private static readonly TimeSpan EsperaInicial = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan EsperaMaxima = TimeSpan.FromSeconds(60);
+
+    /// <summary>Las dos colas del Worker: auditoría de ventas (<c>VentaRealizada</c>) y recibos (<c>PagoRegistrado</c>).</summary>
+    private static readonly ColaConsumida[] Colas =
+    [
+        new(Topologia.ColaAuditoria, Topologia.ColaReintento, Topologia.ColaDlq, VentaRealizada.NombreTipo,
+            sp => sp.GetRequiredService<ProcesadorVentaRealizada>()),
+        new(Topologia.ColaRecibos, Topologia.ColaRecibosReintento, Topologia.ColaRecibosDlq, PagoRegistrado.NombreTipo,
+            sp => sp.GetRequiredService<ProcesadorPagoRegistrado>())
+    ];
 
     private readonly IConexionBroker _conexion;
     private readonly IServiceScopeFactory _scopes;
@@ -137,22 +150,26 @@ public sealed class ConsumidorVentasRabbitMq : BackgroundService
             new PublicadorEnCanal(canalReintentos, TimeSpan.FromSeconds(Math.Max(1, _rabbit.TiempoConfirmacionSegundos))));
         var cerrado = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var consumidor = new AsyncEventingBasicConsumer(canal);
-        consumidor.ReceivedAsync += async (_, entrega) =>
+        // Un consumidor por cola, en el mismo canal: cada uno llama a su propio procesador y usa su propia cola de reintento.
+        var consumidores = Colas.Select(cola => (Cola: cola, Consumidor: new AsyncEventingBasicConsumer(canal))).ToList();
+        foreach (var (cola, consumidor) in consumidores)
         {
-            await AlRecibirAsync(canal, publicadorReintentos, entrega, stoppingToken);
-            // Si la copia a la cola de reintento falló (canal de reintentos roto o cola borrada: mandatory la
-            // devuelve), seguir con estos canales solo haría rebotar el mensaje sin fin, sin subir x-intento.
-            // Se rearma todo: canales nuevos y topología declarada otra vez.
-            if (publicadorReintentos.Fallo) cerrado.TrySetResult();
-        };
-        // El broker cancela el consumidor (basic.cancel) si la cola se borra; el canal sigue abierto pero ya no
-        // llega nada. Se vuelve a suscribir desde cero, lo que también vuelve a declarar la cola.
-        consumidor.UnregisteredAsync += (_, _) =>
-        {
-            cerrado.TrySetResult();
-            return Task.CompletedTask;
-        };
+            consumidor.ReceivedAsync += async (_, entrega) =>
+            {
+                await AlRecibirAsync(canal, publicadorReintentos, cola, entrega, stoppingToken);
+                // Si la copia a la cola de reintento falló (canal de reintentos roto o cola borrada: mandatory la
+                // devuelve), seguir con estos canales solo haría rebotar el mensaje sin fin, sin subir x-intento.
+                // Se rearma todo: canales nuevos y topología declarada otra vez.
+                if (publicadorReintentos.Fallo) cerrado.TrySetResult();
+            };
+            // El broker cancela el consumidor (basic.cancel) si la cola se borra; el canal sigue abierto pero ya no
+            // llega nada. Se vuelve a suscribir desde cero, lo que también vuelve a declarar la cola.
+            consumidor.UnregisteredAsync += (_, _) =>
+            {
+                cerrado.TrySetResult();
+                return Task.CompletedTask;
+            };
+        }
         AsyncEventHandler<ShutdownEventArgs> alCerrarCanal = (_, _) =>
         {
             // Si cayó la conexión entera, la recuperación automática del cliente restaura canal y consumidor.
@@ -163,15 +180,18 @@ public sealed class ConsumidorVentasRabbitMq : BackgroundService
         canal.ChannelShutdownAsync += alCerrarCanal;
         canalReintentos.ChannelShutdownAsync += alCerrarCanal;
 
-        await canal.BasicConsumeAsync(Topologia.ColaAuditoria, autoAck: false, consumer: consumidor, cancellationToken: stoppingToken);
-        _logger.LogInformation("Worker escuchando {Cola} (prefetch {Prefetch}, ACK manual) como {Consumidor}.",
-            Topologia.ColaAuditoria, _opciones.Prefetch, _opciones.NombreConsumidor);
+        foreach (var (cola, consumidor) in consumidores)
+        {
+            await canal.BasicConsumeAsync(cola.Cola, autoAck: false, consumer: consumidor, cancellationToken: stoppingToken);
+            _logger.LogInformation("Worker escuchando {Cola} (prefetch {Prefetch}, ACK manual) como {Consumidor}.",
+                cola.Cola, _opciones.Prefetch, _opciones.NombreConsumidor);
+        }
 
         await cerrado.Task.WaitAsync(stoppingToken);
         _logger.LogWarning("El canal consumidor se cerró; se vuelve a conectar.");
     }
 
-    private async Task AlRecibirAsync(IChannel canal, IPublicadorMensajes publicadorReintentos, BasicDeliverEventArgs entrega, CancellationToken stoppingToken)
+    private async Task AlRecibirAsync(IChannel canal, IPublicadorMensajes publicadorReintentos, ColaConsumida cola, BasicDeliverEventArgs entrega, CancellationToken stoppingToken)
     {
         var propiedades = entrega.BasicProperties;
         var encabezados = propiedades.Headers is null
@@ -184,7 +204,8 @@ public sealed class ConsumidorVentasRabbitMq : BackgroundService
         try
         {
             using var scope = _scopes.CreateScope();
-            var manejador = new ManejadorEntregas(scope.ServiceProvider.GetRequiredService<ProcesadorVentaRealizada>(), publicadorReintentos, _loggerManejador);
+            var manejador = new ManejadorEntregas(cola.Procesador(scope.ServiceProvider), publicadorReintentos, _loggerManejador,
+                cola.ColaReintento, cola.ColaDlq, cola.TipoPorDefecto);
             await manejador.ManejarAsync(mensaje, new CanalEntregaRabbitMq(canal, entrega.DeliveryTag), stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

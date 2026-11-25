@@ -20,15 +20,26 @@ public interface ICanalEntrega
 /// </summary>
 public sealed class ManejadorEntregas
 {
-    private readonly ProcesadorVentaRealizada _procesador;
+    private readonly IProcesadorEvento _procesador;
     private readonly IPublicadorMensajes _publicadorReintentos;
     private readonly ILogger<ManejadorEntregas> _logger;
+    private readonly string _colaReintento;
+    private readonly string _colaDlq;
+    private readonly string _tipoPorDefecto;
 
-    public ManejadorEntregas(ProcesadorVentaRealizada procesador, IPublicadorMensajes publicadorReintentos, ILogger<ManejadorEntregas> logger)
+    /// <param name="procesador">Lógica del tipo de evento de la cola que se está consumiendo.</param>
+    /// <param name="colaReintento">Cola de reintento de esa misma cola (cada cola tiene la suya).</param>
+    /// <param name="colaDlq">Su DLQ; solo se usa para el registro.</param>
+    /// <param name="tipoPorDefecto">Tipo con el que se republica un mensaje que llegó sin el encabezado <c>x-tipo</c>.</param>
+    public ManejadorEntregas(IProcesadorEvento procesador, IPublicadorMensajes publicadorReintentos, ILogger<ManejadorEntregas> logger,
+        string colaReintento = Topologia.ColaReintento, string colaDlq = Topologia.ColaDlq, string tipoPorDefecto = VentaRealizada.NombreTipo)
     {
         _procesador = procesador;
         _publicadorReintentos = publicadorReintentos;
         _logger = logger;
+        _colaReintento = colaReintento;
+        _colaDlq = colaDlq;
+        _tipoPorDefecto = tipoPorDefecto;
     }
 
     public async Task<ResultadoProcesamiento> ManejarAsync(MensajeEntrante mensaje, ICanalEntrega canal, CancellationToken cancellationToken = default)
@@ -44,7 +55,7 @@ public sealed class ManejadorEntregas
             case DecisionMensaje.EnviarADlq:
                 await canal.NackAsync(reencolar: false, cancellationToken);
                 _logger.LogError("Mensaje {MessageId} enviado a la DLQ ({Cola}) tras el intento {Intento}: {Detalle}",
-                    mensaje.MessageId, Topologia.ColaDlq, resultado.Intento, resultado.Detalle);
+                    mensaje.MessageId, _colaDlq, resultado.Intento, resultado.Detalle);
                 break;
 
             case DecisionMensaje.Reintentar:
@@ -67,9 +78,9 @@ public sealed class ManejadorEntregas
         {
             await _publicadorReintentos.PublicarAsync(new MensajeAPublicar(
                 Topologia.ExchangePorDefecto,
-                Topologia.ColaReintento,
+                _colaReintento,
                 mensaje.MessageId ?? resultado.EventoId?.ToString() ?? Guid.NewGuid().ToString(),
-                mensaje.Tipo ?? VentaRealizada.NombreTipo,
+                mensaje.Tipo ?? _tipoPorDefecto,
                 mensaje.Cuerpo,
                 Encabezados.ConIntento(mensaje.Encabezados, siguiente)), cancellationToken);
         }
@@ -83,6 +94,6 @@ public sealed class ManejadorEntregas
 
         await canal.AckAsync(cancellationToken);
         _logger.LogWarning("Mensaje {MessageId} enviado a {Cola} (x-intento = {Intento}); vuelve en {Segundos} s.",
-            mensaje.MessageId, Topologia.ColaReintento, siguiente, Topologia.RetrasoReintento.TotalSeconds);
+            mensaje.MessageId, _colaReintento, siguiente, Topologia.RetrasoReintento.TotalSeconds);
     }
 }

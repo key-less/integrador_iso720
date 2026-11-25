@@ -9,6 +9,7 @@ using NovaTech.Domain.Enums;
 using NovaTech.Infrastructure.Data;
 using NovaTech.Mensajeria;
 using NovaTech.Mensajeria.RabbitMq;
+using NovaTech.Tests.Facturacion;
 using NovaTech.Tests.Helpers;
 using NovaTech.Worker;
 using NovaTech.Worker.Consumo;
@@ -79,7 +80,7 @@ public class RabbitMqRealTests : IAsyncLifetime
         var conexion = await _conexion.ObtenerAsync();
         _canal = await conexion.CreateChannelAsync();
         await TopologiaRabbitMq.DeclararAsync(_canal);
-        foreach (var cola in new[] { Topologia.ColaAuditoria, Topologia.ColaReintento, Topologia.ColaDlq })
+        foreach (var cola in new[] { Topologia.ColaAuditoria, Topologia.ColaReintento, Topologia.ColaDlq, Topologia.ColaRecibos, Topologia.ColaRecibosReintento, Topologia.ColaRecibosDlq })
         {
             await _canal.QueuePurgeAsync(cola);
         }
@@ -309,6 +310,63 @@ public class RabbitMqRealTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// Paso 3 del contrato §6 contra el broker real: el cobro graba PagoRegistrado en el outbox, se publica con
+    /// confirmación a <c>novatech.recibos.pagos</c> (no a la cola de ventas), el consumidor genera el recibo, un
+    /// duplicado no repite nada y un mensaje roto va a la DLQ de recibos.
+    /// </summary>
+    [FactRabbitMq]
+    public async Task TC203_Broker_PagoRegistrado_LlegaALaColaDeRecibos_ElWorkerGeneraElReciboYUnPoisonVaASuDlq()
+    {
+        var e = await EscenarioFacturacion.CrearAsync();
+        var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 2));
+        var cuentaId = await e.CuentaDeAsync(facturaId);
+        (await ArmadoMensajeria.FacturacionConOutbox(e).RegistrarPagoAsync(new NovaTech.Application.DTOs.PagoCuentaViewModel
+        {
+            CuentaId = cuentaId,
+            Monto = 100m,
+            MetodoPago = MetodoPago.Efectivo,
+            ClaveOperacion = Guid.NewGuid()
+        })).Exito.Should().BeTrue();
+        e.Context.ChangeTracker.Clear();
+        await using var publicador = new PublicadorRabbitMq(_conexion!, Opciones);
+
+        (await ArmadoMensajeria.Outbox(e.Context, publicador).PublicarPendientesAsync(10)).Publicados.Should().Be(1);
+        e.Context.ChangeTracker.Clear();
+        (await ContarAsync(Topologia.ColaAuditoria)).Should().Be(0u, "el cobro no va a la cola de ventas");
+        (await ContarAsync(Topologia.ColaRecibos)).Should().Be(1u);
+
+        var correos = new CorreosEnMemoria();
+        await using var consumidor = IniciarConsumidor(e.Context, correos, ModoSimulacionFallo.Ninguno, out var host);
+        await host.StartAsync(CancellationToken.None);
+        try
+        {
+            (await EsperarAsync(async () => await e.Context.NotificacionesPago.CountAsync() == 1, TimeSpan.FromSeconds(15)))
+                .Should().BeTrue("el consumidor procesa el evento de cobro");
+            await Task.Delay(1500);
+            correos.Archivos.Should().HaveCount(1);
+            correos.Archivos.Values.Single().Should().Contain("REC-00000001").And.Contain("136.00");
+            (await ContarAsync(Topologia.ColaRecibos)).Should().Be(0u, "el mensaje se confirmó después del commit");
+
+            var herramienta = new HerramientaDemo(e.Context, publicador, NullLogger<HerramientaDemo>.Instance);
+            (await herramienta.PublicarDuplicadoAsync(null)).CodigoSalida.Should().Be(0);
+            await Task.Delay(2000);
+            (await e.Context.NotificacionesPago.CountAsync()).Should().Be(1, "el duplicado se confirma sin repetir la acción");
+            (await e.Context.MensajesProcesados.CountAsync()).Should().Be(1);
+
+            await publicador.PublicarAsync(new MensajeAPublicar(Topologia.ExchangeVentas, Topologia.ClavePagoRegistrado,
+                Guid.NewGuid().ToString(), "PagoRegistrado", Encoding.UTF8.GetBytes("{\"pagoId\":")));
+            (await EsperarAsync(async () => await ContarAsync(Topologia.ColaRecibosDlq) == 1, TimeSpan.FromSeconds(10)))
+                .Should().BeTrue("el mensaje corrupto termina en la DLQ de recibos");
+            (await ContarAsync(Topologia.ColaRecibosReintento)).Should().Be(0u, "un poison no se reintenta");
+            (await ContarAsync(Topologia.ColaDlq)).Should().Be(0u, "y no en la de ventas");
+        }
+        finally
+        {
+            await host.StopAsync(CancellationToken.None);
+        }
+    }
+
+    /// <summary>
     /// Consumidor real (<see cref="ConsumidorVentasRabbitMq"/>, con su BasicQos y su ACK manual) sobre la misma
     /// base SQLite del escenario y los correos en memoria.
     /// </summary>
@@ -324,6 +382,7 @@ public class RabbitMqRealTests : IAsyncLifetime
             .AddScoped<ApplicationDbContext>(_ => new SqliteTestDbContext(opcionesDb))
             .AddSingleton<NovaTech.Worker.Correo.IEscritorCorreos>(correos)
             .AddScoped<ProcesadorVentaRealizada>()
+            .AddScoped<ProcesadorPagoRegistrado>()
             .AddSingleton<ConsumidorVentasRabbitMq>()
             .BuildServiceProvider();
         host = servicios.GetRequiredService<ConsumidorVentasRabbitMq>();

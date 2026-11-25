@@ -22,49 +22,63 @@ public static class SerializadorEventos
     };
 
     /// <summary>Campos que el enunciado exige en <see cref="VentaRealizada"/>, más el identificador del evento.</summary>
-    private static readonly string[] CamposObligatorios = ["eventoId", "ventaId", "clienteId", "fecha", "total"];
+    private static readonly string[] CamposObligatoriosVenta = ["eventoId", "ventaId", "clienteId", "fecha", "total"];
+
+    /// <summary>
+    /// Campos de <see cref="PagoRegistrado"/> sin los que el recibo no se puede armar. Un campo ausente es un evento
+    /// roto (poison), no un valor por defecto: un <c>saldoNuevo</c> de 0 es un valor posible y no debe inventarse.
+    /// </summary>
+    private static readonly string[] CamposObligatoriosPago =
+        ["eventoId", "pagoId", "numeroRecibo", "cuentaPorCobrarId", "facturaId", "clienteId", "monto", "saldoNuevo"];
 
     /// <summary>Serializa con el tipo concreto del evento (no con la interfaz, que perdería sus campos).</summary>
     public static string SerializarTexto(IEventoIntegracion evento) => JsonSerializer.Serialize(evento, evento.GetType(), Opciones);
 
-    public static VentaRealizada DeserializarVentaRealizada(ReadOnlySpan<byte> cuerpo)
+    public static VentaRealizada DeserializarVentaRealizada(ReadOnlySpan<byte> cuerpo) =>
+        Deserializar<VentaRealizada>(cuerpo, VentaRealizada.NombreTipo, CamposObligatoriosVenta, ValidarVenta);
+
+    public static PagoRegistrado DeserializarPagoRegistrado(ReadOnlySpan<byte> cuerpo) =>
+        Deserializar<PagoRegistrado>(cuerpo, PagoRegistrado.NombreTipo, CamposObligatoriosPago, ValidarPago);
+
+    private static T Deserializar<T>(ReadOnlySpan<byte> cuerpo, string nombreTipo, string[] camposObligatorios, Action<T> validar)
+        where T : class, IEventoIntegracion
     {
-        VentaRealizada? evento;
+        T? evento;
         try
         {
             using var documento = JsonDocument.Parse(cuerpo.ToArray());
             if (documento.RootElement.ValueKind != JsonValueKind.Object) throw new EventoInvalidoException("El mensaje no es un objeto JSON.");
 
             if (documento.RootElement.TryGetProperty("tipo", out var tipo) && tipo.ValueKind == JsonValueKind.String
-                && tipo.GetString() != VentaRealizada.NombreTipo)
+                && tipo.GetString() != nombreTipo)
             {
-                throw new EventoInvalidoException($"Se esperaba un evento {VentaRealizada.NombreTipo} y llegó {tipo.GetString()}.");
+                throw new EventoInvalidoException($"Se esperaba un evento {nombreTipo} y llegó {tipo.GetString()}.");
             }
 
             // Un campo ausente llegaría con su valor por defecto, y para "total" el 0 es un valor posible: sin esta
             // comprobación el evento incompleto se aceptaba como una venta de RD$ 0.00.
-            var faltantes = CamposObligatorios
+            var faltantes = camposObligatorios
                 .Where(campo => !documento.RootElement.EnumerateObject().Any(p => string.Equals(p.Name, campo, StringComparison.OrdinalIgnoreCase)))
                 .ToList();
             if (faltantes.Count > 0)
             {
-                throw new EventoInvalidoException($"Al evento {VentaRealizada.NombreTipo} le faltan campos obligatorios: {string.Join(", ", faltantes)}.");
+                throw new EventoInvalidoException($"Al evento {nombreTipo} le faltan campos obligatorios: {string.Join(", ", faltantes)}.");
             }
 
-            evento = documento.RootElement.Deserialize<VentaRealizada>(Opciones);
+            evento = documento.RootElement.Deserialize<T>(Opciones);
         }
         catch (JsonException e)
         {
-            throw new EventoInvalidoException($"El mensaje no es un JSON válido de {VentaRealizada.NombreTipo}: {e.Message}", e);
+            throw new EventoInvalidoException($"El mensaje no es un JSON válido de {nombreTipo}: {e.Message}", e);
         }
 
         if (evento is null) throw new EventoInvalidoException("El mensaje está vacío.");
-        Validar(evento);
+        validar(evento);
         return evento;
     }
 
     /// <summary>Un campo ausente en el JSON llega con su valor por defecto; aquí se distingue de un dato real.</summary>
-    private static void Validar(VentaRealizada evento)
+    private static void ValidarVenta(VentaRealizada evento)
     {
         var faltantes = new List<string>();
         if (evento.EventoId == Guid.Empty) faltantes.Add("eventoId");
@@ -73,9 +87,29 @@ public static class SerializadorEventos
         if (evento.Fecha == default) faltantes.Add("fecha");
         if (evento.Total < 0) faltantes.Add("total (negativo)");
 
+        LanzarSiHay(VentaRealizada.NombreTipo, faltantes);
+    }
+
+    private static void ValidarPago(PagoRegistrado evento)
+    {
+        var faltantes = new List<string>();
+        if (evento.EventoId == Guid.Empty) faltantes.Add("eventoId");
+        if (evento.PagoId <= 0) faltantes.Add("pagoId");
+        if (string.IsNullOrWhiteSpace(evento.NumeroRecibo)) faltantes.Add("numeroRecibo");
+        if (evento.CuentaPorCobrarId <= 0) faltantes.Add("cuentaPorCobrarId");
+        if (evento.FacturaId <= 0) faltantes.Add("facturaId");
+        if (evento.ClienteId <= 0) faltantes.Add("clienteId");
+        if (evento.Monto <= 0) faltantes.Add("monto (debe ser mayor a 0)");
+        if (evento.SaldoNuevo < 0) faltantes.Add("saldoNuevo (negativo)");
+
+        LanzarSiHay(PagoRegistrado.NombreTipo, faltantes);
+    }
+
+    private static void LanzarSiHay(string nombreTipo, List<string> faltantes)
+    {
         if (faltantes.Count > 0)
         {
-            throw new EventoInvalidoException($"Al evento {VentaRealizada.NombreTipo} le faltan campos o tienen valores inválidos: {string.Join(", ", faltantes)}.");
+            throw new EventoInvalidoException($"Al evento {nombreTipo} le faltan campos o tienen valores inválidos: {string.Join(", ", faltantes)}.");
         }
     }
 }

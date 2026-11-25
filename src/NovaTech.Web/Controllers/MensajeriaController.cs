@@ -26,16 +26,26 @@ public class MensajeriaController : Controller
 
     public async Task<IActionResult> Index() => View(await _monitor.ObtenerPanelAsync());
 
-    /// <summary>Descarga el .eml de una notificación. Se abre con Outlook, Thunderbird o el Bloc de notas.</summary>
+    /// <summary>Descarga el .eml de una notificación de venta. Se abre con Outlook, Thunderbird o el Bloc de notas.</summary>
     public async Task<IActionResult> Correo(int id)
     {
         var notificacion = await _monitor.ObtenerNotificacionAsync(id);
-        if (notificacion is null) return NotFound();
+        return notificacion is null ? NotFound() : EntregarCorreo(notificacion.RutaArchivo);
+    }
 
+    /// <summary>Descarga el .eml del recibo de ingreso de un cobro (evento <c>PagoRegistrado</c>).</summary>
+    public async Task<IActionResult> Recibo(int id)
+    {
+        var notificacion = await _monitor.ObtenerNotificacionPagoAsync(id);
+        return notificacion is null ? NotFound() : EntregarCorreo(notificacion.RutaArchivo);
+    }
+
+    private IActionResult EntregarCorreo(string rutaArchivo)
+    {
         // La base guarda solo el nombre del archivo. Aun así se reduce a nombre (sin carpetas) y se comprueba que
         // la ruta final quede dentro de la carpeta de correos: un valor manipulado no puede leer otro archivo del disco.
         var carpeta = Path.GetFullPath(Path.Combine(_entorno.ContentRootPath, _opciones.CarpetaCorreos));
-        var nombre = Path.GetFileName(notificacion.RutaArchivo);
+        var nombre = Path.GetFileName(rutaArchivo);
         var ruta = Path.GetFullPath(Path.Combine(carpeta, nombre));
         var dentro = ruta.StartsWith(carpeta.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
         if (string.IsNullOrEmpty(nombre) || !dentro || !System.IO.File.Exists(ruta))
