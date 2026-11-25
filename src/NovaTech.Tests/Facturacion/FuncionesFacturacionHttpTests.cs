@@ -247,4 +247,24 @@ public class FuncionesFacturacionHttpTests : IClassFixture<NovaTechWebFactory>
         html.Should().Contain($"<td>{dia:dd/MM/yyyy}</td>");
         html.Should().NotContain($"<td>{dia.AddDays(-1):dd/MM/yyyy}</td>");
     }
+
+    [Fact]
+    public async Task TC149_EstadoDeCuenta_LaRutaDelContratoConElClienteEnLaRuta_MuestraSuEstadoYSeExporta()
+    {
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
+        var (clienteId, productoId) = await SembrarAsync("edc3");
+        var (_, cuentaId) = await FacturarACreditoAsync(cliente, clienteId, productoId);
+        await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/RegistrarPago", FormularioCobro(cuentaId, Guid.NewGuid()));
+        var recibo = await _factory.EnContextoAsync(c => c.Pagos.Where(p => p.CuentaPorCobrarId == cuentaId).Select(p => p.NumeroRecibo).SingleAsync());
+
+        // Diseño §4.B.2: /Facturacion/EstadoCuenta/{clienteId}?desde=&hasta=
+        var html = await cliente.GetStringAsync($"/Facturacion/EstadoCuenta/{clienteId}");
+        var pdf = await cliente.GetAsync($"/Facturacion/EstadoCuenta/{clienteId}?formato=Pdf");
+
+        html.Should().Contain(recibo!, "el cliente viene en la ruta, no en la cadena de consulta");
+        html.Should().Contain($"href=\"/Facturacion/EstadoCuenta/{clienteId}?formato=Pdf\"", "la exportación conserva el cliente de la ruta");
+        pdf.StatusCode.Should().Be(HttpStatusCode.OK);
+        pdf.Content.Headers.ContentType!.MediaType.Should().Be("application/pdf");
+        (await cliente.GetAsync("/Facturacion/EstadoCuenta/999999")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
 }

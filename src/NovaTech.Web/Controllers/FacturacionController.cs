@@ -308,7 +308,12 @@ public class FacturacionController : Controller
     /// Estado de cuenta del cliente con saldo corrido y antigüedad. Se exporta con el mismo modelo tabular que
     /// el resto de los reportes, para que la pantalla, el PDF y el Excel digan exactamente lo mismo.
     /// </summary>
+    /// <remarks>
+    /// La ruta del contrato es <c>/Facturacion/EstadoCuenta/{clienteId}</c>. La ruta convencional solo conoce
+    /// <c>{id}</c>, así que sin esta plantilla el enlace del contrato mostraba el selector vacío.
+    /// </remarks>
     [Authorize(Policy = Permisos.ClientesVer)]
+    [HttpGet("Facturacion/EstadoCuenta/{clienteId:int?}")]
     public async Task<IActionResult> EstadoCuenta(int? clienteId, DateOnly? desde, DateOnly? hasta, FormatoExportacion? formato)
     {
         ViewBag.Clientes = await _catalogo.ClientesAsync();
