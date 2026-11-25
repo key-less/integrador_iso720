@@ -40,7 +40,7 @@ public class AuditoriaFacturacionTests
     // ---- ITBIS y redondeo ----------------------------------------------------------------------------------
 
     [Fact]
-    public async Task TC90_ItbisEnLaMitad_SeRedondeaHaciaArribaIgualEnBaseDeDatosXmlYPdf()
+    public async Task TC123_ItbisEnLaMitad_SeRedondeaHaciaArribaIgualEnBaseDeDatosXmlYPdf()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var p = await e.ProductoAsync("MID-1", 12.25m); // 12.25 × 18 % = 2.205
@@ -59,7 +59,7 @@ public class AuditoriaFacturacionTests
     }
 
     [Fact]
-    public async Task TC91_ElDescuentoSeAplicaAntesDelImpuestoYSeRedondeaPorLinea()
+    public async Task TC124_ElDescuentoSeAplicaAntesDelImpuestoYSeRedondeaPorLinea()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var p = await e.ProductoAsync("DSC-1", 10.10m); // 5 % de 10.10 = 0.505
@@ -78,7 +78,7 @@ public class AuditoriaFacturacionTests
     }
 
     [Fact]
-    public async Task TC92_LasLineasDeLaFacturaImpresa_SumanExactamenteElItbisTotal()
+    public async Task TC125_LasLineasDeLaFacturaImpresa_SumanExactamenteElItbisTotal()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var p1 = await e.ProductoAsync("RND-1", 10.25m); // 10.25 × 18 % = 1.845 → 1.85 por línea
@@ -93,7 +93,7 @@ public class AuditoriaFacturacionTests
     }
 
     [Fact]
-    public async Task TC93_LasLineasDeLaNotaDeCreditoImpresa_SumanElItbisDeLaNota()
+    public async Task TC126_LasLineasDeLaNotaDeCreditoImpresa_SumanElItbisDeLaNota()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var p1 = await e.ProductoAsync("RND-3", 10.25m);
@@ -115,7 +115,7 @@ public class AuditoriaFacturacionTests
     [InlineData(19.99, 7, 10)]
     [InlineData(1234.56, 2, 5)]
     [InlineData(0.99, 13, 7.5)]
-    public async Task TC94_TotalDeFactura_IgualAlDeLaVentaALaCuentaPorCobrarYAlXml(double precio, int cantidad, double descuento)
+    public async Task TC127_TotalDeFactura_IgualAlDeLaVentaALaCuentaPorCobrarYAlXml(double precio, int cantidad, double descuento)
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var p = await e.ProductoAsync("TOT-1", (decimal)precio);
@@ -144,7 +144,7 @@ public class AuditoriaFacturacionTests
     [InlineData(TipoDocumento.RNC, "131000017", "E31")]
     [InlineData(TipoDocumento.Cedula, "00100000025", "E32")]
     [InlineData(TipoDocumento.Pasaporte, "PX998877", "E32")]
-    public async Task TC95_TipoDeComprobante_DependeDelDocumentoDelCliente(TipoDocumento tipo, string documento, string prefijo)
+    public async Task TC128_TipoDeComprobante_DependeDelDocumentoDelCliente(TipoDocumento tipo, string documento, string prefijo)
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var cliente = await e.ClienteAsync(tipo, documento);
@@ -157,7 +157,7 @@ public class AuditoriaFacturacionTests
     [Theory]
     [InlineData(211_864.40, true)]   // total 249,999.99: bajo el umbral, se informa por resumen (RFCE)
     [InlineData(211_864.41, false)]  // total 250,000.00: en el umbral ya se envía el e-CF completo
-    public async Task TC96_ConsumoEnElBordeDelUmbral_SoloBajoLos250MilVaPorResumen(double precio, bool esResumen)
+    public async Task TC129_ConsumoEnElBordeDelUmbral_SoloBajoLos250MilVaPorResumen(double precio, bool esResumen)
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var p = await e.ProductoAsync("UMB-1", (decimal)precio);
@@ -171,7 +171,7 @@ public class AuditoriaFacturacionTests
     }
 
     [Fact]
-    public async Task TC97_ClienteConPasaporte_SeIdentificaComoExtranjeroEnElECf()
+    public async Task TC130_ClienteConPasaporte_SeIdentificaComoExtranjeroEnElECf()
     {
         var e = await EscenarioFacturacion.CrearAsync();
 
@@ -185,7 +185,7 @@ public class AuditoriaFacturacionTests
     // ---- Notas de crédito -----------------------------------------------------------------------------------
 
     [Fact]
-    public async Task TC98_NotasParcialesConRedondeo_SumanExactamenteElTotalFacturado()
+    public async Task TC131_NotasParcialesConRedondeo_SumanExactamenteElTotalFacturado()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var p = await e.ProductoAsync("NCR-1", 33.33m);
@@ -208,7 +208,7 @@ public class AuditoriaFacturacionTests
     }
 
     [Fact]
-    public async Task TC99_NotaSobreFacturaACreditoParcialmentePagada_AplicaAlSaldoYElExcesoQuedaAFavor()
+    public async Task TC132_NotaSobreFacturaACreditoParcialmentePagada_AplicaAlSaldoYElExcesoQuedaAFavor()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 10)); // 1,180.00
@@ -232,7 +232,7 @@ public class AuditoriaFacturacionTests
     // ---- Cobros ---------------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task TC100_Cobro_ConMetodoDePagoFueraDelCatalogo_SeRechaza()
+    public async Task TC133_Cobro_ConMetodoDePagoFueraDelCatalogo_SeRechaza()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 1));
@@ -244,7 +244,7 @@ public class AuditoriaFacturacionTests
     }
 
     [Fact]
-    public async Task TC101_Cobro_ConReferenciaDeMasDe60Caracteres_SeRechazaSinTocarElSaldo()
+    public async Task TC134_Cobro_ConReferenciaDeMasDe60Caracteres_SeRechazaSinTocarElSaldo()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 1));
@@ -256,7 +256,7 @@ public class AuditoriaFacturacionTests
     }
 
     [Fact]
-    public async Task TC102_Venta_ConMetodoDePagoFueraDelCatalogo_SeRechazaAlGuardar()
+    public async Task TC135_Venta_ConMetodoDePagoFueraDelCatalogo_SeRechazaAlGuardar()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var modelo = e.Formulario(e.Empresa, (MetodoPago)42, (e.A, 1));
@@ -268,7 +268,7 @@ public class AuditoriaFacturacionTests
     }
 
     [Fact]
-    public async Task TC103_Cobro_ConMasDeDosDecimales_SeRedondeaComoLaFactura()
+    public async Task TC136_Cobro_ConMasDeDosDecimales_SeRedondeaComoLaFactura()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 1)); // 118.00
@@ -283,7 +283,7 @@ public class AuditoriaFacturacionTests
     // ---- Vencimientos, litigio y bloqueo de crédito -------------------------------------------------------
 
     [Fact]
-    public async Task TC104_ElDiaDelVencimientoLaCuentaSigueAlDia_ElDiaSiguienteEsVencida()
+    public async Task TC137_ElDiaDelVencimientoLaCuentaSigueAlDia_ElDiaSiguienteEsVencida()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var hoy = HoraDominicana.Hoy();
@@ -299,7 +299,7 @@ public class AuditoriaFacturacionTests
     }
 
     [Fact]
-    public async Task TC105_CuentaVencida_BloqueaNuevasVentasACredito()
+    public async Task TC138_CuentaVencida_BloqueaNuevasVentasACredito()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 1));
@@ -313,7 +313,7 @@ public class AuditoriaFacturacionTests
     }
 
     [Fact]
-    public async Task TC106_CuentaEnLitigio_NoSeMarcaVencidaNiBloqueaElCredito()
+    public async Task TC139_CuentaEnLitigio_NoSeMarcaVencidaNiBloqueaElCredito()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 1));
@@ -333,7 +333,7 @@ public class AuditoriaFacturacionTests
     // ---- Secuencias y alcance -------------------------------------------------------------------------------
 
     [Fact]
-    public async Task TC107_UnaEmisionFallida_NoConsumeNumeracionFiscalNiInterna()
+    public async Task TC140_UnaEmisionFallida_NoConsumeNumeracionFiscalNiInterna()
     {
         var e = await EscenarioFacturacion.CrearAsync(stockB: 1);
         var antes = (E31: await e.SiguienteAsync("E31"), F: await e.SiguienteAsync(Secuencia.Factura), V: await e.SiguienteAsync(Secuencia.Venta));
@@ -352,7 +352,7 @@ public class AuditoriaFacturacionTests
     }
 
     [Fact]
-    public async Task TC108_Vendedor_NoVeFacturasDeOtroVendedor()
+    public async Task TC141_Vendedor_NoVeFacturasDeOtroVendedor()
     {
         var e = await EscenarioFacturacion.CrearAsync(RolesSistema.Vendedor);
         var propia = await e.FacturarAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 1));

@@ -80,7 +80,7 @@ public class CifrasFacturacionTests
     [InlineData(RolesSistema.Facturacion, true)]
     [InlineData(RolesSistema.Vendedor, false)]
     [InlineData(RolesSistema.Almacen, false)]
-    public void TC120_PermisoReportesFiscal_SoloAdministradorSupervisorYFacturacion(string rol, bool esperado)
+    public void TC153_PermisoReportesFiscal_SoloAdministradorSupervisorYFacturacion(string rol, bool esperado)
     {
         Permisos.Todos.Should().Contain(Permisos.ReporteFiscal);
         Permisos.ReporteFiscal.Should().Be("Reportes.Fiscal");
@@ -88,7 +88,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public void TC121_CadaPantallaNuevaDeclaraElPermisoDelContrato()
+    public void TC154_CadaPantallaNuevaDeclaraElPermisoDelContrato()
     {
         static string? Politica(Type controlador, string accion) =>
             controlador.GetMethod(accion)!.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true)
@@ -109,7 +109,7 @@ public class CifrasFacturacionTests
     // ---- Recibo de ingreso ----------------------------------------------------------------------------------
 
     [Fact]
-    public async Task TC122_Recibo_LlevaTodosLosCamposYElSaldoNuevoEsElDeLaCuenta()
+    public async Task TC155_Recibo_LlevaTodosLosCamposYElSaldoNuevoEsElDeLaCuenta()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 10)); // 1,180.00
@@ -139,7 +139,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC123_Recibos_NumeranSinHuecosYCadaUnoCongelaSuSaldoAnterior()
+    public async Task TC156_Recibos_NumeranSinHuecosYCadaUnoCongelaSuSaldoAnterior()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 10));
@@ -156,7 +156,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC124_Recibo_ElPdfSeGeneraConTodosLosDatos()
+    public async Task TC157_Recibo_ElPdfSeGeneraConTodosLosDatos()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 10));
@@ -170,7 +170,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC125_CobroConLaMismaClave_NoDuplicaElPagoNiRebajaDosVecesElSaldo()
+    public async Task TC158_CobroConLaMismaClave_NoDuplicaElPagoNiRebajaDosVecesElSaldo()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 10));
@@ -189,7 +189,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC126_ReintentoDeUnCobroQueSaldoLaCuenta_DevuelveElReciboEnVezDeFallar()
+    public async Task TC159_ReintentoDeUnCobroQueSaldoLaCuenta_DevuelveElReciboEnVezDeFallar()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 1)); // 118.00
@@ -209,7 +209,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC127_LaClaveDeOperacionDelPago_TieneIndiceUnicoFiltrado()
+    public async Task TC160_LaClaveDeOperacionDelPago_TieneIndiceUnicoFiltrado()
     {
         var e = await EscenarioFacturacion.CrearAsync();
 
@@ -242,7 +242,7 @@ public class CifrasFacturacionTests
         (await e.Context.Facturas.AsNoTracking().Where(f => f.Id == facturaId).Select(f => f.NCF).SingleAsync())!;
 
     [Fact]
-    public async Task TC128_Formato607_CadaComprobanteLlevaSuIdentificacionFormaDePagoYNcfModificado()
+    public async Task TC161_Formato607_CadaComprobanteLlevaSuIdentificacionFormaDePagoYNcfModificado()
     {
         var s = await Armar607Async();
         var e = s.E;
@@ -282,7 +282,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC129_Formato607_LaFacturaAnuladaPorNotaTotalApareceConSuNota()
+    public async Task TC162_Formato607_LaFacturaAnuladaPorNotaTotalApareceConSuNota()
     {
         var s = await Armar607Async();
         var e = s.E;
@@ -301,7 +301,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC130_Formato607_ElTotalFacturadoEsLaSumaDeLasFacturasDelPeriodoMenosLasNotas()
+    public async Task TC163_Formato607_ElTotalFacturadoEsLaSumaDeLasFacturasDelPeriodoMenosLasNotas()
     {
         var s = await Armar607Async();
         var e = s.E;
@@ -321,7 +321,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC131_Formato607_ElPeriodoSoloIncluyeLosComprobantesDeEseMes()
+    public async Task TC164_Formato607_ElPeriodoSoloIncluyeLosComprobantesDeEseMes()
     {
         var s = await Armar607Async();
         var hoy = Hoy();
@@ -337,7 +337,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC132_Formato607_UnComprobanteRechazadoPorLaDgiiNoSeDeclaraHastaQueSeReemite()
+    public async Task TC165_Formato607_UnComprobanteRechazadoPorLaDgiiNoSeDeclaraHastaQueSeReemite()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var hoy = Hoy();
@@ -357,7 +357,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC133_Formato607Txt_EncabezadoConRncPeriodoYCantidad_Y23CamposPorRegistro()
+    public async Task TC166_Formato607Txt_EncabezadoConRncPeriodoYCantidad_Y23CamposPorRegistro()
     {
         var s = await Armar607Async();
         var hoy = Hoy();
@@ -391,7 +391,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC134_Formato607Excel_TrasladaLas23ColumnasYLosTotalesDelPeriodo()
+    public async Task TC167_Formato607Excel_TrasladaLas23ColumnasYLosTotalesDelPeriodo()
     {
         var s = await Armar607Async();
         var hoy = Hoy();
@@ -409,7 +409,7 @@ public class CifrasFacturacionTests
     // ---- Cuadre de caja -------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task TC135_CuadreDeCaja_ElTotalEsLaSumaDeLosPagosDelDiaMasLasVentasDeContado_PorMetodoYPorCajero()
+    public async Task TC168_CuadreDeCaja_ElTotalEsLaSumaDeLosPagosDelDiaMasLasVentasDeContado_PorMetodoYPorCajero()
     {
         var e = await EscenarioFacturacion.CrearAsync(stockA: 100);
         var otro = await e.OtroUsuarioAsync(RolesSistema.Facturacion);
@@ -451,7 +451,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC136_CuadreDeCaja_FiltraPorCajeroYPorFecha()
+    public async Task TC169_CuadreDeCaja_FiltraPorCajeroYPorFecha()
     {
         var e = await EscenarioFacturacion.CrearAsync(stockA: 100);
         var otro = await e.OtroUsuarioAsync(RolesSistema.Facturacion);
@@ -472,7 +472,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC137_CuadreDeCaja_UnRolSinVerTodasLasVentasSoloCuadraSuPropiaCaja()
+    public async Task TC170_CuadreDeCaja_UnRolSinVerTodasLasVentasSoloCuadraSuPropiaCaja()
     {
         var e = await EscenarioFacturacion.CrearAsync(RolesSistema.Vendedor, stockA: 100);
         var otro = await e.OtroUsuarioAsync(RolesSistema.Vendedor);
@@ -503,7 +503,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC138_EstadoDeCuenta_ElBalanceFinalEsElSaldoPendienteRealDelCliente()
+    public async Task TC171_EstadoDeCuenta_ElBalanceFinalEsElSaldoPendienteRealDelCliente()
     {
         var s = await ArmarEstadoAsync();
         var e = s.E;
@@ -521,7 +521,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC139_EstadoDeCuenta_MovimientosCronologicosConSaldoCorrido()
+    public async Task TC172_EstadoDeCuenta_MovimientosCronologicosConSaldoCorrido()
     {
         var s = await ArmarEstadoAsync();
         var e = s.E;
@@ -547,7 +547,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC140_EstadoDeCuenta_LosFiltrosDesdeYHastaCortanElPeriodoYLaAntiguedad()
+    public async Task TC173_EstadoDeCuenta_LosFiltrosDesdeYHastaCortanElPeriodoYLaAntiguedad()
     {
         var s = await ArmarEstadoAsync();
         var e = s.E;
@@ -567,7 +567,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC141_EstadoDeCuenta_SaldoAFavorPorNotaSobreFacturaYaPagada_QuedaNegativoYSeInforma()
+    public async Task TC174_EstadoDeCuenta_SaldoAFavorPorNotaSobreFacturaYaPagada_QuedaNegativoYSeInforma()
     {
         var e = await EscenarioFacturacion.CrearAsync(stockA: 100);
         var contado = await e.FacturarAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 1)); // 118.00
@@ -581,7 +581,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC142_EstadoDeCuenta_UnVendedorSoloVeLasFacturasQueEmitioElMismo()
+    public async Task TC175_EstadoDeCuenta_UnVendedorSoloVeLasFacturasQueEmitioElMismo()
     {
         var s = await ArmarEstadoAsync();
         var e = s.E;
@@ -598,7 +598,7 @@ public class CifrasFacturacionTests
     // ---- Antigüedad de saldos -------------------------------------------------------------------------------
 
     [Fact]
-    public async Task TC143_Antiguedad_RepartePorTramoConPorcentajeYElTotalEsLaCarteraReal()
+    public async Task TC176_Antiguedad_RepartePorTramoConPorcentajeYElTotalEsLaCarteraReal()
     {
         var e = await EscenarioFacturacion.CrearAsync(stockA: 200);
         var otroCliente = await e.ClienteAsync(TipoDocumento.RNC, "130000002", 100_000m, "Empresa Dos");
@@ -638,7 +638,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC144_Antiguedad_LaFechaDeCorteReconstruyeElSaldoYLosTramosDeEseDia()
+    public async Task TC177_Antiguedad_LaFechaDeCorteReconstruyeElSaldoYLosTramosDeEseDia()
     {
         var e = await EscenarioFacturacion.CrearAsync(stockA: 100);
         var hoy = HoraDominicana.Hoy();
@@ -658,7 +658,7 @@ public class CifrasFacturacionTests
     // ---- Indicadores ----------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task TC145_Indicadores_FacturadoCobradoCxcDsoYLosCincoClientesConMasSaldoVencido()
+    public async Task TC178_Indicadores_FacturadoCobradoCxcDsoYLosCincoClientesConMasSaldoVencido()
     {
         var e = await EscenarioFacturacion.CrearAsync(stockA: 200);
         var hoy = HoraDominicana.Hoy();
@@ -705,7 +705,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC146_Indicadores_SinVentasACredito_ElDsoNoSeInventa()
+    public async Task TC179_Indicadores_SinVentasACredito_ElDsoNoSeInventa()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         await e.FacturarAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 1));
@@ -719,7 +719,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC147_Indicadores_UnVendedorSoloVeLosDeSusPropiasVentas()
+    public async Task TC180_Indicadores_UnVendedorSoloVeLosDeSusPropiasVentas()
     {
         var e = await EscenarioFacturacion.CrearAsync(RolesSistema.Vendedor, stockA: 100);
         await e.FacturarAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 1));
@@ -735,7 +735,7 @@ public class CifrasFacturacionTests
     // ---- Revisión adversarial -------------------------------------------------------------------------------
 
     [Fact]
-    public async Task TC150_Antiguedad_UnCorteAnteriorALaAnulacion_ConservaLaDeudaDeEseDia_YCuadraConElEstadoDeCuenta()
+    public async Task TC183_Antiguedad_UnCorteAnteriorALaAnulacion_ConservaLaDeudaDeEseDia_YCuadraConElEstadoDeCuenta()
     {
         var e = await EscenarioFacturacion.CrearAsync(stockA: 100);
         var hoy = Hoy();
@@ -755,7 +755,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC151_CobroConUnaClaveYaUsadaEnOtraCuenta_SeRechazaSinCobrarNiRevelarElReciboAjeno()
+    public async Task TC184_CobroConUnaClaveYaUsadaEnOtraCuenta_SeRechazaSinCobrarNiRevelarElReciboAjeno()
     {
         var e = await EscenarioFacturacion.CrearAsync(stockA: 100);
         var primera = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 10));     // 1,180.00
@@ -787,7 +787,7 @@ public class CifrasFacturacionTests
     /// la primera se ejecuta completa sobre la misma base.
     /// </summary>
     [Fact]
-    public async Task TC152_DobleClicSobreElSaldoCompleto_LaSolicitudQuePierdeLaCarrera_DevuelveElReciboEnVezDeUnError()
+    public async Task TC185_DobleClicSobreElSaldoCompleto_LaSolicitudQuePierdeLaCarrera_DevuelveElReciboEnVezDeUnError()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 1));   // 118.00

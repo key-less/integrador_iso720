@@ -32,14 +32,21 @@ public class MensajeriaPantallaTests : IClassFixture<NovaTechWebFactory>
         {
             ctx.MensajesSalida.Add(new MensajeSalida
             {
-                EventoId = eventoId, Tipo = "VentaRealizada", ClaveEnrutamiento = "venta.realizada",
-                Contenido = "{\"numeroVenta\":\"VEN-PANTALLA-1\",\"total\":1180.50}", Intentos = 2, UltimoError = "TimeoutException: broker caído"
+                EventoId = eventoId,
+                Tipo = "VentaRealizada",
+                ClaveEnrutamiento = "venta.realizada",
+                Contenido = "{\"numeroVenta\":\"VEN-PANTALLA-1\",\"total\":1180.50}",
+                Intentos = 2,
+                UltimoError = "TimeoutException: broker caído"
             });
             ctx.MensajesProcesados.Add(new MensajeProcesado { EventoId = eventoProcesado, Tipo = "VentaRealizada", Consumidor = "NovaTech.Worker.Auditoria" });
             ctx.NotificacionesVenta.Add(new NotificacionVenta
             {
-                EventoId = eventoProcesado, VentaId = 4242, ClienteEmail = "cliente.pantalla@test.com",
-                Asunto = "Factura FAC-PANTALLA", RutaArchivo = "FAC-PANTALLA.eml"
+                EventoId = eventoProcesado,
+                VentaId = 4242,
+                ClienteEmail = "cliente.pantalla@test.com",
+                Asunto = "Factura FAC-PANTALLA",
+                RutaArchivo = "FAC-PANTALLA.eml"
             });
             ctx.ResumenesVentasDiarios.Add(new ResumenVentasDiario { Fecha = new DateTime(2026, 11, 20), Cantidad = 3, Total = 3540m });
             return await ctx.SaveChangesAsync();
@@ -193,13 +200,21 @@ public class MensajeriaPantallaTests : IClassFixture<NovaTechWebFactory>
         {
             var producto = new Producto
             {
-                Categoria = new Categoria { Nombre = "Cat MQ " + sufijo }, CodigoSKU = "MQ-" + sufijo, Nombre = "Producto MQ " + sufijo,
-                PrecioUnitario = 100m, CostoUnitario = 40m, Inventario = new Inventario { CantidadStock = 10 }
+                Categoria = new Categoria { Nombre = "Cat MQ " + sufijo },
+                CodigoSKU = "MQ-" + sufijo,
+                Nombre = "Producto MQ " + sufijo,
+                PrecioUnitario = 100m,
+                CostoUnitario = 40m,
+                Inventario = new Inventario { CantidadStock = 10 }
             };
             var clienteVenta = new Cliente
             {
-                NumeroDocumento = "MQ" + sufijo, TipoDocumento = TipoDocumento.Pasaporte, NombreCompleto = "Cliente MQ " + sufijo,
-                Email = sufijo + "@mq.com", Telefono = "1", LimiteCredito = 10_000m
+                NumeroDocumento = "MQ" + sufijo,
+                TipoDocumento = TipoDocumento.Pasaporte,
+                NombreCompleto = "Cliente MQ " + sufijo,
+                Email = sufijo + "@mq.com",
+                Telefono = "1",
+                LimiteCredito = 10_000m
             };
             ctx.AddRange(producto, clienteVenta);
             await ctx.SaveChangesAsync();

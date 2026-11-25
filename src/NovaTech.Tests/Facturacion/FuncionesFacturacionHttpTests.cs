@@ -70,7 +70,7 @@ public class FuncionesFacturacionHttpTests : IClassFixture<NovaTechWebFactory>
     [InlineData("/Facturacion/CuadreCaja")]
     [InlineData("/Reportes/Antiguedad")]
     [InlineData("/Reportes/Formato607")]
-    public async Task TC109_PantallasNuevas_SeDibujanParaElSupervisor(string ruta)
+    public async Task TC142_PantallasNuevas_SeDibujanParaElSupervisor(string ruta)
     {
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
 
@@ -80,7 +80,7 @@ public class FuncionesFacturacionHttpTests : IClassFixture<NovaTechWebFactory>
     }
 
     [Fact]
-    public async Task TC110_ReportesIndex_YMenu_EnlazanLasFuncionesNuevas()
+    public async Task TC143_ReportesIndex_YMenu_EnlazanLasFuncionesNuevas()
     {
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
 
@@ -91,7 +91,7 @@ public class FuncionesFacturacionHttpTests : IClassFixture<NovaTechWebFactory>
     }
 
     [Fact]
-    public async Task TC111_CobroDobleConLaMismaClave_UnSoloPagoConReciboNumeradoYPdf()
+    public async Task TC144_CobroDobleConLaMismaClave_UnSoloPagoConReciboNumeradoYPdf()
     {
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
         var (clienteId, productoId) = await SembrarAsync("rec1");
@@ -116,7 +116,7 @@ public class FuncionesFacturacionHttpTests : IClassFixture<NovaTechWebFactory>
     }
 
     [Fact]
-    public async Task TC112_FormularioDeCobro_LlevaClaveDeOperacionOculta()
+    public async Task TC145_FormularioDeCobro_LlevaClaveDeOperacionOculta()
     {
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
         var (clienteId, productoId) = await SembrarAsync("rec2");
@@ -129,7 +129,7 @@ public class FuncionesFacturacionHttpTests : IClassFixture<NovaTechWebFactory>
     }
 
     [Fact]
-    public async Task TC113_EstadoDeCuenta_MuestraFacturaYReciboYSeExporta()
+    public async Task TC146_EstadoDeCuenta_MuestraFacturaYReciboYSeExporta()
     {
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
         var (clienteId, productoId) = await SembrarAsync("edc1");
@@ -147,7 +147,7 @@ public class FuncionesFacturacionHttpTests : IClassFixture<NovaTechWebFactory>
     }
 
     [Fact]
-    public async Task TC114_EstadoDeCuenta_ClienteInexistente_404()
+    public async Task TC147_EstadoDeCuenta_ClienteInexistente_404()
     {
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
 
@@ -155,7 +155,7 @@ public class FuncionesFacturacionHttpTests : IClassFixture<NovaTechWebFactory>
     }
 
     [Fact]
-    public async Task TC115_ReciboDeOtroVendedor_404()
+    public async Task TC148_ReciboDeOtroVendedor_404()
     {
         var supervisor = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
         var vendedor = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
@@ -172,7 +172,7 @@ public class FuncionesFacturacionHttpTests : IClassFixture<NovaTechWebFactory>
     [InlineData("/Reportes/Antiguedad?formato=Excel", TipoExcel)]
     [InlineData("/Reportes/Formato607?formato=Excel", TipoExcel)]
     [InlineData("/Facturacion/CuadreCaja?formato=Pdf", "application/pdf")]
-    public async Task TC116_Exportaciones_DevuelvenElArchivo(string ruta, string tipo)
+    public async Task TC149_Exportaciones_DevuelvenElArchivo(string ruta, string tipo)
     {
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
 
@@ -184,7 +184,7 @@ public class FuncionesFacturacionHttpTests : IClassFixture<NovaTechWebFactory>
     }
 
     [Fact]
-    public async Task TC117_Formato607Txt_EncabezadoDelimitadoYNombreOficial()
+    public async Task TC150_Formato607Txt_EncabezadoDelimitadoYNombreOficial()
     {
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
         var (clienteId, productoId) = await SembrarAsync("f607");
@@ -205,7 +205,7 @@ public class FuncionesFacturacionHttpTests : IClassFixture<NovaTechWebFactory>
     }
 
     [Fact]
-    public async Task TC118_Formato607EnPdf_SeRechaza()
+    public async Task TC151_Formato607EnPdf_SeRechaza()
     {
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
 
@@ -213,7 +213,7 @@ public class FuncionesFacturacionHttpTests : IClassFixture<NovaTechWebFactory>
     }
 
     [Fact]
-    public async Task TC119_Vendedor_NoAccedeAlFormato607NiALaAntiguedad()
+    public async Task TC152_Vendedor_NoAccedeAlFormato607NiALaAntiguedad()
     {
         var vendedor = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
 
@@ -226,7 +226,7 @@ public class FuncionesFacturacionHttpTests : IClassFixture<NovaTechWebFactory>
     }
 
     [Fact]
-    public async Task TC148_EstadoDeCuenta_MuestraLaFechaLocalDelMovimiento_SinConvertirlaDosVeces()
+    public async Task TC181_EstadoDeCuenta_MuestraLaFechaLocalDelMovimiento_SinConvertirlaDosVeces()
     {
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
         var (clienteId, productoId) = await SembrarAsync("edc2");
@@ -249,7 +249,7 @@ public class FuncionesFacturacionHttpTests : IClassFixture<NovaTechWebFactory>
     }
 
     [Fact]
-    public async Task TC149_EstadoDeCuenta_LaRutaDelContratoConElClienteEnLaRuta_MuestraSuEstadoYSeExporta()
+    public async Task TC182_EstadoDeCuenta_LaRutaDelContratoConElClienteEnLaRuta_MuestraSuEstadoYSeExporta()
     {
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
         var (clienteId, productoId) = await SembrarAsync("edc3");

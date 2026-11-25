@@ -130,9 +130,9 @@ public class VentasApiTests : IClassFixture<NovaTechWebFactory>
         var cliente = await _factory.ClienteApiAsync(NovaTechWebFactory.SupervisorEmail);
 
         var problema = await (await cliente.PostVentaAsync(new
-            {
-                clienteId = datos.ClienteId
-            }))
+        {
+            clienteId = datos.ClienteId
+        }))
             .DebeSerProblemaAsync(HttpStatusCode.BadRequest);
 
         var errores = problema["errors"]!.AsObject();

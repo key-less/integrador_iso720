@@ -12,9 +12,9 @@ using NovaTech.Application.Services;
 using NovaTech.Domain.Abstractions;
 using NovaTech.Domain.Constants;
 using NovaTech.Infrastructure.Data;
-using NovaTech.Web.Api;
 using NovaTech.Mensajeria;
 using NovaTech.Mensajeria.RabbitMq;
+using NovaTech.Web.Api;
 using NovaTech.Web.Security;
 using NovaTech.Web.Validacion;
 
