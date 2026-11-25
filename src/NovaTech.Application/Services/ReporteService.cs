@@ -369,6 +369,84 @@ public class ReporteService : IReporteService
     }
 
     // ------------------------------------------------------------------------------------------------------
+    // 5. Antigüedad de saldos
+    // ------------------------------------------------------------------------------------------------------
+    public async Task<ReporteTabular> AntiguedadSaldosAsync(ReporteAntiguedadFiltro filtro)
+    {
+        var corte = filtro.FechaCorte ?? DateOnly.FromDateTime(HoraDominicana.Hoy());
+        var fin = HoraDominicana.FinExclusivoUtc(corte);
+
+        // No se excluyen las facturas anuladas: la nota de crédito que las anula es un abono con fecha, y Cartera ya
+        // la descuenta desde ese día. Defecto de la revisión adversarial de la Parte 3: con el filtro por estado
+        // actual, una fecha de corte anterior a la anulación perdía una deuda que en ese momento sí existía, y el
+        // reporte no cuadraba con la antigüedad del estado de cuenta del mismo cliente al mismo corte.
+        var query = _context.CuentasPorCobrar.IgnoreQueryFilters().AsNoTracking();
+        if (filtro.ClienteId is { } clienteId) query = query.Where(c => c.ClienteId == clienteId);
+
+        // Se recalcula el saldo a la fecha de corte: el saldo guardado es el de hoy, no el del día consultado.
+        var cuentas = await Cartera.CargarAsync(_context, query, fin);
+        var porCliente = cuentas
+            .GroupBy(c => new { c.ClienteId, c.Cliente })
+            .Select(g => new { g.Key.Cliente, Antiguedad = Cartera.Antiguedad(g, corte) })
+            .Where(x => x.Antiguedad.Total > 0)
+            .OrderByDescending(x => x.Antiguedad.Total)
+            .ThenBy(x => x.Cliente)
+            .ToList();
+
+        var total = porCliente.Sum(x => x.Antiguedad.Total);
+        var corriente = porCliente.Sum(x => x.Antiguedad.Corriente);
+        var de1A30 = porCliente.Sum(x => x.Antiguedad.De1A30);
+        var de31A60 = porCliente.Sum(x => x.Antiguedad.De31A60);
+        var de61A90 = porCliente.Sum(x => x.Antiguedad.De61A90);
+        var masDe90 = porCliente.Sum(x => x.Antiguedad.MasDe90);
+        var litigio = porCliente.Sum(x => x.Antiguedad.EnLitigio);
+        var vencido = de1A30 + de31A60 + de61A90 + masDe90;
+
+        var filas = porCliente.Select(x =>
+        {
+            var a = x.Antiguedad;
+            return (object?[])[x.Cliente, a.Corriente, a.De1A30, a.De31A60, a.De61A90, a.MasDe90, a.EnLitigio, a.Total,
+                total == 0 ? 0m : a.Total / total];
+        }).ToList();
+
+        var clienteFiltro = filtro.ClienteId is { } cid
+            ? await _context.Clientes.IgnoreQueryFilters().Where(c => c.Id == cid).Select(c => c.NombreCompleto).FirstOrDefaultAsync() ?? "Desconocido"
+            : "Todos";
+
+        return new ReporteTabular
+        {
+            Titulo = "Antigüedad de saldos",
+            Descripcion = $"Saldo pendiente por cliente al {corte:dd/MM/yyyy}, repartido por días de atraso. El total incluye el saldo en litigio.",
+            GeneradoEnUtc = DateTime.UtcNow,
+            GeneradoPor = GeneradoPor,
+            Filtros = [new("Fecha de corte", corte.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)), new("Cliente", clienteFiltro)],
+            Resumen =
+            [
+                new("Cartera total", total.ToString("N2")),
+                new("Vencido", vencido.ToString("N2")),
+                new("Porcentaje vencido", total == 0 ? "0.0 %" : (vencido / total).ToString("P1", CultureInfo.GetCultureInfo("es-DO"))),
+                new("En litigio", litigio.ToString("N2")),
+                new("Clientes con saldo", porCliente.Count.ToString(CultureInfo.InvariantCulture))
+            ],
+            Columnas =
+            [
+                new("Cliente"), new("Corriente", TipoColumna.Moneda), new("1-30 días", TipoColumna.Moneda),
+                new("31-60 días", TipoColumna.Moneda), new("61-90 días", TipoColumna.Moneda), new("Más de 90 días", TipoColumna.Moneda),
+                new("En litigio", TipoColumna.Moneda), new("Total", TipoColumna.Moneda), new("% del total", TipoColumna.Porcentaje)
+            ],
+            Grupos = [new GrupoReporte(null, filas, null)],
+            TotalGeneral = [$"Total general ({porCliente.Count} clientes)", corriente, de1A30, de31A60, de61A90, masDe90, litigio, total, total == 0 ? 0m : 1m],
+            Grafico =
+            [
+                new PuntoGrafico("Corriente", corriente), new PuntoGrafico("1-30 días", de1A30),
+                new PuntoGrafico("31-60 días", de31A60), new PuntoGrafico("61-90 días", de61A90),
+                new PuntoGrafico("Más de 90 días", masDe90), new PuntoGrafico("En litigio", litigio)
+            ],
+            TituloGrafico = "Cartera por tramo de antigüedad"
+        };
+    }
+
+    // ------------------------------------------------------------------------------------------------------
     // Auxiliares
     // ------------------------------------------------------------------------------------------------------
     private static (DateOnly Desde, DateOnly Hasta) RangoPorDefecto(ReporteFiltroBase filtro)

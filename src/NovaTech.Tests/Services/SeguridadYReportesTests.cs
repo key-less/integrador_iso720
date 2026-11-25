@@ -25,6 +25,13 @@ public class MatrizPermisosTests
     [InlineData(RolesSistema.Supervisor, Permisos.VentasVerTodas, true)]
     [InlineData(RolesSistema.Supervisor, Permisos.FacturacionCobrar, true)]
     [InlineData(RolesSistema.Supervisor, Permisos.ClientesDesactivar, false)]
+    [InlineData(RolesSistema.Administrador, Permisos.ReporteFiscal, true)]
+    [InlineData(RolesSistema.Supervisor, Permisos.ReporteFiscal, true)]
+    [InlineData(RolesSistema.Facturacion, Permisos.ReporteFiscal, true)]
+    [InlineData(RolesSistema.Vendedor, Permisos.ReporteFiscal, false)]
+    [InlineData(RolesSistema.Almacen, Permisos.ReporteFiscal, false)]
+    [InlineData(RolesSistema.Facturacion, Permisos.FacturacionCobrar, true)]
+    [InlineData(RolesSistema.Facturacion, Permisos.ReporteCuentasPorCobrar, true)]
     [InlineData("RolInventado", Permisos.ClientesVer, false)]
     [InlineData(null, Permisos.ClientesVer, false)]
     public void Matriz_ConcedeSoloLoDefinido(string? rol, string permiso, bool esperado) =>

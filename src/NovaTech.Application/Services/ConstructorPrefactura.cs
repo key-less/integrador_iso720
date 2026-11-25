@@ -22,6 +22,10 @@ internal static class ConstructorPrefactura
             return new Resultado("La venta debe tener al menos un producto con cantidad mayor a cero.", Motivo: MotivoRechazoVenta.Validacion);
         }
 
+        // El enlazador de modelos acepta cualquier entero para un enum: sin esta barrera, un formulario manipulado
+        // guardaba un método de pago inexistente que después ninguna pantalla, ni el e-CF, ni el 607 sabían tratar.
+        if (!Enum.IsDefined(model.MetodoPago)) return new Resultado("El método de pago indicado no es válido.");
+
         var cliente = await context.Clientes.FirstOrDefaultAsync(c => c.Id == model.ClienteId);
         if (cliente is null) return new Resultado("El cliente seleccionado no existe o está inactivo.", Motivo: MotivoRechazoVenta.ClienteNoDisponible);
 

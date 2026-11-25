@@ -189,7 +189,7 @@ public class NotaCreditoService : INotaCreditoService
                 numero.ENcf,
                 DateOnly.FromDateTime(numero.Vencimiento),
                 CalculoVenta.Emisor(_ecf.Emisor),
-                new DatosComprador(factura.Venta.Cliente.NumeroDocumento, CalculoVenta.NombreFiscal(factura.Venta.Cliente), factura.Venta.Cliente.Direccion),
+                CalculoVenta.Comprador(factura.Venta.Cliente),
                 DateOnly.FromDateTime(HoraDominicana.DesdeUtc(ahora)),
                 EsCredito: false,
                 FechaLimitePago: null,
@@ -268,6 +268,10 @@ public class NotaCreditoService : INotaCreditoService
 
         var cliente = nota.Factura.Venta.Cliente;
         var comprobante = nota.Comprobantes.OrderByDescending(c => c.Id).FirstOrDefault();
+        // El ITBIS de la nota se calculó sobre el total devuelto; la columna de las líneas se reparte para que sume
+        // exactamente ese total (defecto de la auditoría de la Parte 3: podían diferir en un centavo).
+        var detalles = nota.Detalles.OrderBy(d => d.Id).ToList();
+        var itbisLineas = CalculoVenta.RepartirItbis(detalles.Select(d => d.Importe).ToList(), _facturacion.TasaItbis, nota.MontoItbis);
         var fecha = HoraDominicana.DesdeUtc(nota.Fecha);
         var url = comprobante is null
             ? null
@@ -286,10 +290,10 @@ public class NotaCreditoService : INotaCreditoService
             DireccionCliente = cliente.Direccion,
             Condicion = nota.EsTotal ? "Anula la factura" : "Devolución parcial",
             Vendedor = nota.Usuario.NombreCompleto,
-            Lineas = nota.Detalles.OrderBy(d => d.Id)
-                .Select(d => new LineaDocumentoDto(d.DetalleVenta.Producto.CodigoSKU, d.DetalleVenta.Producto.Nombre, d.Cantidad, d.DetalleVenta.PrecioUnitario,
+            Lineas = detalles
+                .Select((d, i) => new LineaDocumentoDto(d.DetalleVenta.Producto.CodigoSKU, d.DetalleVenta.Producto.Nombre, d.Cantidad, d.DetalleVenta.PrecioUnitario,
                     Math.Max(0m, CalculoVenta.Redondear(d.Cantidad * d.DetalleVenta.PrecioUnitario) - d.Importe),
-                    CalculoVenta.Redondear(d.Importe * _facturacion.TasaItbis), d.Importe))
+                    itbisLineas[i], d.Importe))
                 .ToList(),
             SubTotal = nota.Monto - nota.MontoItbis,
             TasaItbis = _facturacion.TasaItbis,

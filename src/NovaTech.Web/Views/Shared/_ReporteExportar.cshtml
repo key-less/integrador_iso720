@@ -1,6 +1,16 @@
 @* Botones de exportación: reutilizan los mismos filtros de la URL y solo agregan el formato. *@
 @using NovaTech.Domain.Constants
 @using NovaTech.Web.Security
+@{
+    var formatos = ViewData["Formatos"] as string[] ?? new[] { "Pdf", "Excel" };
+    (string Etiqueta, string Icono, string Clase) Estilo(string formato) => formato switch
+    {
+        "Pdf" => ("PDF", "bi-file-earmark-pdf", "btn-outline-danger"),
+        "Excel" => ("Excel", "bi-file-earmark-excel", "btn-outline-success"),
+        "Txt" => ("TXT", "bi-file-earmark-text", "btn-outline-primary"),
+        _ => (formato, "bi-file-earmark", "btn-outline-secondary")
+    };
+}
 @if (User.TienePermiso(Permisos.ReportesExportar))
 {
     string Enlace(string formato)
@@ -12,9 +22,12 @@
         return Context.Request.Path + "?" + string.Join("&", parametros);
     }
 
-    <div class="d-flex gap-2 mb-3 d-print-none">
-        <a class="btn btn-outline-danger" href="@Enlace("Pdf")"><i class="bi bi-file-earmark-pdf me-1"></i> Exportar PDF</a>
-        <a class="btn btn-outline-success" href="@Enlace("Excel")"><i class="bi bi-file-earmark-excel me-1"></i> Exportar Excel</a>
+    <div class="d-flex flex-wrap gap-2 mb-3 d-print-none">
+        @foreach (var formato in formatos)
+        {
+            var estilo = Estilo(formato);
+            <a class="btn @estilo.Clase" href="@Enlace(formato)"><i class="bi @estilo.Icono me-1"></i> Exportar @estilo.Etiqueta</a>
+        }
         <button type="button" class="btn btn-outline-secondary" data-imprimir><i class="bi bi-printer me-1"></i> Imprimir</button>
     </div>
 }

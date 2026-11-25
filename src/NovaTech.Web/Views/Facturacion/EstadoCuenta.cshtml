@@ -1,0 +1,158 @@
+@model EstadoCuentaDto?
+@using NovaTech.Application.Interfaces
+@using NovaTech.Application.Services
+@{
+    ViewData["Title"] = "Estado de cuenta";
+    var clientes = (IReadOnlyList<OpcionCatalogo>)ViewBag.Clientes;
+    int? clienteId = ViewBag.ClienteId;
+    DateOnly? desde = ViewBag.Desde;
+    DateOnly? hasta = ViewBag.Hasta;
+    string Dinero(decimal valor) => $"RD$ {valor:N2}";
+}
+
+<h2 class="h3 mb-4 text-gray-800">Estado de cuenta</h2>
+
+<form method="get" class="card shadow mb-4 d-print-none">
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small" for="clienteId">Cliente</label>
+            <select class="form-select" id="clienteId" name="clienteId">
+                <option value="">Seleccione un cliente</option>
+                @foreach (var c in clientes) { <option value="@c.Id" selected="@(clienteId == c.Id)">@c.Texto</option> }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small" for="desde">Desde</label>
+            <input type="date" class="form-control" id="desde" name="desde" value="@desde?.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small" for="hasta">Hasta</label>
+            <input type="date" class="form-control" id="hasta" name="hasta" value="@hasta?.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-primary w-100" type="submit"><i class="bi bi-funnel me-1"></i> Generar</button>
+        </div>
+    </div>
+</form>
+
+@if (Model is null)
+{
+    <div class="card shadow"><div class="card-body text-center text-muted py-5">
+        Seleccione un cliente para ver su estado de cuenta, su saldo corrido y la antigüedad de lo adeudado.
+    </div></div>
+}
+else
+{
+    <partial name="_ReporteExportar" />
+
+    <div class="card shadow mb-4">
+        <div class="card-header bg-light">
+            <div class="d-flex flex-wrap justify-content-between gap-2">
+                <div>
+                    <strong>@Model.Cliente</strong>
+                    <span class="text-muted">· @Model.TipoDocumento: @Model.Documento</span>
+                </div>
+                <small class="text-muted">Del @Model.Desde.ToString("dd/MM/yyyy") al @Model.Hasta.ToString("dd/MM/yyyy")</small>
+            </div>
+            <div class="small text-muted">
+                @Model.Direccion
+                @if (!string.IsNullOrWhiteSpace(Model.Telefono)) { <span> · @Model.Telefono</span> }
+                @if (!string.IsNullOrWhiteSpace(Model.Email)) { <span> · @Model.Email</span> }
+                <span> · Límite de crédito: @Dinero(Model.LimiteCredito)</span>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Model.Alcance)) { <div class="small text-danger fst-italic">Alcance: @Model.Alcance</div> }
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><div class="small text-muted text-uppercase">Balance inicial</div><div class="h5 mb-0">@Dinero(Model.BalanceInicial)</div></div></div>
+                <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><div class="small text-muted text-uppercase">Cargos del período</div><div class="h5 mb-0">@Dinero(Model.TotalCargos)</div></div></div>
+                <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><div class="small text-muted text-uppercase">Abonos del período</div><div class="h5 mb-0 text-success">@Dinero(Model.TotalAbonos)</div></div></div>
+                <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><div class="small text-muted text-uppercase">Balance final</div><div class="h5 mb-0 @(Model.BalanceFinal > 0 ? "text-danger" : "text-success")">@Dinero(Model.BalanceFinal)</div></div></div>
+            </div>
+
+            @if (Model.SaldoAFavor > 0)
+            {
+                <div class="alert alert-info mt-3 mb-0">
+                    <i class="bi bi-piggy-bank me-1"></i> El cliente tiene un saldo a favor de <strong>@Dinero(Model.SaldoAFavor)</strong> por notas de crédito no aplicadas a una deuda.
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-header bg-light fw-bold">Movimientos del período</div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr><th>Fecha</th><th>Tipo</th><th>Documento</th><th>NCF</th><th>Concepto</th><th class="text-end">Cargo</th><th class="text-end">Abono</th><th class="text-end">Saldo</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var m in Model.Movimientos)
+                {
+                    <tr>
+                        <td>@m.Fecha.ToString("dd/MM/yyyy")</td>
+                        <td>@m.Tipo.Texto()</td>
+                        <td>
+                            @if (m.PagoId is { } pagoId)
+                            {
+                                <a asp-action="Recibo" asp-route-id="@pagoId" target="_blank" title="Ver recibo de ingreso"><i class="bi bi-receipt me-1"></i>@m.Documento</a>
+                            }
+                            else if (m.NotaId is { } notaId)
+                            {
+                                <a asp-action="NotaCreditoDetalle" asp-route-id="@notaId" title="Ver nota de crédito">@m.Documento</a>
+                            }
+                            else
+                            {
+                                <a asp-action="Details" asp-route-id="@m.FacturaId" title="Ver factura">@m.Documento</a>
+                            }
+                        </td>
+                        <td>@(m.Ncf ?? "-")</td>
+                        <td>@m.Concepto</td>
+                        <td class="text-end">@(m.Cargo > 0 ? m.Cargo.ToString("N2") : "-")</td>
+                        <td class="text-end text-success">@(m.Abono > 0 ? m.Abono.ToString("N2") : "-")</td>
+                        <td class="text-end fw-semibold">@m.Saldo.ToString("N2")</td>
+                    </tr>
+                }
+                @if (Model.Movimientos.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">No hay movimientos en el período seleccionado.</td></tr>
+                }
+                </tbody>
+                <tfoot class="table-light fw-bold">
+                    <tr>
+                        <td colspan="5">Totales (@Model.Movimientos.Count movimientos)</td>
+                        <td class="text-end">@Model.TotalCargos.ToString("N2")</td>
+                        <td class="text-end">@Model.TotalAbonos.ToString("N2")</td>
+                        <td class="text-end">@Model.BalanceFinal.ToString("N2")</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-header bg-light fw-bold">Antigüedad del saldo al @Model.Hasta.ToString("dd/MM/yyyy")</div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0 align-middle">
+                <thead class="table-light">
+                    <tr><th class="text-end">Corriente</th><th class="text-end">1-30 días</th><th class="text-end">31-60 días</th><th class="text-end">61-90 días</th><th class="text-end">Más de 90 días</th><th class="text-end">En litigio</th><th class="text-end">Total</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="text-end">@Model.Antiguedad.Corriente.ToString("N2")</td>
+                        <td class="text-end">@Model.Antiguedad.De1A30.ToString("N2")</td>
+                        <td class="text-end">@Model.Antiguedad.De31A60.ToString("N2")</td>
+                        <td class="text-end">@Model.Antiguedad.De61A90.ToString("N2")</td>
+                        <td class="text-end text-danger">@Model.Antiguedad.MasDe90.ToString("N2")</td>
+                        <td class="text-end">@Model.Antiguedad.EnLitigio.ToString("N2")</td>
+                        <td class="text-end fw-bold">@Model.Antiguedad.Total.ToString("N2")</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="small text-muted mb-4">
+        Generado el @HoraDominicana.DesdeUtc(Model.GeneradoEnUtc).ToString("dd/MM/yyyy hh:mm tt") por @Model.GeneradoPor.
+    </div>
+}

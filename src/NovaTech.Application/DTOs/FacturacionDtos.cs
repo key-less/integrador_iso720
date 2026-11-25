@@ -29,7 +29,8 @@ public record FacturaDetalleDto(
     IReadOnlyList<ComprobanteDto> Historial,
     IReadOnlyList<PagoDto> Pagos,
     IReadOnlyList<NotaCreditoResumenDto> Notas,
-    DocumentoFiscalDto Documento)
+    DocumentoFiscalDto Documento,
+    int ClienteId = 0)
 {
     public decimal MontoAcreditado => Notas.Sum(n => n.Monto);
 
@@ -87,7 +88,10 @@ public record CuentaPorCobrarListItemDto(
     decimal SaldoPendiente,
     EstadoCuenta EstadoCuenta,
     int DiasVencida,
-    DateTime? UltimoPago);
+    DateTime? UltimoPago,
+    int ClienteId = 0,
+    int? UltimoPagoId = null,
+    string? UltimoRecibo = null);
 
 public class CuentaPorCobrarFiltroViewModel
 {
@@ -105,6 +109,13 @@ public class PagoCuentaViewModel
 {
     public int CuentaId { get; set; }
 
+    /// <summary>
+    /// Clave de idempotencia del cobro. La vista la genera al dibujar el formulario y viaja oculta: un doble clic o
+    /// un reenvío del navegador llega con la misma clave y devuelve el recibo ya emitido en lugar de cobrar dos veces.
+    /// Si no viene (por ejemplo, un cobro creado desde código), el servicio asigna una nueva.
+    /// </summary>
+    public Guid? ClaveOperacion { get; set; }
+
     [Display(Name = "Monto del pago")]
     [Required(ErrorMessage = "El monto del pago es obligatorio")]
     [Range(0.01, 100_000_000, ErrorMessage = "El monto del pago debe ser mayor a 0")]
@@ -118,4 +129,5 @@ public class PagoCuentaViewModel
     public string? Referencia { get; set; }
 }
 
-public record ResultadoPago(bool Exito, string Mensaje, decimal? SaldoRestante = null);
+/// <summary>Resultado de un cobro. <see cref="EsReintento"/>: la clave ya había generado este recibo y no se cobró de nuevo.</summary>
+public record ResultadoPago(bool Exito, string Mensaje, decimal? SaldoRestante = null, int? PagoId = null, string? NumeroRecibo = null, bool EsReintento = false);

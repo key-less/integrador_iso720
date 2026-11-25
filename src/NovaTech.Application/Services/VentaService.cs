@@ -37,11 +37,16 @@ public class VentaService : IVentaService
         var abiertas = await _context.CuentasPorCobrar
             .AsNoTracking()
             .Where(c => c.SaldoPendiente > 0)
-            .Select(c => new { c.ClienteId, c.SaldoPendiente, c.FechaVencimiento })
+            .Select(c => new { c.ClienteId, c.SaldoPendiente, c.FechaVencimiento, c.EstadoCuenta })
             .ToListAsync();
+        // "Vencida" con el mismo criterio que la emisión (PoliticaCobranza): una cuenta en litigio no bloquea el crédito.
         var saldos = abiertas
             .GroupBy(c => c.ClienteId)
-            .ToDictionary(g => g.Key, g => new { Saldo = g.Sum(c => c.SaldoPendiente), Vencidas = g.Any(c => c.FechaVencimiento < hoy) });
+            .ToDictionary(g => g.Key, g => new
+            {
+                Saldo = g.Sum(c => c.SaldoPendiente),
+                Vencidas = g.Any(c => PoliticaCobranza.EstaVencida(c.SaldoPendiente, c.FechaVencimiento, c.EstadoCuenta, hoy))
+            });
 
         var clientes = (await _context.Clientes.AsNoTracking().OrderBy(c => c.NombreCompleto).ThenBy(c => c.Id).ToListAsync())
             .Select(c => new ClienteVentaDto(
@@ -261,7 +266,7 @@ public class VentaService : IVentaService
             Condicion = CalculoVenta.Condicion(venta.MetodoPago, venta.DiasCredito),
             FechaVencimientoPago = esCredito ? HoraDominicana.Hoy().AddDays(venta.DiasCredito) : null,
             Vendedor = venta.Usuario.NombreCompleto,
-            Lineas = CalculoVenta.LineasDocumento(venta.Detalles, _opciones.TasaItbis),
+            Lineas = CalculoVenta.LineasDocumento(venta.Detalles, _opciones.TasaItbis, venta.ImpuestoTotal),
             SubTotal = venta.SubTotal,
             DescuentoTotal = venta.DescuentoTotal,
             TasaItbis = _opciones.TasaItbis,

@@ -1,0 +1,170 @@
+@model CuadreCajaDto
+@using NovaTech.Domain.Constants
+@using NovaTech.Web.Security
+@{
+    ViewData["Title"] = "Cuadre de caja";
+    string Dinero(decimal valor) => $"RD$ {valor:N2}";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <h2 class="h3 mb-0 text-gray-800">Cuadre de caja</h2>
+    @if (User.TienePermiso(Permisos.ReportesExportar))
+    {
+        <a class="btn btn-outline-danger" asp-action="CuadreCaja" asp-route-fecha="@Model.Fecha.ToString("yyyy-MM-dd")"
+           asp-route-usuarioId="@Model.UsuarioId" asp-route-formato="Pdf" target="_blank">
+            <i class="bi bi-file-earmark-pdf me-1"></i> Exportar PDF
+        </a>
+    }
+</div>
+
+<form method="get" class="card shadow mb-4 d-print-none">
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small" for="fecha">Fecha</label>
+            <input type="date" class="form-control" id="fecha" name="fecha" value="@Model.Fecha.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small" for="usuarioId">Cajero</label>
+            <select class="form-select" id="usuarioId" name="usuarioId">
+                <option value="">Todos</option>
+                @foreach (var c in Model.Cajeros) { <option value="@c.Id" selected="@(Model.UsuarioId == c.Id)">@c.Nombre</option> }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-primary w-100" type="submit"><i class="bi bi-funnel me-1"></i> Generar</button>
+        </div>
+    </div>
+</form>
+
+<div class="row row-cols-2 row-cols-lg-5 g-3 mb-4">
+    <div class="col"><div class="card shadow-sm h-100"><div class="card-body">
+        <div class="text-muted small text-uppercase">Total cobrado</div>
+        <div class="h5 mb-0">@Dinero(Model.TotalCobrado)</div>
+        <div class="small text-muted">@Model.CantidadDocumentos documento(s)</div>
+    </div></div></div>
+    <div class="col"><div class="card shadow-sm h-100"><div class="card-body">
+        <div class="text-muted small text-uppercase">Ventas de contado</div>
+        <div class="h5 mb-0">@Dinero(Model.TotalVentasContado)</div>
+        <div class="small text-muted">Facturas cobradas al momento</div>
+    </div></div></div>
+    <div class="col"><div class="card shadow-sm h-100"><div class="card-body">
+        <div class="text-muted small text-uppercase">Cobros de CxC</div>
+        <div class="h5 mb-0">@Dinero(Model.TotalCobrosCuenta)</div>
+        <div class="small text-muted">Recibos de ingreso</div>
+    </div></div></div>
+    <div class="col"><div class="card shadow-sm h-100"><div class="card-body">
+        <div class="text-muted small text-uppercase">Notas de crédito</div>
+        <div class="h5 mb-0">@Dinero(Model.TotalNotas)</div>
+        <div class="small text-muted">Devoluciones: @Dinero(Model.TotalDevoluciones)</div>
+    </div></div></div>
+    <div class="col"><div class="card shadow-sm h-100"><div class="card-body">
+        <div class="text-muted small text-uppercase">Neto en caja</div>
+        <div class="h5 mb-0 text-success">@Dinero(Model.Neto)</div>
+        <div class="small text-muted">Cobrado menos devoluciones</div>
+    </div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="card shadow h-100">
+            <div class="card-header bg-light fw-bold">Por método de pago</div>
+            <table class="table table-sm mb-0 align-middle">
+                <thead><tr><th>Método</th><th class="text-end">Documentos</th><th class="text-end">Monto</th></tr></thead>
+                <tbody>
+                @foreach (var t in Model.PorMetodo)
+                {
+                    <tr><td>@t.Concepto</td><td class="text-end">@t.Cantidad</td><td class="text-end">@t.Monto.ToString("N2")</td></tr>
+                }
+                </tbody>
+                <tfoot class="table-light fw-bold"><tr><td>Total</td><td class="text-end">@Model.CantidadDocumentos</td><td class="text-end">@Model.TotalCobrado.ToString("N2")</td></tr></tfoot>
+            </table>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card shadow h-100">
+            <div class="card-header bg-light fw-bold">Por cajero</div>
+            <table class="table table-sm mb-0 align-middle">
+                <thead><tr><th>Cajero</th><th class="text-end">Documentos</th><th class="text-end">Monto</th></tr></thead>
+                <tbody>
+                @foreach (var t in Model.PorCajero)
+                {
+                    <tr><td>@t.Concepto</td><td class="text-end">@t.Cantidad</td><td class="text-end">@t.Monto.ToString("N2")</td></tr>
+                }
+                @if (Model.PorCajero.Count == 0) { <tr><td colspan="3" class="text-center text-muted py-3">Sin cobros registrados.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow mb-4">
+    <div class="card-header bg-light fw-bold">Ingresos del día</div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Hora</th><th>Tipo</th><th>Documento</th><th>Cliente</th><th>Cajero</th><th>Método</th><th class="text-end">Monto</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var i in Model.Ingresos)
+            {
+                <tr>
+                    <td>@i.Hora.ToString("HH:mm")</td>
+                    <td>@i.Tipo.Texto()</td>
+                    <td>
+                        @if (i.PagoId is { } pagoId)
+                        {
+                            <a asp-action="Recibo" asp-route-id="@pagoId" target="_blank" title="Ver recibo de ingreso"><i class="bi bi-receipt me-1"></i>@i.Documento</a>
+                            <div class="small text-muted">@i.Referencia</div>
+                        }
+                        else
+                        {
+                            <a asp-action="Details" asp-route-id="@i.FacturaId">@i.Documento</a>
+                            <div class="small text-muted">@i.Referencia</div>
+                        }
+                    </td>
+                    <td>@i.Cliente</td>
+                    <td>@i.Cajero</td>
+                    <td>@i.Metodo.Texto()</td>
+                    <td class="text-end fw-semibold">@i.Monto.ToString("N2")</td>
+                </tr>
+            }
+            @if (Model.Ingresos.Count == 0) { <tr><td colspan="7" class="text-center text-muted py-4">No hay cobros en la fecha seleccionada.</td></tr> }
+            </tbody>
+            <tfoot class="table-light fw-bold"><tr><td colspan="6">Total cobrado</td><td class="text-end">@Model.TotalCobrado.ToString("N2")</td></tr></tfoot>
+        </table>
+    </div>
+</div>
+
+@if (Model.Notas.Count > 0)
+{
+    <div class="card shadow mb-4">
+        <div class="card-header bg-light fw-bold">Notas de crédito del día</div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0 align-middle">
+                <thead class="table-light">
+                    <tr><th>Hora</th><th>Nota</th><th>Factura</th><th>Cliente</th><th>Cajero</th><th class="text-end">Monto</th><th class="text-end">Aplicado a CxC</th><th class="text-end">Devolución</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var n in Model.Notas)
+                {
+                    <tr>
+                        <td>@n.Hora.ToString("HH:mm")</td>
+                        <td><a asp-action="NotaCreditoDetalle" asp-route-id="@n.NotaId">@(n.Ncf ?? n.NumeroNota)</a></td>
+                        <td>@n.NumeroFactura</td>
+                        <td>@n.Cliente</td>
+                        <td>@n.Cajero</td>
+                        <td class="text-end">@n.Monto.ToString("N2")</td>
+                        <td class="text-end">@n.AplicadoACuenta.ToString("N2")</td>
+                        <td class="text-end text-danger">@n.Devolucion.ToString("N2")</td>
+                    </tr>
+                }
+                </tbody>
+                <tfoot class="table-light fw-bold"><tr><td colspan="5">Total</td><td class="text-end">@Model.TotalNotas.ToString("N2")</td><td></td><td class="text-end">@Model.TotalDevoluciones.ToString("N2")</td></tr></tfoot>
+            </table>
+        </div>
+    </div>
+}
+
+<div class="small text-muted mb-4">
+    Generado el @NovaTech.Application.Services.HoraDominicana.DesdeUtc(Model.GeneradoEnUtc).ToString("dd/MM/yyyy hh:mm tt") por @Model.GeneradoPor.
+</div>

@@ -41,6 +41,21 @@ internal static class Secuencias
         return $"{clave}-{anio}-{numero.ToString("D6", CultureInfo.InvariantCulture)}";
     }
 
+    /// <summary>
+    /// Número de recibo de ingreso, por ejemplo <c>REC-00000001</c>. A diferencia de facturas y ventas no lleva año:
+    /// los recibos de caja se numeran de forma continua y ocho dígitos alcanzan para la vida del sistema.
+    /// Se toma dentro de la transacción del cobro, así que un cobro revertido no deja huecos.
+    /// </summary>
+    public static async Task<string> TomarReciboAsync(ApplicationDbContext context)
+    {
+        var numero = await TomarAsync(context, Secuencia.Recibo)
+            ?? throw new InvalidOperationException($"Falta la secuencia interna '{Secuencia.Recibo}'. Aplique las migraciones de la base de datos.");
+
+        return FormatoRecibo(numero);
+    }
+
+    public static string FormatoRecibo(long numero) => $"{Secuencia.Recibo}-{numero.ToString("D8", CultureInfo.InvariantCulture)}";
+
     public static async Task<NumeroFiscal?> TomarENcfAsync(ApplicationDbContext context, TipoEcf tipo)
     {
         var clave = FormatoEcf.ClaveSecuencia(tipo);

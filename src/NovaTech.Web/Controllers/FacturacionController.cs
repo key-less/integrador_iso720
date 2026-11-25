@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NovaTech.Application.DTOs;
 using NovaTech.Application.Interfaces;
+using NovaTech.Application.Services;
 using NovaTech.Domain.Constants;
+using NovaTech.Web.Security;
 
 namespace NovaTech.Web.Controllers;
 
@@ -23,9 +25,13 @@ public class FacturacionController : Controller
     private readonly INotaCreditoService _notas;
     private readonly ICatalogoService _catalogo;
     private readonly IExportadorFactura _exportador;
+    private readonly IExportadorReportes _exportadorReportes;
+    private readonly IEstadoCuentaService _estadoCuenta;
+    private readonly ICuadreCajaService _cuadre;
 
     public FacturacionController(IFacturacionService facturacion, IVentaService ventas, IEmisionService emision,
-        INotaCreditoService notas, ICatalogoService catalogo, IExportadorFactura exportador)
+        INotaCreditoService notas, ICatalogoService catalogo, IExportadorFactura exportador,
+        IExportadorReportes exportadorReportes, IEstadoCuentaService estadoCuenta, ICuadreCajaService cuadre)
     {
         _facturacion = facturacion;
         _ventas = ventas;
@@ -33,6 +39,9 @@ public class FacturacionController : Controller
         _notas = notas;
         _catalogo = catalogo;
         _exportador = exportador;
+        _exportadorReportes = exportadorReportes;
+        _estadoCuenta = estadoCuenta;
+        _cuadre = cuadre;
     }
 
     // ---- Facturas emitidas --------------------------------------------------------------------------------
@@ -41,6 +50,7 @@ public class FacturacionController : Controller
     {
         ViewBag.Clientes = await _catalogo.ClientesAsync();
         ViewBag.Filtro = filtro;
+        ViewBag.Indicadores = await _facturacion.ObtenerIndicadoresAsync();
         return View(ModelState.IsValid ? await _facturacion.ListarFacturasAsync(filtro) : new ResultadoPaginado<FacturaListItemDto>());
     }
 
@@ -277,8 +287,73 @@ public class FacturacionController : Controller
         {
             var r = await _facturacion.RegistrarPagoAsync(pago);
             TempData[r.Exito ? "Success" : "Error"] = r.Mensaje;
+            if (r.Exito && r.PagoId is { } pagoId) TempData["ReciboPagoId"] = pagoId;
         }
 
         return RedirectToAction(nameof(CuentasPorCobrar));
+    }
+
+    /// <summary>Recibo de ingreso en PDF. El alcance lo aplica el servicio: un vendedor solo ve los cobros de sus ventas.</summary>
+    public async Task<IActionResult> Recibo(int id)
+    {
+        var recibo = await _facturacion.ObtenerReciboAsync(id);
+        return recibo is null
+            ? NotFound()
+            : File(_exportador.ExportarReciboPdf(recibo), "application/pdf", $"{recibo.NumeroRecibo}.pdf");
+    }
+
+    // ---- Estado de cuenta ---------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Estado de cuenta del cliente con saldo corrido y antigüedad. Se exporta con el mismo modelo tabular que
+    /// el resto de los reportes, para que la pantalla, el PDF y el Excel digan exactamente lo mismo.
+    /// </summary>
+    /// <remarks>
+    /// La ruta del contrato es <c>/Facturacion/EstadoCuenta/{clienteId}</c>. La ruta convencional solo conoce
+    /// <c>{id}</c>, así que sin esta plantilla el enlace del contrato mostraba el selector vacío.
+    /// </remarks>
+    [Authorize(Policy = Permisos.ClientesVer)]
+    [HttpGet("Facturacion/EstadoCuenta/{clienteId:int?}")]
+    public async Task<IActionResult> EstadoCuenta(int? clienteId, DateOnly? desde, DateOnly? hasta, FormatoExportacion? formato)
+    {
+        ViewBag.Clientes = await _catalogo.ClientesAsync();
+        ViewBag.ClienteId = clienteId;
+        ViewBag.Desde = desde;
+        ViewBag.Hasta = hasta;
+
+        if (clienteId is not { } id) return View(null);
+
+        var estado = await _estadoCuenta.ObtenerAsync(id, desde, hasta);
+        if (estado is null) return NotFound();
+        if (formato is null) return View(estado);
+
+        if (!User.TienePermiso(Permisos.ReportesExportar)) return Forbid();
+
+        var reporte = EstadoCuentaService.ComoReporte(estado);
+        return formato switch
+        {
+            FormatoExportacion.Pdf => File(_exportadorReportes.ExportarPdf(reporte), "application/pdf",
+                FormatoReporte.NombreArchivo(reporte.Titulo, reporte.GeneradoEnUtc, "pdf")),
+            FormatoExportacion.Excel => File(_exportadorReportes.ExportarExcel(reporte),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                FormatoReporte.NombreArchivo(reporte.Titulo, reporte.GeneradoEnUtc, "xlsx")),
+            _ => BadRequest()
+        };
+    }
+
+    // ---- Cuadre de caja -----------------------------------------------------------------------------------
+
+    /// <summary>Cobros del día por método de pago y por cajero, con las notas de crédito y el neto en caja.</summary>
+    [Authorize(Policy = Permisos.FacturacionCobrar)]
+    public async Task<IActionResult> CuadreCaja(DateOnly? fecha, int? usuarioId, FormatoExportacion? formato)
+    {
+        var cuadre = await _cuadre.ObtenerAsync(fecha, usuarioId);
+        if (formato is null) return View(cuadre);
+        if (formato != FormatoExportacion.Pdf) return BadRequest();
+        if (!User.TienePermiso(Permisos.ReportesExportar)) return Forbid();
+
+        var reporte = CuadreCajaService.ComoReporte(cuadre);
+        return File(_exportadorReportes.ExportarPdf(reporte), "application/pdf",
+            FormatoReporte.NombreArchivo(reporte.Titulo, reporte.GeneradoEnUtc, "pdf"));
     }
 }

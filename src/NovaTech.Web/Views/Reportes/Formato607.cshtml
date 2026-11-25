@@ -1,0 +1,19 @@
+@model ReporteVistaModel
+@{
+    var f = (Reporte607Filtro)Model.Filtro;
+}
+
+<h2 class="h3 mb-4 text-gray-800">Reporte: Formato 607 (DGII)</h2>
+<p class="text-muted d-print-none">Ventas de bienes y servicios del período según la Norma General 07-2018. El TXT delimitado por <code>|</code> es el archivo que acepta la Oficina Virtual de la DGII.</p>
+
+<form method="get" class="card shadow mb-4 d-print-none"><div class="card-body row g-2">
+    <div class="col-md-3"><label class="form-label small" for="Periodo">Período</label><input type="month" class="form-control" id="Periodo" name="Periodo" value="@f.Periodo" /></div>
+    <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-1"></i>Generar</button></div>
+    <div class="text-danger small">@Html.ValidationSummary(true)@Html.ValidationMessage("Periodo")</div>
+</div></form>
+
+@if (Model.Reporte is { } reporte)
+{
+    <partial name="_ReporteExportar" />
+    <partial name="_Reporte" model="reporte" />
+}

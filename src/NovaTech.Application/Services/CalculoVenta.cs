@@ -44,12 +44,43 @@ internal static class CalculoVenta
 
     public static DatosEmisor Emisor(EmisorOptions e) => new(e.Rnc, e.RazonSocial, e.NombreComercial, e.Direccion);
 
+    public static DatosComprador Comprador(Cliente c) =>
+        new(c.NumeroDocumento, NombreFiscal(c), c.Direccion, EsExtranjero: c.TipoDocumento == TipoDocumento.Pasaporte);
+
     public static string NombreFiscal(Cliente c) => string.IsNullOrWhiteSpace(c.RazonSocial) ? c.NombreCompleto : c.RazonSocial;
 
-    /// <summary>Líneas de la representación impresa. El ITBIS de cada línea es informativo; el total se calcula sobre el subtotal.</summary>
-    public static List<LineaDocumentoDto> LineasDocumento(IEnumerable<DetalleVenta> detalles, decimal tasaItbis) =>
-        detalles.OrderBy(d => d.Id)
-            .Select(d => new LineaDocumentoDto(d.Producto.CodigoSKU, d.Producto.Nombre, d.Cantidad, d.PrecioUnitario, d.Descuento,
-                Redondear(d.SubTotalLinea * tasaItbis), d.SubTotalLinea))
+    /// <summary>
+    /// Líneas de la representación impresa. El ITBIS legal se calcula una sola vez sobre el total gravado
+    /// (así lo pide el e-CF: <c>MontoGravadoI1 × ITBIS1</c>); el de cada línea es informativo y se reparte con
+    /// <see cref="RepartirItbis"/> para que la columna sume exactamente el total impreso.
+    /// </summary>
+    public static List<LineaDocumentoDto> LineasDocumento(IEnumerable<DetalleVenta> detalles, decimal tasaItbis, decimal itbisTotal)
+    {
+        var ordenadas = detalles.OrderBy(d => d.Id).ToList();
+        var itbis = RepartirItbis(ordenadas.Select(d => d.SubTotalLinea).ToList(), tasaItbis, itbisTotal);
+        return ordenadas
+            .Select((d, i) => new LineaDocumentoDto(d.Producto.CodigoSKU, d.Producto.Nombre, d.Cantidad, d.PrecioUnitario, d.Descuento, itbis[i], d.SubTotalLinea))
             .ToList();
+    }
+
+    /// <summary>
+    /// Reparte un ITBIS total entre líneas. Cada línea recibe su ITBIS redondeado y la diferencia de centavos
+    /// que deja el redondeo por línea (por ejemplo 1.845 + 1.845 = 3.70 frente a 3.69 sobre el total) se ajusta en
+    /// la línea de mayor importe, que es donde un centavo pesa menos. Defecto encontrado en la auditoría de la
+    /// Parte 3: antes las líneas podían sumar un centavo más o menos que el total impreso.
+    /// </summary>
+    public static decimal[] RepartirItbis(IReadOnlyList<decimal> importes, decimal tasaItbis, decimal itbisTotal)
+    {
+        var itbis = importes.Select(i => Redondear(i * tasaItbis)).ToArray();
+        if (itbis.Length == 0) return itbis;
+
+        var diferencia = itbisTotal - itbis.Sum();
+        if (diferencia != 0)
+        {
+            var mayor = Enumerable.Range(0, importes.Count).MaxBy(i => importes[i]);
+            itbis[mayor] = Math.Max(0m, itbis[mayor] + diferencia);
+        }
+
+        return itbis;
+    }
 }

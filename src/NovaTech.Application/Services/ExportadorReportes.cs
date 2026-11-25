@@ -64,6 +64,11 @@ public class ExportadorReportes : IExportadorReportes
                 {
                     col.Spacing(8);
 
+                    if (reporte.Resumen is { Count: > 0 } resumen)
+                    {
+                        col.Item().Element(c => ResumenPdf(c, resumen));
+                    }
+
                     if (reporte.TotalFilas == 0)
                     {
                         col.Item().PaddingTop(20).AlignCenter().Text("No hay datos para los filtros seleccionados.").Italic().FontSize(11);
@@ -91,6 +96,27 @@ public class ExportadorReportes : IExportadorReportes
             });
         }).GeneratePdf();
     }
+
+    /// <summary>Recuadro de cifras clave en tres columnas (etiqueta arriba, valor en negrita).</summary>
+    private static void ResumenPdf(IContainer contenedor, IReadOnlyList<FiltroAplicado> resumen) =>
+        contenedor.Background(ColorGrupo).Padding(6).Table(tabla =>
+        {
+            tabla.ColumnsDefinition(def =>
+            {
+                def.RelativeColumn();
+                def.RelativeColumn();
+                def.RelativeColumn();
+            });
+
+            foreach (var dato in resumen)
+            {
+                tabla.Cell().Padding(3).Column(c =>
+                {
+                    c.Item().Text(dato.Etiqueta).FontSize(7.5f).FontColor(Colors.Grey.Darken2);
+                    c.Item().Text(dato.Valor).Bold().FontColor(ColorMarca);
+                });
+            }
+        });
 
     private static void TablaPdf(IContainer contenedor, ReporteTabular reporte, GrupoReporte grupo, float[] pesos, bool esTotal = false)
     {
@@ -191,6 +217,21 @@ public class ExportadorReportes : IExportadorReportes
             hoja.Cell(fila, 1).Style.Font.Bold = true;
             EscribirTexto(hoja.Cell(fila, 2), filtro.Valor);
             fila++;
+        }
+
+        if (reporte.Resumen is { Count: > 0 } resumen)
+        {
+            fila++;
+            EscribirTexto(hoja.Cell(fila, 1), "Resumen");
+            hoja.Cell(fila, 1).Style.Font.Bold = true;
+            fila++;
+            foreach (var dato in resumen)
+            {
+                EscribirTexto(hoja.Cell(fila, 1), dato.Etiqueta);
+                EscribirTexto(hoja.Cell(fila, 2), dato.Valor);
+                hoja.Cell(fila, 2).Style.Font.Bold = true;
+                fila++;
+            }
         }
 
         fila++;

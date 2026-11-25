@@ -62,6 +62,110 @@ public class ExportadorFactura : IExportadorFactura
             });
         })).GeneratePdf();
 
+    public byte[] ExportarReciboPdf(ReciboDto r) =>
+        Document.Create(documento => documento.Page(pagina =>
+        {
+            pagina.Size(PageSizes.Letter);
+            pagina.Margin(36);
+            pagina.DefaultTextStyle(x => x.FontSize(9).FontFamily("Arial"));
+
+            pagina.Content().Column(col =>
+            {
+                col.Spacing(10);
+                col.Item().Element(c => ReciboEncabezado(c, r));
+                col.Item().Element(c => ReciboCliente(c, r));
+                col.Item().Element(c => ReciboDetalle(c, r));
+                col.Item().PaddingTop(28).Element(ReciboFirmas);
+            });
+
+            pagina.Footer().AlignCenter().Text(texto =>
+            {
+                texto.DefaultTextStyle(x => x.FontSize(7.5f).FontColor(Colors.Grey.Darken1));
+                texto.Span($"{r.Emisor.RazonSocial} · RNC {r.Emisor.Rnc} · {EmisorEcfSimulado.Leyenda}");
+                texto.Span("   ·   Página ");
+                texto.CurrentPageNumber();
+                texto.Span(" de ");
+                texto.TotalPages();
+            });
+        })).GeneratePdf();
+
+    private static void ReciboEncabezado(IContainer contenedor, ReciboDto r) => contenedor.Row(fila =>
+    {
+        fila.RelativeItem().Column(col =>
+        {
+            col.Item().Text(r.Emisor.RazonSocial).FontSize(15).Bold().FontColor(ColorMarca);
+            col.Item().Text($"RNC {r.Emisor.Rnc}").Bold();
+            col.Item().Text(r.Emisor.Direccion);
+            col.Item().Text($"{r.Emisor.Telefono} · {r.Emisor.Correo}");
+        });
+
+        fila.ConstantItem(230).Border(1).BorderColor(ColorMarca).Padding(8).Column(col =>
+        {
+            col.Item().AlignCenter().Text("RECIBO DE INGRESO").FontSize(10.5f).Bold().FontColor(ColorMarca);
+            col.Item().PaddingTop(4).Element(c => Dato(c, "No.", r.NumeroRecibo, destacado: true));
+            col.Item().Element(c => Dato(c, "Fecha", r.Fecha.ToString("dd/MM/yyyy hh:mm tt", Cultura)));
+            col.Item().Element(c => Dato(c, "Factura", r.NumeroFactura));
+            col.Item().Element(c => Dato(c, "NCF", r.NcfFactura ?? "N/A"));
+        });
+    });
+
+    private static void ReciboCliente(IContainer contenedor, ReciboDto r) => contenedor.Background(ColorSuave).Padding(8).Column(col =>
+    {
+        col.Item().Text(texto => { texto.Span("Recibimos de: ").FontColor(Colors.Grey.Darken2); texto.Span(r.Cliente).Bold(); });
+        col.Item().Text(texto => { texto.Span("RNC / Cédula: ").FontColor(Colors.Grey.Darken2); texto.Span(r.DocumentoCliente); });
+        col.Item().Text(texto => { texto.Span("Dirección: ").FontColor(Colors.Grey.Darken2); texto.Span(r.DireccionCliente ?? "N/A"); });
+        col.Item().Text(texto => { texto.Span("Monto en letras: ").FontColor(Colors.Grey.Darken2); texto.Span(r.MontoEnLetras); });
+    });
+
+    private static void ReciboDetalle(IContainer contenedor, ReciboDto r) => contenedor.Column(col =>
+    {
+        col.Item().Text(texto =>
+        {
+            texto.Span("Por concepto del pago de la factura ");
+            texto.Span(r.NumeroFactura).Bold();
+            texto.Span(r.NcfFactura is null ? " (comprobante serie B)." : $" (NCF {r.NcfFactura}).");
+        });
+
+        col.Item().PaddingTop(6).Table(tabla =>
+        {
+            tabla.ColumnsDefinition(columnas =>
+            {
+                columnas.RelativeColumn(3);
+                columnas.RelativeColumn(2);
+            });
+
+            FilaRecibo(tabla, "Monto original de la factura", Monto(r.MontoFactura));
+            FilaRecibo(tabla, "Saldo anterior", Monto(r.SaldoAnterior));
+            FilaRecibo(tabla, "Monto abonado", Monto(r.Monto), destacado: true);
+            FilaRecibo(tabla, "Saldo nuevo", Monto(r.SaldoNuevo), destacado: true);
+            FilaRecibo(tabla, "Método de pago", r.MetodoPago.Texto());
+            FilaRecibo(tabla, "Referencia", string.IsNullOrWhiteSpace(r.Referencia) ? "N/A" : r.Referencia);
+            FilaRecibo(tabla, "Cobrado por", r.Cajero);
+        });
+    });
+
+    private static void FilaRecibo(TableDescriptor tabla, string etiqueta, string valor, bool destacado = false)
+    {
+        tabla.Cell().BorderBottom(0.5f).BorderColor(ColorLinea).PaddingVertical(4).PaddingHorizontal(6)
+            .Text(etiqueta).FontColor(Colors.Grey.Darken2);
+        var celda = tabla.Cell().BorderBottom(0.5f).BorderColor(ColorLinea).PaddingVertical(4).PaddingHorizontal(6).AlignRight().Text(valor);
+        if (destacado) celda.Bold().FontSize(10.5f);
+    }
+
+    private static void ReciboFirmas(IContainer contenedor) => contenedor.Row(fila =>
+    {
+        fila.RelativeItem().PaddingRight(24).Column(col =>
+        {
+            col.Item().PaddingTop(24).BorderTop(0.8f).BorderColor(Colors.Grey.Darken1).PaddingTop(4)
+                .Text("Firma del cliente").FontSize(8).FontColor(Colors.Grey.Darken2);
+        });
+        fila.RelativeItem().PaddingLeft(24).Column(col =>
+        {
+            col.Item().PaddingTop(24).BorderTop(0.8f).BorderColor(Colors.Grey.Darken1).PaddingTop(4)
+                .Text("Firma del cajero").FontSize(8).FontColor(Colors.Grey.Darken2);
+        });
+    });
+
     private static void Encabezado(IContainer contenedor, DocumentoFiscalDto d) => contenedor.Row(fila =>
     {
         fila.RelativeItem().Column(col =>
