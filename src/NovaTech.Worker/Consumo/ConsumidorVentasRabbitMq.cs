@@ -29,6 +29,32 @@ internal sealed class CanalEntregaRabbitMq : ICanalEntrega
         await _canal.BasicNackAsync(_deliveryTag, multiple: false, requeue: reencolar, cancellationToken);
 }
 
+/// <summary>Recuerda si alguna copia a la cola de reintento falló, para que el consumidor rearme sus canales.</summary>
+internal sealed class PublicadorReintentosVigilado : IPublicadorMensajes
+{
+    private readonly IPublicadorMensajes _interno;
+
+    public PublicadorReintentosVigilado(IPublicadorMensajes interno)
+    {
+        _interno = interno;
+    }
+
+    public bool Fallo { get; private set; }
+
+    public async Task PublicarAsync(MensajeAPublicar mensaje, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _interno.PublicarAsync(mensaje, cancellationToken);
+        }
+        catch
+        {
+            Fallo = true;
+            throw;
+        }
+    }
+}
+
 /// <summary>
 /// Transporte RabbitMQ del consumidor: conecta (reintentando si el broker no está), declara la topología, fija
 /// <c>BasicQos(prefetch)</c> y consume con <c>autoAck = false</c>. Cada entrega se procesa en su propio scope
@@ -71,6 +97,8 @@ public sealed class ConsumidorVentasRabbitMq : BackgroundService
             {
                 await ConsumirHastaQueSeCierreAsync(stoppingToken);
                 espera = EsperaInicial;
+                // Una pausa breve antes de rearmar: si la causa persiste, no se entra en un bucle apretado.
+                await Task.Delay(EsperaInicial, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -105,18 +133,35 @@ public sealed class ConsumidorVentasRabbitMq : BackgroundService
         await TopologiaRabbitMq.DeclararAsync(canal, stoppingToken);
         await canal.BasicQosAsync(prefetchSize: 0, prefetchCount: _opciones.Prefetch, global: false, stoppingToken);
 
-        var publicadorReintentos = new PublicadorEnCanal(canalReintentos, TimeSpan.FromSeconds(Math.Max(1, _rabbit.TiempoConfirmacionSegundos)));
+        var publicadorReintentos = new PublicadorReintentosVigilado(
+            new PublicadorEnCanal(canalReintentos, TimeSpan.FromSeconds(Math.Max(1, _rabbit.TiempoConfirmacionSegundos))));
         var cerrado = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var consumidor = new AsyncEventingBasicConsumer(canal);
-        consumidor.ReceivedAsync += (_, entrega) => AlRecibirAsync(canal, publicadorReintentos, entrega, stoppingToken);
-        canal.ChannelShutdownAsync += (_, _) =>
+        consumidor.ReceivedAsync += async (_, entrega) =>
+        {
+            await AlRecibirAsync(canal, publicadorReintentos, entrega, stoppingToken);
+            // Si la copia a la cola de reintento falló (canal de reintentos roto o cola borrada: mandatory la
+            // devuelve), seguir con estos canales solo haría rebotar el mensaje sin fin, sin subir x-intento.
+            // Se rearma todo: canales nuevos y topología declarada otra vez.
+            if (publicadorReintentos.Fallo) cerrado.TrySetResult();
+        };
+        // El broker cancela el consumidor (basic.cancel) si la cola se borra; el canal sigue abierto pero ya no
+        // llega nada. Se vuelve a suscribir desde cero, lo que también vuelve a declarar la cola.
+        consumidor.UnregisteredAsync += (_, _) =>
+        {
+            cerrado.TrySetResult();
+            return Task.CompletedTask;
+        };
+        AsyncEventHandler<ShutdownEventArgs> alCerrarCanal = (_, _) =>
         {
             // Si cayó la conexión entera, la recuperación automática del cliente restaura canal y consumidor.
-            // Si solo se cerró el canal (error de canal), no hay recuperación: se arma todo de nuevo.
+            // Si solo se cerró un canal (error de canal), no hay recuperación: se arma todo de nuevo.
             if (conexion.IsOpen) cerrado.TrySetResult();
             return Task.CompletedTask;
         };
+        canal.ChannelShutdownAsync += alCerrarCanal;
+        canalReintentos.ChannelShutdownAsync += alCerrarCanal;
 
         await canal.BasicConsumeAsync(Topologia.ColaAuditoria, autoAck: false, consumer: consumidor, cancellationToken: stoppingToken);
         _logger.LogInformation("Worker escuchando {Cola} (prefetch {Prefetch}, ACK manual) como {Consumidor}.",

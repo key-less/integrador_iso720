@@ -235,6 +235,80 @@ public class RabbitMqRealTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// Revisión adversarial: <see cref="Topologia"/> indica borrar la cola en la consola si cambian sus argumentos.
+    /// Al borrarla, el broker cancela el consumidor (basic.cancel) pero el canal sigue abierto: el Worker se quedaba
+    /// esperando para siempre sin consumir, aunque la Web volviera a declarar la cola y publicara en ella.
+    /// </summary>
+    [FactRabbitMq]
+    public async Task TC120_Broker_SiSeBorraLaColaPrincipal_ElConsumidorVuelveASuscribirseYProcesa()
+    {
+        var e = await EscenarioFacturacion.CrearAsync();
+        var ventaId = await e.GuardarPrefacturaAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 1));
+        (await ArmadoMensajeria.EmisionConOutbox(e).EmitirAsync(ventaId)).Exito.Should().BeTrue();
+        e.Context.ChangeTracker.Clear();
+
+        var correos = new CorreosEnMemoria();
+        await using var consumidor = IniciarConsumidor(e.Context, correos, ModoSimulacionFallo.Ninguno, out var host);
+        await host.StartAsync(CancellationToken.None);
+        try
+        {
+            (await EsperarAsync(async () => (await _canal!.QueueDeclarePassiveAsync(Topologia.ColaAuditoria)).ConsumerCount == 1, TimeSpan.FromSeconds(10)))
+                .Should().BeTrue("el consumidor se suscribe al arrancar");
+            await _canal!.QueueDeleteAsync(Topologia.ColaAuditoria);
+
+            // La Web, en su siguiente publicación, abre un canal nuevo y vuelve a declarar la topología.
+            await using var publicador = new PublicadorRabbitMq(_conexion!, Opciones);
+            (await ArmadoMensajeria.Outbox(e.Context, publicador).PublicarPendientesAsync(10)).Publicados.Should().Be(1);
+            e.Context.ChangeTracker.Clear();
+
+            (await EsperarAsync(async () => await e.Context.NotificacionesVenta.CountAsync() == 1, TimeSpan.FromSeconds(20)))
+                .Should().BeTrue("el consumidor cancelado por el broker se vuelve a suscribir y procesa el evento");
+        }
+        finally
+        {
+            await host.StopAsync(CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// Revisión adversarial: si la copia a la cola de reintento falla siempre (la cola fue borrada y el mensaje vuelve
+    /// por mandatory), el original se reencolaba de inmediato sin subir x-intento: un bucle sin fin que nunca llegaba
+    /// a la DLQ. Ahora el consumidor rearma canales y topología, y el mensaje sigue su recorrido normal.
+    /// </summary>
+    [FactRabbitMq]
+    public async Task TC121_Broker_SiFallaLaCopiaAReintento_ElConsumidorRearmaLaTopologiaYNoQuedaEnBucle()
+    {
+        var e = await EscenarioFacturacion.CrearAsync();
+        var ventaId = await e.GuardarPrefacturaAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 1));
+        (await ArmadoMensajeria.EmisionConOutbox(e).EmitirAsync(ventaId)).Exito.Should().BeTrue();
+        e.Context.ChangeTracker.Clear();
+
+        await using var consumidor = IniciarConsumidor(e.Context, new CorreosEnMemoria(), ModoSimulacionFallo.Transitorio, out var host);
+        await host.StartAsync(CancellationToken.None);
+        try
+        {
+            (await EsperarAsync(async () => (await _canal!.QueueDeclarePassiveAsync(Topologia.ColaAuditoria)).ConsumerCount == 1, TimeSpan.FromSeconds(10)))
+                .Should().BeTrue("el consumidor se suscribe al arrancar");
+            await _canal!.QueueDeleteAsync(Topologia.ColaReintento);
+
+            // Se publica en el canal de la prueba (que no vuelve a declarar la topología), igual que una Web cuyo
+            // canal ya estaba abierto antes de que se borrara la cola.
+            var fila = await e.Context.MensajesSalida.SingleAsync();
+            await new PublicadorEnCanal(_canal, TimeSpan.FromSeconds(10)).PublicarAsync(new MensajeAPublicar(
+                Topologia.ExchangeVentas, fila.ClaveEnrutamiento, fila.EventoId.ToString(), fila.Tipo, Encoding.UTF8.GetBytes(fila.Contenido)));
+
+            (await EsperarAsync(async () => await ContarAsync(Topologia.ColaDlq) == 1, TimeSpan.FromSeconds(45)))
+                .Should().BeTrue("el error transitorio agota sus reintentos y termina en la DLQ en vez de rebotar para siempre");
+            var muerto = await _canal.BasicGetAsync(Topologia.ColaDlq, autoAck: true);
+            Encabezados.LeerIntento(new Dictionary<string, object?>(muerto!.BasicProperties.Headers!)).Should().Be(PoliticaReintentos.MaximoReintentos);
+        }
+        finally
+        {
+            await host.StopAsync(CancellationToken.None);
+        }
+    }
+
+    /// <summary>
     /// Consumidor real (<see cref="ConsumidorVentasRabbitMq"/>, con su BasicQos y su ACK manual) sobre la misma
     /// base SQLite del escenario y los correos en memoria.
     /// </summary>
