@@ -73,6 +73,9 @@ export function explicarRechazo(codigo: string | null | undefined): string {
 
 /** Explicación general según el código HTTP, cuando no es un rechazo de negocio. */
 export function explicarEstado(status: number, problema: ProblemDetails | null): string {
+  // La API distingue por `codigo` incluso fuera del 422 (409 Concurrencia, 503 SecuenciaAgotada, 500 ErrorEmision).
+  const porCodigo = problema?.codigo && problema.codigo in EXPLICACION_RECHAZO && problema.codigo !== 'Ninguno';
+  if (porCodigo && [409, 422, 500, 503].includes(status)) return explicarRechazo(problema?.codigo);
   switch (status) {
     case 400:
       return 'Revise los datos enviados.';
@@ -83,7 +86,7 @@ export function explicarEstado(status: number, problema: ProblemDetails | null):
     case 404:
       return 'No se encontró lo que busca, o no tiene acceso a él.';
     case 409:
-      return explicarRechazo('Concurrencia');
+      return status === 409 && !porCodigo ? 'La operación entra en conflicto con el estado actual (por ejemplo, la clave de operación ya se usó). Revise y vuelva a intentarlo.' : explicarRechazo('Concurrencia');
     case 422:
       return explicarRechazo(problema?.codigo);
     case 429:

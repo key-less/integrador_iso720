@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import type { NotaCreditoApi, PagoApi } from '../api/tipos';
 import { FACTURA } from '../test/apiFalsa';
 import { nombreArchivoPdf, resumenCobro, situacionCobro, tramoAntiguedad, urlSegura } from './cobro';
 import { formatoMoneda } from '../formato';
 
 const hoy = new Date(2026, 10, 21, 15, 30); // 21/11/2026 a media tarde: la hora no debe correr el conteo de días.
+
+const pago = (monto: number): PagoApi => ({ fecha: '2026-11-21T00:00:00Z', monto, metodoPago: 'Efectivo', referencia: null, usuario: null });
+const nota = (monto: number): NotaCreditoApi => ({ id: 1, numeroNota: 'NC-1', encf: null, fecha: '2026-11-21T00:00:00Z', monto, esTotal: false, motivo: 'Devolución' });
 
 describe('situacionCobro', () => {
   it('distingue anulada, saldada y contado pendiente', () => {
@@ -41,18 +45,18 @@ describe('resumenCobro', () => {
     const parcial = {
       total: 1180,
       saldoPendiente: 380.1,
-      pagos: [{ monto: 500.0 }, { monto: 199.9 }],
-      notasCredito: [{ monto: 100 }],
+      pagos: [pago(500.0), pago(199.9)],
+      notasCredito: [nota(100)],
     };
     expect(resumenCobro(parcial)).toMatchObject({ cobrado: 699.9, acreditado: 100, cuadra: true });
   });
 
   it('detecta un descuadre', () => {
-    expect(resumenCobro({ total: 1000, saldoPendiente: 900, pagos: [{ monto: 500 }], notasCredito: [] }).cuadra).toBe(false);
+    expect(resumenCobro({ total: 1000, saldoPendiente: 900, pagos: [pago(500)], notasCredito: [] }).cuadra).toBe(false);
   });
 
-  it('acepta notas de crédito que informan el monto como `total`', () => {
-    expect(resumenCobro({ total: 1000, saldoPendiente: 0, pagos: [], notasCredito: [{ total: 1000 }] }).cuadra).toBe(true);
+  it('descuenta las notas de crédito del saldo', () => {
+    expect(resumenCobro({ total: 1000, saldoPendiente: 0, pagos: [], notasCredito: [nota(1000)] }).cuadra).toBe(true);
   });
 });
 

@@ -117,10 +117,12 @@ quien decide es la API, que vuelve a validar cada permiso.
   redondeo que el servidor, pero la pantalla aclara que **el total oficial lo calcula el servidor** con el precio y la
   tasa vigentes. La factura muestra siempre los montos que devuelve la API.
 - **Errores.** Cada rechazo 422 (`codigo` = `MotivoRechazoVenta`) tiene una explicación de negocio que dice qué hacer
-  (`src/api/errores.ts`), y debajo aparece el `detail` concreto del servidor y el `traceId` para soporte.
+  (`src/api/errores.ts`). La explicación también se elige por `codigo` en el 409 (`Concurrencia`), el 503
+  (`SecuenciaAgotada`: se agotó el rango de e-NCF) y el 500 (`ErrorEmision`), que son los códigos HTTP que
+  usa `MapeoErroresApi` de la API. Debajo aparece el `detail` concreto del servidor y el `traceId` para soporte.
   Un 404 de factura se muestra como "no encontrada o sin acceso", igual que hace la API con las facturas ajenas.
 - **Factura.** Además del detalle y los totales, muestra la situación de cobro (al día, vence hoy o vencida, con su
-  tramo de antigüedad), los cobros con su número de recibo, las notas de crédito y un aviso si total − cobros −
+  tramo de antigüedad), los pagos (fecha, método, referencia y monto), las notas de crédito y un aviso si total − cobros −
   notas de crédito no cuadra con el saldo pendiente que informa el servidor. Tiene una vista de impresión limpia,
   y el PDF se descarga con `fetch` + Bearer + `Blob`, porque un enlace directo no llevaría el token.
 - **Accesibilidad.** Todos los campos tienen etiqueta, los avisos de error usan `role="alert"` y reciben el foco,

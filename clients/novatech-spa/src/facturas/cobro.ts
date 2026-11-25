@@ -45,9 +45,9 @@ export function tramoAntiguedad(diasVencida: number): string {
 
 const centavos = (monto: number | undefined) => Math.round((monto ?? 0) * 100);
 
-/** Monto de una nota de crédito sin importar cómo lo nombre la API (`monto` o `total`). */
+/** Monto de una nota de crédito (campo `monto` del contrato). */
 export function montoNotaCredito(nota: NotaCreditoApi): number {
-  return nota.monto ?? nota.total ?? 0;
+  return nota.monto ?? 0;
 }
 
 export interface ResumenCobro {

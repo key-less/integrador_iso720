@@ -6,7 +6,7 @@ import type { FacturaApi } from '../api/tipos';
 import { useAuth } from '../auth/AuthContext';
 import { Aviso, Cargando, ErrorCarga, Vacio } from '../componentes/Estados';
 import { Insignia, InsigniaDgii, InsigniaFactura } from '../componentes/Insignia';
-import { guardarBlob, montoNotaCredito, nombreArchivoPdf, resumenCobro, situacionCobro, tramoAntiguedad, urlSegura } from '../facturas/cobro';
+import { guardarBlob, nombreArchivoPdf, resumenCobro, situacionCobro, tramoAntiguedad, urlSegura } from '../facturas/cobro';
 import { TEXTO_METODO_PAGO, TEXTO_TIPO_COMPROBANTE, formatoFecha, formatoFechaHora, formatoMoneda, texto } from '../formato';
 import { useCarga } from '../hooks';
 import type { EstadoVentaEmitida } from './NuevaVenta';
@@ -313,7 +313,7 @@ export function Factura() {
                   <caption className="solo-lectores">Cobros aplicados a la factura</caption>
                   <thead>
                     <tr>
-                      <th scope="col">Recibo</th>
+                      <th scope="col">N.º</th>
                       <th scope="col">Fecha</th>
                       <th scope="col">Método</th>
                       <th scope="col">Referencia</th>
@@ -324,10 +324,10 @@ export function Factura() {
                   </thead>
                   <tbody>
                     {f.pagos.map((p, i) => (
-                      <tr key={p.id ?? i}>
-                        <td className="mono">{p.numeroRecibo ?? '—'}</td>
-                        <td>{formatoFecha(p.fechaPago ?? p.fecha)}</td>
-                        <td>{texto(TEXTO_METODO_PAGO, p.metodoPago ?? p.metodo)}</td>
+                      <tr key={i}>
+                        <td className="mono">{i + 1}</td>
+                        <td>{formatoFecha(p.fecha)}</td>
+                        <td>{texto(TEXTO_METODO_PAGO, p.metodoPago)}</td>
                         <td>{p.referencia || '—'}</td>
                         <td className="num">{formatoMoneda(p.monto)}</td>
                       </tr>
@@ -360,13 +360,13 @@ export function Factura() {
                     </tr>
                   </thead>
                   <tbody>
-                    {f.notasCredito.map((n, i) => (
-                      <tr key={n.id ?? i}>
-                        <td className="mono">{n.numeroNotaCredito ?? n.numero ?? '—'}</td>
+                    {f.notasCredito.map((n) => (
+                      <tr key={n.id}>
+                        <td className="mono">{n.numeroNota}</td>
                         <td className="mono">{n.encf ?? '—'}</td>
-                        <td>{formatoFecha(n.fechaEmision ?? n.fecha)}</td>
+                        <td>{formatoFecha(n.fecha)}</td>
                         <td>{n.motivo || '—'}</td>
-                        <td className="num">{formatoMoneda(montoNotaCredito(n))}</td>
+                        <td className="num">{formatoMoneda(n.monto)}</td>
                       </tr>
                     ))}
                   </tbody>

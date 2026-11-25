@@ -108,6 +108,7 @@ export interface VentaRespuesta {
 
 export interface LineaFacturaApi {
   producto: string;
+  sku: string;
   cantidad: number;
   precioUnitario: number;
   descuento: number;
@@ -124,31 +125,24 @@ export interface ComprobanteApi {
   urlConsulta: string | null;
 }
 
-/**
- * El contrato solo dice `pagos:[...]` y `notasCredito:[...]`: estos campos son los que el cliente sabe
- * mostrar y todos son opcionales, para no romperse si la API trae más o menos datos.
- */
+/** Pago aplicado a la factura (`PagoApi` del servidor). */
 export interface PagoApi {
-  id?: number;
-  numeroRecibo?: string | null;
-  fecha?: string;
-  fechaPago?: string;
+  fecha: string;
   monto: number;
-  metodoPago?: MetodoPago | string;
-  metodo?: MetodoPago | string;
-  referencia?: string | null;
+  metodoPago: MetodoPago;
+  referencia: string | null;
+  usuario: string | null;
 }
 
+/** Nota de crédito que modifica la factura (`NotaCreditoApi` del servidor). */
 export interface NotaCreditoApi {
-  id?: number;
-  numero?: string | null;
-  numeroNotaCredito?: string | null;
-  encf?: string | null;
-  fecha?: string;
-  fechaEmision?: string;
-  motivo?: string | null;
-  monto?: number;
-  total?: number;
+  id: number;
+  numeroNota: string;
+  encf: string | null;
+  fecha: string;
+  monto: number;
+  esTotal: boolean;
+  motivo: string;
 }
 
 /** Respuesta de `GET /api/facturas/{id}`. */
@@ -156,7 +150,8 @@ export interface FacturaApi {
   id: number;
   numeroFactura: string;
   encf: string | null;
-  tipoComprobante: TipoComprobante;
+  /** Nulo mientras la factura no tiene comprobante electrónico. */
+  tipoComprobante: TipoComprobante | null;
   fechaEmision: string;
   fechaVencimiento: string | null;
   estado: EstadoFactura;

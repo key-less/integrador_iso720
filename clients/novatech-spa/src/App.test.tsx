@@ -131,6 +131,19 @@ describe('nueva venta', () => {
     return usuario;
   }
 
+  it('no guarda el token en localStorage ni en sessionStorage', async () => {
+    const api = crearApiFalsa(manejadoresBase());
+    const { usuario } = renderizarApp('/ventas/nueva', api.fetch);
+    await iniciarSesion(usuario, screen);
+    await screen.findByLabelText('Agregar producto');
+
+    for (const almacen of [window.localStorage, window.sessionStorage]) {
+      const contenido = Array.from({ length: almacen.length }, (_, i) => almacen.getItem(almacen.key(i)!) ?? '').join('|');
+      expect(contenido).not.toMatch(/token-de-prueba|eyJ/);
+      expect(almacen.length).toBe(0);
+    }
+  });
+
   it('si la red falla, el reintento reutiliza la misma claveOperacion y no factura dos veces', async () => {
     let intentos = 0;
     const api = crearApiFalsa({
@@ -185,7 +198,7 @@ describe('nueva venta', () => {
       ...manejadoresBase(),
       'POST /api/ventas': () => {
         intentos += 1;
-        if (intentos > 1) return problema(409, { title: 'Conflicto', detail: 'Otro usuario modificó el producto.' });
+        if (intentos > 1) return problema(409, { title: 'Conflicto', codigo: 'Concurrencia', detail: 'Otro usuario modificó el producto.' });
         return problema(422, {
           title: 'Regla de negocio',
           detail: 'Stock insuficiente para Laptop Pro 14: disponible 0, solicitado 1.',
@@ -277,7 +290,6 @@ describe('factura', () => {
     expect(screen.getAllByText('DGII: Aceptado').length).toBeGreaterThan(0);
     expect(screen.getByText('trk-123')).toBeInTheDocument();
     expect(screen.getByTestId('total-factura')).toHaveTextContent('RD$2,360.00');
-    expect(screen.getByText('REC-00000001')).toBeInTheDocument();
     expect(screen.getByText('Saldada')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Consultar el e-CF en la DGII' })).toHaveAttribute('rel', 'noopener noreferrer');
   });

@@ -108,6 +108,30 @@ describe('cliente HTTP', () => {
     expect(error.explicacion).toMatch(/no puede comprar a crédito/i);
   });
 
+  it.each([
+    [409, 'Concurrencia', /al mismo tiempo/],
+    [503, 'SecuenciaAgotada', /secuencia de comprobantes/],
+    [500, 'ErrorEmision', /no se pudo emitir/],
+  ])('un %i con codigo %s se explica según el código de negocio', async (status, codigo, patron) => {
+    const api = crearApiFalsa({ 'POST /api/ventas': () => problema(status, { detail: 'Detalle del servidor.', codigo }) });
+    const { http } = cliente(api.fetch);
+
+    const error = (await http.post('/api/ventas', {}).catch((e: unknown) => e)) as ApiError;
+
+    expect(error.status).toBe(status);
+    expect(error.codigo).toBe(codigo);
+    expect(error.explicacion).toMatch(patron);
+  });
+
+  it('un 409 sin código (clave ya usada por otra operación) no se presenta como concurrencia', async () => {
+    const api = crearApiFalsa({ 'POST /api/ventas': () => problema(409, { detail: 'La clave ya existe.' }) });
+    const { http } = cliente(api.fetch);
+
+    const error = (await http.post('/api/ventas', {}).catch((e: unknown) => e)) as ApiError;
+
+    expect(error.explicacion).toMatch(/conflicto/i);
+  });
+
   it('un 422 con un código desconocido no rompe: usa un mensaje genérico', () => {
     expect(explicarRechazo('CodigoNuevo')).toMatch(/regla de negocio/);
     expect(explicarRechazo(null)).toMatch(/regla de negocio/);

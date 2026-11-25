@@ -113,7 +113,7 @@ export const FACTURA: FacturaApi = {
   metodoPago: 'Efectivo',
   cliente: { id: 7, nombre: 'Comercial Caribe SRL', documento: 'RNC 131000001' },
   vendedor: 'Vera Vendedora',
-  lineas: [{ producto: 'Laptop Pro 14', cantidad: 2, precioUnitario: 1000, descuento: 0, itbis: 360, total: 2000 }],
+  lineas: [{ producto: 'Laptop Pro 14', sku: 'LAP-014', cantidad: 2, precioUnitario: 1000, descuento: 0, itbis: 360, total: 2000 }],
   subTotal: 2000,
   descuentoTotal: 0,
   itbis: 360,
@@ -127,7 +127,7 @@ export const FACTURA: FacturaApi = {
     fechaFirma: '2026-11-21T14:03:05Z',
     urlConsulta: 'https://ecf.dgii.gov.do/consulta?encf=E310000000042',
   },
-  pagos: [{ id: 1, numeroRecibo: 'REC-00000001', fechaPago: '2026-11-21T14:03:00Z', monto: 2360, metodoPago: 'Efectivo', referencia: null }],
+  pagos: [{ fecha: '2026-11-21T14:03:00Z', monto: 2360, metodoPago: 'Efectivo', referencia: null, usuario: 'Vera Vendedora' }],
   notasCredito: [],
 };
 
