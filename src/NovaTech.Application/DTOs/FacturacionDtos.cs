@@ -29,7 +29,8 @@ public record FacturaDetalleDto(
     IReadOnlyList<ComprobanteDto> Historial,
     IReadOnlyList<PagoDto> Pagos,
     IReadOnlyList<NotaCreditoResumenDto> Notas,
-    DocumentoFiscalDto Documento)
+    DocumentoFiscalDto Documento,
+    int ClienteId = 0)
 {
     public decimal MontoAcreditado => Notas.Sum(n => n.Monto);
 

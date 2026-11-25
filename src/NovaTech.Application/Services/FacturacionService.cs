@@ -148,7 +148,8 @@ public class FacturacionService : IFacturacionService
                 .Select(p => new PagoDto(p.Fecha, p.Monto, p.MetodoPago, p.Referencia, p.CreatedBy, p.Id, p.NumeroRecibo)).ToList(),
             factura.NotasCredito.OrderBy(n => n.Id)
                 .Select(n => new NotaCreditoResumenDto(n.Id, n.NumeroNota, n.NCF, n.Fecha, n.Monto, n.EsTotal, n.Motivo)).ToList(),
-            documento);
+            documento,
+            venta.ClienteId);
     }
 
     internal static ComprobanteDto ADto(ComprobanteElectronico c) =>
