@@ -1235,3 +1235,222 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    ALTER TABLE [Pagos] ADD [ClaveOperacion] uniqueidentifier NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    ALTER TABLE [Pagos] ADD [NumeroRecibo] nvarchar(20) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    ALTER TABLE [Pagos] ADD [SaldoAnterior] decimal(18,2) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    CREATE TABLE [MensajesProcesados] (
+        [Id] bigint NOT NULL IDENTITY,
+        [EventoId] uniqueidentifier NOT NULL,
+        [Tipo] nvarchar(100) NOT NULL,
+        [ProcesadoEn] datetime2 NOT NULL,
+        [Consumidor] nvarchar(100) NOT NULL,
+        CONSTRAINT [PK_MensajesProcesados] PRIMARY KEY ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    CREATE TABLE [MensajesSalida] (
+        [Id] bigint NOT NULL IDENTITY,
+        [EventoId] uniqueidentifier NOT NULL,
+        [Tipo] nvarchar(100) NOT NULL,
+        [ClaveEnrutamiento] nvarchar(100) NOT NULL,
+        [Contenido] nvarchar(max) NOT NULL,
+        [CreadoEn] datetime2 NOT NULL,
+        [PublicadoEn] datetime2 NULL,
+        [Intentos] int NOT NULL,
+        [UltimoError] nvarchar(1000) NULL,
+        CONSTRAINT [PK_MensajesSalida] PRIMARY KEY ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    CREATE TABLE [NotificacionesVenta] (
+        [Id] int NOT NULL IDENTITY,
+        [EventoId] uniqueidentifier NOT NULL,
+        [VentaId] int NOT NULL,
+        [ClienteEmail] nvarchar(256) NOT NULL,
+        [Asunto] nvarchar(200) NOT NULL,
+        [RutaArchivo] nvarchar(260) NOT NULL,
+        [CreadaEn] datetime2 NOT NULL,
+        CONSTRAINT [PK_NotificacionesVenta] PRIMARY KEY ([Id])
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    CREATE TABLE [ResumenesVentasDiarios] (
+        [Id] int NOT NULL IDENTITY,
+        [Fecha] date NOT NULL,
+        [Cantidad] int NOT NULL,
+        [Total] decimal(18,2) NOT NULL,
+        [ActualizadoEn] datetime2 NOT NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_ResumenesVentasDiarios] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_ResumenesVentasDiarios_Cantidad] CHECK ([Cantidad] >= 0)
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'Id', N'Clave', N'FechaVencimiento', N'Hasta', N'Siguiente') AND [object_id] = OBJECT_ID(N'[Secuencias]'))
+        SET IDENTITY_INSERT [Secuencias] ON;
+    EXEC(N'INSERT INTO [Secuencias] ([Id], [Clave], [FechaVencimiento], [Hasta], [Siguiente])
+    VALUES (8, N''REC'', NULL, NULL, CAST(1 AS bigint))');
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'Id', N'Clave', N'FechaVencimiento', N'Hasta', N'Siguiente') AND [object_id] = OBJECT_ID(N'[Secuencias]'))
+        SET IDENTITY_INSERT [Secuencias] OFF;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Pagos_ClaveOperacion] ON [Pagos] ([ClaveOperacion]) WHERE [ClaveOperacion] IS NOT NULL');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    CREATE INDEX [IX_Pagos_Fecha] ON [Pagos] ([Fecha]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Pagos_NumeroRecibo] ON [Pagos] ([NumeroRecibo]) WHERE [NumeroRecibo] IS NOT NULL');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_MensajesProcesados_EventoId] ON [MensajesProcesados] ([EventoId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    CREATE INDEX [IX_MensajesProcesados_ProcesadoEn] ON [MensajesProcesados] ([ProcesadoEn]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_MensajesSalida_EventoId] ON [MensajesSalida] ([EventoId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    EXEC(N'CREATE INDEX [IX_MensajesSalida_Pendientes] ON [MensajesSalida] ([Id]) WHERE [PublicadoEn] IS NULL');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_NotificacionesVenta_EventoId] ON [NotificacionesVenta] ([EventoId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    CREATE INDEX [IX_NotificacionesVenta_VentaId] ON [NotificacionesVenta] ([VentaId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_ResumenesVentasDiarios_Fecha] ON [ResumenesVentasDiarios] ([Fecha]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261125081655_V30_Parte3'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261125081655_V30_Parte3', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

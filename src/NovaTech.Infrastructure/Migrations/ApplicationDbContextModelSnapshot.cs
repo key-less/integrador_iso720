@@ -593,6 +593,90 @@ namespace NovaTech.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NovaTech.Domain.Entities.MensajeProcesado", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Consumidor")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ProcesadoEn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventoId")
+                        .IsUnique();
+
+                    b.HasIndex("ProcesadoEn");
+
+                    b.ToTable("MensajesProcesados", (string)null);
+                });
+
+            modelBuilder.Entity("NovaTech.Domain.Entities.MensajeSalida", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ClaveEnrutamiento")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Intentos")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PublicadoEn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("UltimoError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventoId")
+                        .IsUnique();
+
+                    b.HasIndex("Id")
+                        .HasDatabaseName("IX_MensajesSalida_Pendientes")
+                        .HasFilter("[PublicadoEn] IS NULL");
+
+                    b.ToTable("MensajesSalida", (string)null);
+                });
+
             modelBuilder.Entity("NovaTech.Domain.Entities.NotaCredito", b =>
                 {
                     b.Property<int>("Id")
@@ -678,6 +762,48 @@ namespace NovaTech.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NovaTech.Domain.Entities.NotificacionVenta", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Asunto")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ClienteEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("CreadaEn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RutaArchivo")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<int>("VentaId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventoId")
+                        .IsUnique();
+
+                    b.HasIndex("VentaId");
+
+                    b.ToTable("NotificacionesVenta", (string)null);
+                });
+
             modelBuilder.Entity("NovaTech.Domain.Entities.Pago", b =>
                 {
                     b.Property<int>("Id")
@@ -685,6 +811,9 @@ namespace NovaTech.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid?>("ClaveOperacion")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -723,16 +852,33 @@ namespace NovaTech.Infrastructure.Migrations
                     b.Property<decimal>("Monto")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("NumeroRecibo")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("Referencia")
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
+
+                    b.Property<decimal?>("SaldoAnterior")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<int?>("UsuarioId")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ClaveOperacion")
+                        .IsUnique()
+                        .HasFilter("[ClaveOperacion] IS NOT NULL");
+
                     b.HasIndex("CuentaPorCobrarId");
+
+                    b.HasIndex("Fecha");
+
+                    b.HasIndex("NumeroRecibo")
+                        .IsUnique()
+                        .HasFilter("[NumeroRecibo] IS NOT NULL");
 
                     b.ToTable("Pagos", null, t =>
                         {
@@ -873,6 +1019,43 @@ namespace NovaTech.Infrastructure.Migrations
                     b.ToTable("RegistrosAuditoria", (string)null);
                 });
 
+            modelBuilder.Entity("NovaTech.Domain.Entities.ResumenVentasDiario", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ActualizadoEn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("date");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<decimal>("Total")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Fecha")
+                        .IsUnique();
+
+                    b.ToTable("ResumenesVentasDiarios", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ResumenesVentasDiarios_Cantidad", "[Cantidad] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("NovaTech.Domain.Entities.Rol", b =>
                 {
                     b.Property<int>("Id")
@@ -1004,6 +1187,12 @@ namespace NovaTech.Infrastructure.Migrations
                         {
                             Id = 7,
                             Clave = "NC",
+                            Siguiente = 1L
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Clave = "REC",
                             Siguiente = 1L
                         });
                 });
