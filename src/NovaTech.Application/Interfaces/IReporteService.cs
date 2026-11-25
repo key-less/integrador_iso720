@@ -8,6 +8,9 @@ public interface IReporteService
     Task<ReporteTabular> InventarioDisponibleAsync(ReporteInventarioFiltro filtro);
     Task<ReporteTabular> ProductosMasVendidosAsync(ReporteProductosVendidosFiltro filtro);
     Task<ReporteTabular> CuentasPorCobrarAsync(ReporteCuentasPorCobrarFiltro filtro);
+
+    /// <summary>Antigüedad de saldos por cliente a una fecha de corte (corriente, 1-30, 31-60, 61-90 y más de 90).</summary>
+    Task<ReporteTabular> AntiguedadSaldosAsync(ReporteAntiguedadFiltro filtro);
 }
 
 public interface IExportadorReportes

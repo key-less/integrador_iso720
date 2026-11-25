@@ -134,5 +134,7 @@ public class ReporteCuentasPorCobrarFiltro : ReporteFiltroBase
 public enum FormatoExportacion
 {
     Pdf,
-    Excel
+    Excel,
+    /// <summary>Archivo de texto delimitado (Formato 607 de la DGII).</summary>
+    Txt
 }
