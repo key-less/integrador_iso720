@@ -1,6 +1,6 @@
 # Project Handoff — NovaTech (ISO720 Integrador, Parte 2)
 
-## Estado actual — 2026-11-26 (Parte 3, tarea 03)
+## Estado actual — 2026-11-26 (Parte 3, tarea 03, cerrado)
 
 Lee esta sección como el estado vigente; las notas antiguas debajo son historial.
 
@@ -17,7 +17,7 @@ Lee esta sección como el estado vigente; las notas antiguas debajo son historia
 ### Límites y continuación
 
 - No ejecutar `dotnet ef database drop` ni tocar otra base de datos. `NovaTechDb` contiene datos demo y ventas/facturas creadas durante Newman/SPA; no está limpia.
-- El guion de demostración y el outline de presentación siguen pendientes en esta rama. Los `.pptx`/`.docx` finales los genera una persona; **NO EJECUTADO** por esta tarea.
+- Guion de demostración: `docs/entregables/Guion_Demostracion_Parte3.md` (`c57596e`); esquema de 8 diapositivas: `docs/entregables/Presentacion_Parte3_outline.md` (`e475a7a`). Ambos usan pasos y cifras documentados en `agentes/hechos.md`. Los `.pptx`/`.docx` finales los genera una persona; **NO EJECUTADO** por esta tarea.
 - **NO EJECUTADA** sesión exploratoria manual humana; el flujo de SPA se comprobó con Edge automatizado.
 - `opencode.json`, `src/NovaTech.Worker/appsettings.Development.json` y `agentes/` son locales/no versionados; no incluirlos en commits.
 - El intento de invocar el agente QA local de OpenCode no se ejecutó: la CLI cayó al agente predeterminado y el modelo devolvió una llamada a `revisor` como texto JSON. Las revisiones paralelas de sólo lectura sí confirmaron la matriz y las decisiones documentadas.
