@@ -1,36 +1,26 @@
 # Project Handoff — NovaTech (ISO720 Integrador, Parte 2)
 
-## Estado actual — 2026-11-26 (Parte 3, tarea 02)
+## Estado actual — 2026-11-26 (Parte 3, tarea 03)
 
-Lee esta sección como el estado vigente; las notas antiguas debajo son historial y pueden estar desactualizadas.
+Lee esta sección como el estado vigente; las notas antiguas debajo son historial.
 
-### Qué se hizo hoy
+### Hecho y verificado
 
-- Se supervisó la rama `agentes/02-ejecucion-real`, basada en el cierre de tarea 01 `728a255` (`fix: cerrar hallazgos de parte 3`). Los cambios de hoy están en el working tree; **no se creó commit**.
-- Se aplicaron migraciones solamente a `(localdb)\MSSQLLocalDB` / `NovaTechDb`, hasta `20261126191812_V32_EmisorFactura`. Quedaron verificados `Pagos.ClaveOperacion`, `MensajesSalida`, `NotificacionesPago` y `Secuencias(Id=8, Clave=REC)`. `has-pending-model-changes` no encuentra cambios.
-- RabbitMQ quedó arriba y saludable. `docker-compose.yml` publica AMQP y Management UI sólo en `127.0.0.1`.
-- Se corrigió `RabbitMqRealTests` para sondear `127.0.0.1`: en Windows `localhost` podía resolver a IPv6 mientras Compose exponía IPv4, y las ocho pruebas reales se omitían aunque el broker estuviera activo.
-- La colección Newman no coincidía con `Seed:AdminPassword` de user-secrets locales. Se agregó `scripts/demo-flujo-integral.ps1`, que usa el valor local sólo en un environment temporal fuera del repo y lo elimina al terminar; no se cambió ni se debe versionar la contraseña.
-- La factura de contado se marca pagada y se contabiliza en caja por la venta; `pagos` representa los cobros de CxC. Se corrigió el resumen de la SPA para no mostrar un falso descuadre cuando una factura de contado está saldada sin pagos de CxC. El cobro mostrado conserva el total bruto y las notas de crédito se muestran por separado.
-- Se guardaron ocho capturas reales de Edge: `docs/evidencias/100_login_parte3.png` a `107_factura_detalle.png`. Se descargó un PDF y se verificó su firma `%PDF`.
-- El detalle de ejecución y los comandos están en `docs/evidencias/LEEME_ejecucion.md`; el resumen Newman en `docs/evidencias/100_newman_parte3.txt`.
+- Tarea 01 está en `728a255`; Tarea 02 cerró en `df7987d` (`agentes/02-ejecucion-real`). Sin push ni merge.
+- La rama actual es `agentes/03-documentacion`, creada desde `df7987d`; Tarea 03 se trabaja en commits propios, sin merge ni push.
+- Documentación técnica comprometida: `docs/10_PARTE3_API_MENSAJERIA_SPA.md` (`567cb02`). Matriz comprometida: `docs/11_MATRIZ_PRUEBAS_PARTE3.md` (`9c2b623`).
+- La matriz tiene 143 filas TC70–TC212, una por ID y nombre de método de prueba; ocho casos requieren RabbitMQ real. Fuente de cifras y órdenes: `agentes/hechos.md` (local, no versionar).
+- Verificación de la base `df7987d`: builds net8/net10 con 0 advertencias y 0 errores; suites con RabbitMQ real **810 aprobadas, 0 omitidas, 0 fallidas** en ambas versiones. SPA: build/typecheck correcto y **65 pruebas aprobadas**. Newman: **27 solicitudes, 34 aserciones, 0 fallidas**.
+- RabbitMQ sigue activo y saludable en `127.0.0.1`. Web y Worker están detenidos; arrancarlos antes de una demo y detenerlos antes de volver a ejecutar las pruebas RabbitMQ reales.
+- Evidencia de Tarea 02: `docs/evidencias/LEEME_ejecucion.md`, resumen Newman `docs/evidencias/100_newman_parte3.txt`, ocho capturas `docs/evidencias/100_login_parte3.png` a `107_factura_detalle.png`. Edge automatizado descargó un PDF válido.
 
-### Verificación de hoy
+### Límites y continuación
 
-- Newman / `scripts/demo-flujo-integral.ps1`: **27 solicitudes, 34 aserciones, 0 fallidas; código 0**.
-- .NET net8.0: **809 aprobadas, 0 omitidas, 0 fallidas**, con RabbitMQ real.
-- .NET net10.0: **809 aprobadas, 0 omitidas, 0 fallidas**, con RabbitMQ real. Se ejecutó desde `C:\claude` para seleccionar SDK 10 fuera del `global.json` de la raíz del repo.
-- SPA: build y typecheck exitosos; Vitest **65 aprobadas, 0 fallidas**.
-- Swagger y SPA respondieron HTTP 200 al comprobarlos al cierre. Después, Claude detuvo Web y Worker para repetir las pruebas (compiten por las colas con el broker real); solo RabbitMQ sigue activo. Para la demo hay que volver a arrancarlos.
-- Verificación independiente de Claude (2026-11-26): builds net8/net10 con 0 advertencias; con el ajuste del outbox (corte del lote tras `ProcesadorOutbox.MaximoFallosSeguidos` = 3 fallos seguidos, prueba TC212) **810 aprobadas, 0 omitidas, 0 fallidas** en net8.0 y net10.0.
-- La interfaz se recorrió en Edge automatizado; **NO EJECUTADA** una sesión exploratoria manual por una persona.
-
-### Límites y próxima acción
-
-- No ejecutar `dotnet ef database drop`, ni tocar otra base de datos. La autorización cubrió sólo `database update` para `NovaTechDb` y el Compose local de RabbitMQ.
-- La base ya contiene datos demo y ventas/facturas creadas durante Newman y la revisión de la SPA; no está en estado limpio para una demo. No asumir que se puede reinicializar.
-- Tarea 02 está cerrada en los artefactos de estado. Tarea 03 no se inició. Antes de continuar, revisar el contrato de tarea 03 y los cambios sin commit en `git status`; preservar `opencode.json`, `src/NovaTech.Worker/appsettings.Development.json` y demás archivos locales/no rastreados.
-- Se intentó usar el QA de OpenCode local, pero la CLI cayó al agente por defecto y `nova-coder` imprimió una llamada a `revisor` como texto JSON; eso **no** fue una ejecución del agente. Dos revisiones paralelas de sólo lectura validaron los artefactos y el cálculo de contado.
+- No ejecutar `dotnet ef database drop` ni tocar otra base de datos. `NovaTechDb` contiene datos demo y ventas/facturas creadas durante Newman/SPA; no está limpia.
+- El guion de demostración y el outline de presentación siguen pendientes en esta rama. Los `.pptx`/`.docx` finales los genera una persona; **NO EJECUTADO** por esta tarea.
+- **NO EJECUTADA** sesión exploratoria manual humana; el flujo de SPA se comprobó con Edge automatizado.
+- `opencode.json`, `src/NovaTech.Worker/appsettings.Development.json` y `agentes/` son locales/no versionados; no incluirlos en commits.
+- El intento de invocar el agente QA local de OpenCode no se ejecutó: la CLI cayó al agente predeterminado y el modelo devolvió una llamada a `revisor` como texto JSON. Las revisiones paralelas de sólo lectura sí confirmaron la matriz y las decisiones documentadas.
 
 ## Parte 3 — integración (2026-11-24)
 
