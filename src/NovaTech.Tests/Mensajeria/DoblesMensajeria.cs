@@ -37,6 +37,9 @@ public sealed class BrokerEnMemoria : IPublicadorMensajes
     /// <summary>Si tiene valor, cada publicación lanza esta excepción (broker caído o sin confirmación).</summary>
     public Exception? Fallo { get; set; }
 
+    /// <summary>Intentos concretos que deben fallar, para simular un evento problemático con broker disponible.</summary>
+    public HashSet<int> FallarEn { get; } = [];
+
     /// <summary>Publicaciones que se dejan pasar antes de empezar a fallar con <see cref="Fallo"/>.</summary>
     public int FallarDespuesDe { get; set; }
 
@@ -47,7 +50,7 @@ public sealed class BrokerEnMemoria : IPublicadorMensajes
     public Task PublicarAsync(MensajeAPublicar mensaje, CancellationToken cancellationToken = default)
     {
         Intentos++;
-        if (Fallo is not null && Intentos > FallarDespuesDe) throw Fallo;
+        if (Fallo is not null && (FallarEn.Contains(Intentos) || (FallarEn.Count == 0 && Intentos > FallarDespuesDe))) throw Fallo;
 
         var destino = mensaje.Exchange switch
         {

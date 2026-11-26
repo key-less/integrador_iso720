@@ -155,7 +155,21 @@ app.UseRouting();
 
 // ── API REST (Parte 3) ── CORS entre UseRouting y UseAuthentication (las preflight no llevan token);
 // el rate limiter después de UseRouting porque la política se declara por endpoint (POST /api/auth/token).
-app.UseCors();
+// La política se aplica a toda la aplicación porque un preflight OPTIONS /api con un método que el controlador
+// no admite cae en el endpoint 405 sintético de ASP.NET (sin metadatos CORS) y la cookie lo redirigía al login.
+app.UseCors(ConfiguracionApi.PoliticaCors);
+app.Use(async (contexto, siguiente) =>
+{
+    if (HttpMethods.IsOptions(contexto.Request.Method) && ProblemasApi.EsRutaApi(contexto))
+    {
+        contexto.Response.StatusCode = StatusCodes.Status204NoContent;
+        return;
+    }
+    await siguiente(contexto);
+});
+// El fallback es middleware después de Routing/CORS: las rutas API realmente inexistentes dan 404,
+// y las rutas conocidas con método equivocado conservan el 405 sintético de ASP.NET.
+app.UsarFallbackApi();
 app.UseRateLimiter();
 
 app.UseAuthentication();
@@ -163,10 +177,8 @@ app.UseAuthorization();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}");
-
-// ── API REST (Parte 3) ── cualquier /api sin endpoint responde 404 en JSON, no un 302 al login.
-app.MapearFallbackApi();
+    pattern: "{controller=Home}/{action=Index}/{id?}",
+    constraints: new { controller = new ControladorNoApiConstraint() });
 
 app.Run();
 

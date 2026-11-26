@@ -139,24 +139,29 @@ public class OutboxTests
     }
 
     [Fact]
-    public async Task TC76_Publicador_BrokerCaido_LaFilaQuedaPendienteConIntentosMasUnoYNoSeIntentaElResto()
+    public async Task TC76_Publicador_FalloDeUnaFila_NoBloqueaLaPublicacionDeLasSiguientes()
     {
         await using var context = TestDbContextFactory.Create();
-        context.MensajesSalida.AddRange(Fila(), Fila());
+        var primera = Fila();
+        var segunda = Fila();
+        context.MensajesSalida.AddRange(primera, segunda);
         await context.SaveChangesAsync();
         var broker = new BrokerEnMemoria { Fallo = new TimeoutException("No llegó la confirmación del broker.") };
+        broker.FallarEn.Add(1);
 
         var resultado = await ArmadoMensajeria.Outbox(context, broker).PublicarPendientesAsync(10);
 
         resultado.Fallidos.Should().Be(1);
-        resultado.Publicados.Should().Be(0);
-        broker.Intentos.Should().Be(1, "con el broker caído se corta el lote y se conserva el orden");
+        resultado.Publicados.Should().Be(1);
+        broker.Intentos.Should().Be(2);
+        broker.Publicados.Should().ContainSingle().Which.MessageId.Should().Be(segunda.EventoId.ToString());
         context.ChangeTracker.Clear();
         var filas = await context.MensajesSalida.AsNoTracking().OrderBy(m => m.Id).ToListAsync();
-        filas.Should().OnlyContain(m => m.PublicadoEn == null);
         filas[0].Intentos.Should().Be(1);
         filas[0].UltimoError.Should().Contain("TimeoutException").And.Contain("confirmación");
+        filas[0].PublicadoEn.Should().BeNull();
         filas[1].Intentos.Should().Be(0);
+        filas[1].PublicadoEn.Should().NotBeNull();
     }
 
     [Fact]
@@ -192,6 +197,16 @@ public class OutboxTests
     {
         PublicadorOutbox.CalcularEspera(fallos, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(60))
             .Should().Be(TimeSpan.FromSeconds(segundos));
+    }
+
+    [Theory]
+    [InlineData(-1, 1)]
+    [InlineData(0, 1)]
+    [InlineData(1, 1)]
+    [InlineData(50, 50)]
+    public void TC211_TamanoLoteConfigurado_SeAjustaAUnMinimoDeUno(int configurado, int esperado)
+    {
+        PublicadorOutbox.TamanoLoteEfectivo(configurado).Should().Be(esperado);
     }
 
     [Fact]

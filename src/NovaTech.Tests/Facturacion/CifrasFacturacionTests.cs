@@ -486,6 +486,47 @@ public class CifrasFacturacionTests
         cuadre.TotalCobrado.Should().Be(118m, "aunque pida la caja de otro, un vendedor solo ve la suya");
     }
 
+    [Fact]
+    public async Task TC205_CuadreDeCaja_ConservaElCobro_CuandoLuegoSeDesactivaElCliente()
+    {
+        var e = await EscenarioFacturacion.CrearAsync(stockA: 100);
+        var credito = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 1));
+        await CobrarAsync(e, credito, 50m);
+
+        await e.Context.Clientes.Where(c => c.Id == e.Empresa.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.IsActive, false));
+        e.Context.ChangeTracker.Clear();
+
+        var cuadre = await ServicioCuadre(e).ObtenerAsync(Hoy(), null);
+
+        cuadre.TotalCobrosCuenta.Should().Be(50m, "el dinero entró el día del cobro aunque el cliente se desactive después");
+        cuadre.CantidadDocumentos.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task TC207_CuadreDeCaja_AtribuyeVentaContadoAlUsuarioQueLaEmitio()
+    {
+        var e = await EscenarioFacturacion.CrearAsync(stockA: 100);
+        var creador = await e.OtroUsuarioAsync(RolesSistema.Vendedor);
+        var prefactura = await ServiciosPrueba.Ventas(e.Context, creador)
+            .GuardarPrefacturaAsync(e.Formulario(e.Empresa, MetodoPago.Efectivo, (e.A, 1)));
+        prefactura.Exito.Should().BeTrue(prefactura.Mensaje);
+        var ventaId = prefactura.VentaId!.Value;
+
+        var resultado = await ServiciosPrueba.Emision(e.Context, e.Actor).EmitirAsync(ventaId);
+        resultado.Exito.Should().BeTrue(resultado.Mensaje);
+        e.Context.ChangeTracker.Clear();
+
+        var usuarioEmisor = await e.Context.Usuarios.AsNoTracking().SingleAsync(u => u.Id == e.Actor.Id);
+        (await e.Context.Ventas.AsNoTracking().Where(v => v.Id == ventaId).Select(v => v.UsuarioId).SingleAsync())
+            .Should().Be(creador.Id, "la atribución comercial sigue perteneciendo a quien creó la prefactura");
+        (await e.Context.Facturas.AsNoTracking().Where(f => f.VentaId == ventaId).Select(f => f.UsuarioEmisorId).SingleAsync())
+            .Should().Be(e.Actor.Id);
+        var cuadre = await ServicioCuadre(e).ObtenerAsync(Hoy(), e.Actor.Id);
+
+        cuadre.Ingresos.Should().ContainSingle().Which.Cajero.Should().Be(usuarioEmisor.NombreCompleto);
+    }
+
     // ---- Estado de cuenta -----------------------------------------------------------------------------------
 
     private sealed record EscenarioEstado(EscenarioFacturacion E, int Vieja, int Reciente, int Contado);

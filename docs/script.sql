@@ -1,4 +1,4 @@
-﻿IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
+IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
 BEGIN
     CREATE TABLE [__EFMigrationsHistory] (
         [MigrationId] nvarchar(150) NOT NULL,
@@ -1507,3 +1507,45 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261126191812_V32_EmisorFactura'
+)
+BEGIN
+    ALTER TABLE [Facturas] ADD [UsuarioEmisorId] int NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261126191812_V32_EmisorFactura'
+)
+BEGIN
+    CREATE INDEX [IX_Facturas_UsuarioEmisorId] ON [Facturas] ([UsuarioEmisorId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261126191812_V32_EmisorFactura'
+)
+BEGIN
+    ALTER TABLE [Facturas] ADD CONSTRAINT [FK_Facturas_Usuarios_UsuarioEmisorId] FOREIGN KEY ([UsuarioEmisorId]) REFERENCES [Usuarios] ([Id]) ON DELETE NO ACTION;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261126191812_V32_EmisorFactura'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261126191812_V32_EmisorFactura', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO

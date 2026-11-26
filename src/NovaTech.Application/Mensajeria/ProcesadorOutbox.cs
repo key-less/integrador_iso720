@@ -9,9 +9,10 @@ namespace NovaTech.Application.Mensajeria;
 public sealed record ResultadoLoteOutbox(int Revisados, int Publicados, int Fallidos, string? UltimoError);
 
 /// <summary>
-/// Un pase del publicador del outbox: toma las filas pendientes en orden de llegada, las publica con confirmación
-/// del broker y marca cada una como publicada. Está separado del <see cref="PublicadorOutbox"/> para probarlo con
-/// SQLite y un broker en memoria.
+/// Un pase del publicador del outbox: intenta filas pendientes en orden de llegada, las publica con confirmación
+/// del broker y marca cada una como publicada. Una fila fallida queda pendiente y no impide avanzar con las demás;
+/// si hay fallos, el orden global de publicación puede variar. Está separado del <see cref="PublicadorOutbox"/>
+/// para probarlo con SQLite y un broker en memoria.
 /// </summary>
 /// <remarks>
 /// La garantía es "al menos una vez": si el proceso muere entre la confirmación del broker y el guardado de
@@ -41,6 +42,8 @@ public sealed class ProcesadorOutbox
             .ToListAsync(cancellationToken);
 
         var publicados = 0;
+        var fallidos = 0;
+        string? ultimoError = null;
         foreach (var mensaje in pendientes)
         {
             try
@@ -62,12 +65,13 @@ public sealed class ProcesadorOutbox
                 mensaje.Intentos++;
                 mensaje.UltimoError = Truncar($"{e.GetType().Name}: {e.Message}");
                 await _context.SaveChangesAsync(CancellationToken.None);
+                fallidos++;
+                ultimoError = mensaje.UltimoError;
                 _logger.LogWarning(e, "No se pudo publicar el evento {EventoId} ({Tipo}); intento {Intentos}. Queda pendiente en el outbox.",
                     mensaje.EventoId, mensaje.Tipo, mensaje.Intentos);
 
-                // Se corta el lote: si el broker está caído, insistir con las filas siguientes solo acumula errores,
-                // y cortar conserva el orden de publicación.
-                return new ResultadoLoteOutbox(pendientes.Count, publicados, 1, mensaje.UltimoError);
+                // La fila fallida queda pendiente para reintento, pero no debe bloquear otros eventos independientes.
+                continue;
             }
 
             mensaje.PublicadoEn = DateTime.UtcNow;
@@ -78,7 +82,7 @@ public sealed class ProcesadorOutbox
                 mensaje.EventoId, mensaje.Tipo, Topologia.ExchangeVentas, mensaje.ClaveEnrutamiento);
         }
 
-        return new ResultadoLoteOutbox(pendientes.Count, publicados, 0, null);
+        return new ResultadoLoteOutbox(pendientes.Count, publicados, fallidos, ultimoError);
     }
 
     private static string Truncar(string texto) => texto.Length <= LongitudMaximaError ? texto : texto[..LongitudMaximaError];

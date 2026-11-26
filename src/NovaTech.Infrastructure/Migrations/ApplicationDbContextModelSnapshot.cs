@@ -507,6 +507,9 @@ namespace NovaTech.Infrastructure.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<int?>("UsuarioEmisorId")
+                        .HasColumnType("int");
+
                     b.Property<int>("VentaId")
                         .HasColumnType("int");
 
@@ -520,6 +523,8 @@ namespace NovaTech.Infrastructure.Migrations
 
                     b.HasIndex("NumeroFactura")
                         .IsUnique();
+
+                    b.HasIndex("UsuarioEmisorId");
 
                     b.HasIndex("VentaId")
                         .IsUnique();
@@ -1501,11 +1506,18 @@ namespace NovaTech.Infrastructure.Migrations
 
             modelBuilder.Entity("NovaTech.Domain.Entities.Factura", b =>
                 {
+                    b.HasOne("NovaTech.Domain.Entities.Usuario", "UsuarioEmisor")
+                        .WithMany()
+                        .HasForeignKey("UsuarioEmisorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("NovaTech.Domain.Entities.Venta", "Venta")
                         .WithOne("Factura")
                         .HasForeignKey("NovaTech.Domain.Entities.Factura", "VentaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("UsuarioEmisor");
 
                     b.Navigation("Venta");
                 });

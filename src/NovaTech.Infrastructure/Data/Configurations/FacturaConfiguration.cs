@@ -27,5 +27,10 @@ public class FacturaConfiguration : IEntityTypeConfiguration<Factura>
                .WithOne(x => x.Factura)
                .HasForeignKey<CuentaPorCobrar>(x => x.FacturaId)
                .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.UsuarioEmisor)
+               .WithMany()
+               .HasForeignKey(x => x.UsuarioEmisorId)
+               .OnDelete(DeleteBehavior.Restrict);
     }
 }

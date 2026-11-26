@@ -1,8 +1,10 @@
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using NovaTech.Application.Interfaces;
@@ -143,20 +145,48 @@ public static class ConfiguracionApi
                 }
 
                 await siguiente(contexto);
+
+                // El selector de endpoints puede producir 405 sin pasar por MVC; los errores automáticos
+                // (405/415) deben conservar el contrato problem+json de la API.
+                if (!contexto.Response.HasStarted && contexto.Response.ContentLength is null
+                    && contexto.Response.StatusCode is StatusCodes.Status405MethodNotAllowed or StatusCodes.Status415UnsupportedMediaType)
+                {
+                    var status = contexto.Response.StatusCode;
+                    contexto.Response.Clear();
+                    await ProblemasApi.EscribirAsync(contexto, status,
+                        status == StatusCodes.Status405MethodNotAllowed
+                            ? $"El método {contexto.Request.Method} no está permitido para {contexto.Request.Path}."
+                            : "El tipo de contenido de la solicitud no está admitido.");
+                }
             });
         });
 
         return app;
     }
 
-    /// <summary>Cualquier ruta /api sin endpoint responde 404 en JSON (y no un 302 al login de la cookie).</summary>
-    public static IEndpointRouteBuilder MapearFallbackApi(this IEndpointRouteBuilder endpoints)
+    /// <summary>Cualquier ruta /api sin endpoint responde 404 en JSON, sin ocultar el 405 del selector de endpoints.</summary>
+    public static IApplicationBuilder UsarFallbackApi(this IApplicationBuilder app)
     {
-        endpoints.MapFallback(ProblemasApi.PrefijoRuta + "/{**ruta}", contexto => ProblemasApi.EscribirAsync(contexto, StatusCodes.Status404NotFound,
-                $"No existe el recurso {contexto.Request.Method} {contexto.Request.Path}. Consulte la documentación en /swagger."))
-            .AllowAnonymous()
-            .RequireCors(PoliticaCors)
-            .ExcludeFromDescription();
-        return endpoints;
+        app.Use(async (contexto, siguiente) =>
+        {
+            if (ProblemasApi.EsRutaApi(contexto) && contexto.GetEndpoint() is null)
+            {
+                await ProblemasApi.EscribirAsync(contexto, StatusCodes.Status404NotFound,
+                    $"No existe el recurso {contexto.Request.Method} {contexto.Request.Path}. Consulte la documentación en /swagger.");
+                return;
+            }
+
+            if (ProblemasApi.EsRutaApi(contexto) && contexto.GetEndpoint() is { } endpoint
+                && endpoint.Metadata.GetMetadata<ControllerActionDescriptor>() is null)
+            {
+                // 405/415 sintéticos no son acciones y no deben activar la política de autenticación MVC/cookie.
+                var metadatos = endpoint.Metadata.Concat([new AllowAnonymousAttribute()]);
+                contexto.SetEndpoint(new Endpoint(endpoint.RequestDelegate,
+                    new EndpointMetadataCollection(metadatos), endpoint.DisplayName));
+            }
+
+            await siguiente(contexto);
+        });
+        return app;
     }
 }

@@ -99,13 +99,13 @@ public sealed record RespuestaVenta
     /// <example>42</example>
     public int VentaId { get; init; }
 
-    /// <example>VEN-2026-000042</example>
+    /// <example>V-2026-000042</example>
     public required string NumeroVenta { get; init; }
 
     /// <example>40</example>
     public int FacturaId { get; init; }
 
-    /// <example>FAC-2026-000040</example>
+    /// <example>F-2026-000040</example>
     public required string NumeroFactura { get; init; }
 
     /// <summary>Número de comprobante fiscal electrónico.</summary>
@@ -124,6 +124,6 @@ public sealed record RespuestaVenta
     /// <example>false</example>
     public bool EsReintento { get; init; }
 
-    /// <example>Venta VEN-2026-000042 registrada y facturada (FAC-2026-000040, e-NCF E310000000040).</example>
+    /// <example>Venta V-2026-000042 registrada y facturada (F-2026-000040, e-NCF E310000000040).</example>
     public required string Mensaje { get; init; }
 }

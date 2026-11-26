@@ -330,6 +330,21 @@ public class AuditoriaFacturacionTests
         r.Exito.Should().BeTrue(r.Mensaje);
     }
 
+    [Fact]
+    public async Task TC206_Api_ClienteConCuentaEnLitigio_NoSeMarcaConCuentasVencidas()
+    {
+        var e = await EscenarioFacturacion.CrearAsync();
+        var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 1));
+        await e.VencerEnAsync(facturaId, HoraDominicana.Hoy().AddDays(-10));
+        await e.MarcarEnLitigioAsync(facturaId);
+
+        var cliente = await new ConsultaApiService(e.Context).ObtenerClienteAsync(e.Empresa.Id);
+
+        cliente.Should().NotBeNull();
+        cliente!.TieneCuentasVencidas.Should().BeFalse("la emisión excluye las cuentas en litigio y la API debe usar el mismo criterio");
+        cliente.SaldoPendiente.Should().Be(118m, "el saldo en litigio sigue debiéndose aunque no esté vencido");
+    }
+
     // ---- Secuencias y alcance -------------------------------------------------------------------------------
 
     [Fact]

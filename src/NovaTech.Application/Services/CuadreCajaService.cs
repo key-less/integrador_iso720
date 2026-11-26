@@ -46,11 +46,24 @@ public class CuadreCajaService : ICuadreCajaService
 
         var contado = await _context.Facturas.IgnoreQueryFilters().AsNoTracking()
             .Where(f => f.FechaEmision >= inicio && f.FechaEmision < fin && f.MetodoPago != MetodoPago.Credito)
-            .Where(f => usuarioId == null || f.Venta.UsuarioId == usuarioId)
-            .Select(f => new { f.Id, f.FechaEmision, f.NumeroFactura, f.NCF, Cliente = f.Venta.Cliente.NombreCompleto, f.Venta.UsuarioId, Cajero = f.Venta.Usuario.NombreCompleto, f.MetodoPago, f.MontoTotal })
+            .Where(f => usuarioId == null || (f.UsuarioEmisorId ?? f.Venta.UsuarioId) == usuarioId)
+            .Select(f => new
+            {
+                f.Id,
+                f.FechaEmision,
+                f.NumeroFactura,
+                f.NCF,
+                Cliente = f.Venta.Cliente.NombreCompleto,
+                UsuarioId = f.UsuarioEmisorId ?? f.Venta.UsuarioId,
+                Cajero = f.UsuarioEmisor != null ? f.UsuarioEmisor.NombreCompleto : f.Venta.Usuario.NombreCompleto,
+                f.MetodoPago,
+                f.MontoTotal
+            })
             .ToListAsync();
 
-        var cobros = await _context.Pagos.AsNoTracking()
+        // IgnoreQueryFilters: el cobro no puede desaparecer del cuadre porque después se desactive el cliente.
+        // Las otras dos consultas del método (contado y notas) ya lo hacen por la misma razón.
+        var cobros = await _context.Pagos.IgnoreQueryFilters().AsNoTracking()
             .Where(p => p.Fecha >= inicio && p.Fecha < fin)
             .Where(p => usuarioId == null || p.UsuarioId == usuarioId)
             .Select(p => new { p.Id, p.Fecha, p.NumeroRecibo, p.Referencia, p.CuentaPorCobrar.FacturaId, Factura = p.CuentaPorCobrar.Factura.NumeroFactura, Cliente = p.CuentaPorCobrar.Cliente.NombreCompleto, p.UsuarioId, p.CreatedBy, p.MetodoPago, p.Monto })

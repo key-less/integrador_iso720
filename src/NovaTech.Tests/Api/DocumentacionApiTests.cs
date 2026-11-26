@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http;
 using NovaTech.Tests.Integracion;
 using NovaTech.Web.Api;
 
@@ -59,6 +60,74 @@ public class DocumentacionApiTests : IClassFixture<NovaTechWebFactory>
             .Which.Should().Be(ConfiguracionApi.OrigenSpaPorDefecto);
         string.Join(",", respuesta.Headers.GetValues("Access-Control-Allow-Methods")).Should().Contain("GET");
         string.Join(",", respuesta.Headers.GetValues("Access-Control-Allow-Headers")).Should().Contain("Authorization");
+    }
+
+    [Theory]
+    [InlineData("POST")]
+    [InlineData("PUT")]
+    public async Task TC204_CorsPreflightMetodoNoSoportado_NoRedirigeAlLogin(string metodo)
+    {
+        var cliente = _factory.CrearCliente();
+        var solicitud = new HttpRequestMessage(HttpMethod.Options, "/api/productos");
+        solicitud.Headers.Add("Origin", ConfiguracionApi.OrigenSpaPorDefecto);
+        solicitud.Headers.Add("Access-Control-Request-Method", metodo);
+
+        var respuesta = await cliente.SendAsync(solicitud);
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        respuesta.Headers.Location.Should().BeNull("un preflight de /api nunca debe redirigir al login de la cookie");
+        var metodosPermitidos = respuesta.Headers.TryGetValues("Access-Control-Allow-Methods", out var valores)
+            ? string.Join(",", valores)
+            : string.Empty;
+        metodosPermitidos.Should().Contain(metodo == "POST" ? "POST" : "GET",
+            "la política solo anuncia los métodos configurados; un origen permitido por sí solo no autoriza PUT");
+        if (metodo == "PUT") metodosPermitidos.Should().NotContain("PUT");
+    }
+
+    [Fact]
+    public async Task TC208_CorsPreflightRutaBaseApi_DevuelveRespuestaSinRedireccion()
+    {
+        var cliente = _factory.CrearCliente();
+        var solicitud = new HttpRequestMessage(HttpMethod.Options, "/api");
+        solicitud.Headers.Add("Origin", ConfiguracionApi.OrigenSpaPorDefecto);
+        solicitud.Headers.Add("Access-Control-Request-Method", "GET");
+
+        var respuesta = await cliente.SendAsync(solicitud);
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        respuesta.Headers.Location.Should().BeNull();
+        respuesta.Headers.GetValues("Access-Control-Allow-Origin").Should().ContainSingle()
+            .Which.Should().Be(ConfiguracionApi.OrigenSpaPorDefecto);
+    }
+
+    [Fact]
+    public async Task TC209_MetodoNoPermitidoEnApi_DevuelveProblemDetails()
+    {
+        var cliente = _factory.CrearCliente();
+
+        var respuesta = await cliente.PutAsync("/api/productos", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
+        respuesta.Content.Headers.ContentType!.MediaType.Should().Be(ProblemasApi.TipoContenido);
+        var problema = JsonNode.Parse(await respuesta.Content.ReadAsStringAsync())!;
+        problema["title"]!.GetValue<string>().Should().Be(ProblemasApi.TituloPara(StatusCodes.Status405MethodNotAllowed));
+    }
+
+    [Fact]
+    public async Task TC210_TipoContenidoNoSoportadoEnApi_DevuelveProblemDetails()
+    {
+        var cliente = _factory.CrearCliente();
+        var solicitud = new HttpRequestMessage(HttpMethod.Post, "/api/auth/token")
+        {
+            Content = new StringContent("{}", System.Text.Encoding.UTF8, "text/plain")
+        };
+
+        var respuesta = await cliente.SendAsync(solicitud);
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        respuesta.Content.Headers.ContentType!.MediaType.Should().Be(ProblemasApi.TipoContenido);
+        var problema = JsonNode.Parse(await respuesta.Content.ReadAsStringAsync())!;
+        problema["title"]!.GetValue<string>().Should().Be(ProblemasApi.TituloPara(StatusCodes.Status415UnsupportedMediaType));
     }
 
     [Fact]

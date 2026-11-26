@@ -42,10 +42,11 @@ public sealed class PublicadorOutbox : BackgroundService
             {
                 using var scope = _scopes.CreateScope();
                 var procesador = scope.ServiceProvider.GetRequiredService<ProcesadorOutbox>();
-                var resultado = await procesador.PublicarPendientesAsync(_opciones.TamanoLote, stoppingToken);
+                var tamanoLote = TamanoLoteEfectivo(_opciones.TamanoLote);
+                var resultado = await procesador.PublicarPendientesAsync(tamanoLote, stoppingToken);
 
                 fallosSeguidos = resultado.Fallidos > 0 ? fallosSeguidos + 1 : 0;
-                loteLleno = resultado.Fallidos == 0 && resultado.Publicados >= _opciones.TamanoLote;
+                loteLleno = resultado.Fallidos == 0 && resultado.Publicados >= tamanoLote;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -79,4 +80,6 @@ public sealed class PublicadorOutbox : BackgroundService
         var espera = TimeSpan.FromMilliseconds(intervalo.TotalMilliseconds * factor);
         return espera > maximo ? maximo : espera;
     }
+
+    public static int TamanoLoteEfectivo(int configurado) => Math.Max(1, configurado);
 }

@@ -964,7 +964,7 @@
           },
           "numeroFactura": {
             "type": "string",
-            "example": "FAC-2026-000040"
+            "example": "F-2026-000040"
           },
           "encf": {
             "type": "string",
@@ -1381,7 +1381,7 @@
           },
           "numeroVenta": {
             "type": "string",
-            "example": "VEN-2026-000042"
+            "example": "V-2026-000042"
           },
           "facturaId": {
             "type": "integer",
@@ -1390,7 +1390,7 @@
           },
           "numeroFactura": {
             "type": "string",
-            "example": "FAC-2026-000040"
+            "example": "F-2026-000040"
           },
           "encf": {
             "type": "string",
@@ -1414,7 +1414,7 @@
           },
           "mensaje": {
             "type": "string",
-            "example": "Venta VEN-2026-000042 registrada y facturada (FAC-2026-000040, e-NCF E310000000040)."
+            "example": "Venta V-2026-000042 registrada y facturada (F-2026-000040, e-NCF E310000000040)."
           }
         },
         "additionalProperties": false,

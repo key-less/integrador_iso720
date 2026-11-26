@@ -8,7 +8,7 @@ public sealed record FacturaApi
     /// <example>40</example>
     public int Id { get; init; }
 
-    /// <example>FAC-2026-000040</example>
+    /// <example>F-2026-000040</example>
     public required string NumeroFactura { get; init; }
 
     /// <summary>e-NCF vigente de la factura.</summary>

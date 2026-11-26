@@ -200,6 +200,7 @@ public class EmisionService : IEmisionService
         var factura = new Factura
         {
             Venta = venta,
+            UsuarioEmisorId = _usuario.Id,
             NumeroFactura = await Secuencias.TomarInternoAsync(_context, Secuencia.Factura, ahora),
             FechaEmision = ahora,
             FechaVencimiento = esCredito ? hoy.AddDays(venta.DiasCredito) : hoy,
@@ -235,7 +236,7 @@ public class EmisionService : IEmisionService
         // Outbox (Parte 3): el evento se graba con este mismo SaveChanges, dentro de la transacción de emisión;
         // si la emisión se revierte, el evento desaparece con ella.
         _bandejaSalida?.Agregar(new VentaRealizada(Guid.NewGuid(), ahora, venta.Id, cliente.Id, ahora, venta.TotalGeneral,
-            venta.NumeroVenta, factura.NumeroFactura, factura.NCF, venta.MetodoPago.ToString(), venta.UsuarioId));
+            venta.NumeroVenta, factura.NumeroFactura, factura.NCF, venta.MetodoPago.ToString(), _usuario.Id ?? venta.UsuarioId));
 
         await _context.SaveChangesAsync();
 

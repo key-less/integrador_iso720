@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NovaTech.Application.DTOs;
 using NovaTech.Application.Interfaces;
+using NovaTech.Application.Validation;
 using NovaTech.Domain.Entities;
 using NovaTech.Infrastructure.Data;
 
@@ -113,12 +114,13 @@ public class ConsultaApiService : IConsultaApiService
         var hoy = HoraDominicana.Hoy();
         var abiertas = await _context.CuentasPorCobrar.IgnoreQueryFilters().AsNoTracking()
             .Where(c => clienteIds.Contains(c.ClienteId) && c.SaldoPendiente > 0)
-            .Select(c => new { c.ClienteId, c.SaldoPendiente, c.FechaVencimiento })
+            .Select(c => new { c.ClienteId, c.SaldoPendiente, c.FechaVencimiento, c.EstadoCuenta })
             .ToListAsync();
 
         return abiertas
             .GroupBy(c => c.ClienteId)
-            .ToDictionary(g => g.Key, g => new Credito(g.Sum(c => c.SaldoPendiente), g.Any(c => c.FechaVencimiento < hoy)));
+            .ToDictionary(g => g.Key, g => new Credito(g.Sum(c => c.SaldoPendiente),
+                g.Any(c => PoliticaCobranza.EstaVencida(c.SaldoPendiente, c.FechaVencimiento, c.EstadoCuenta, hoy))));
     }
 
     private static ClienteConsultaDto ADto(Cliente c, IReadOnlyDictionary<int, Credito> credito)
