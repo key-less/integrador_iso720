@@ -20,12 +20,14 @@ using RabbitMQ.Client;
 namespace NovaTech.Tests.Mensajeria;
 
 /// <summary>
-/// <c>[Fact]</c> que se salta sola si no hay un broker escuchando en <c>localhost:5672</c> (docker compose up -d).
+/// <c>[Fact]</c> que se salta sola si no hay un broker escuchando en el loopback IPv4 <c>127.0.0.1:5672</c> (docker compose up -d).
 /// Evita que el build falle en una máquina sin Docker; la prueba corre cuando el broker está arriba.
 /// </summary>
 public sealed class FactRabbitMqAttribute : FactAttribute
 {
-    public const string Host = "localhost";
+    // Docker publica el puerto de loopback IPv4. Usar localhost puede resolver primero a ::1 en Windows,
+    // donde no existe un listener IPv6, y marcar falsamente el broker como ausente.
+    public const string Host = "127.0.0.1";
     public const int Puerto = 5672;
 
     public static readonly bool BrokerDisponible = HayBroker();

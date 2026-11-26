@@ -1,5 +1,37 @@
 # Project Handoff — NovaTech (ISO720 Integrador, Parte 2)
 
+## Estado actual — 2026-11-26 (Parte 3, tarea 02)
+
+Lee esta sección como el estado vigente; las notas antiguas debajo son historial y pueden estar desactualizadas.
+
+### Qué se hizo hoy
+
+- Se supervisó la rama `agentes/02-ejecucion-real`, basada en el cierre de tarea 01 `728a255` (`fix: cerrar hallazgos de parte 3`). Los cambios de hoy están en el working tree; **no se creó commit**.
+- Se aplicaron migraciones solamente a `(localdb)\MSSQLLocalDB` / `NovaTechDb`, hasta `20261126191812_V32_EmisorFactura`. Quedaron verificados `Pagos.ClaveOperacion`, `MensajesSalida`, `NotificacionesPago` y `Secuencias(Id=8, Clave=REC)`. `has-pending-model-changes` no encuentra cambios.
+- RabbitMQ quedó arriba y saludable. `docker-compose.yml` publica AMQP y Management UI sólo en `127.0.0.1`.
+- Se corrigió `RabbitMqRealTests` para sondear `127.0.0.1`: en Windows `localhost` podía resolver a IPv6 mientras Compose exponía IPv4, y las ocho pruebas reales se omitían aunque el broker estuviera activo.
+- La colección Newman no coincidía con `Seed:AdminPassword` de user-secrets locales. Se agregó `scripts/demo-flujo-integral.ps1`, que usa el valor local sólo en un environment temporal fuera del repo y lo elimina al terminar; no se cambió ni se debe versionar la contraseña.
+- La factura de contado se marca pagada y se contabiliza en caja por la venta; `pagos` representa los cobros de CxC. Se corrigió el resumen de la SPA para no mostrar un falso descuadre cuando una factura de contado está saldada sin pagos de CxC. El cobro mostrado conserva el total bruto y las notas de crédito se muestran por separado.
+- Se guardaron ocho capturas reales de Edge: `docs/evidencias/100_login_parte3.png` a `107_factura_detalle.png`. Se descargó un PDF y se verificó su firma `%PDF`.
+- El detalle de ejecución y los comandos están en `docs/evidencias/LEEME_ejecucion.md`; el resumen Newman en `docs/evidencias/100_newman_parte3.txt`.
+
+### Verificación de hoy
+
+- Newman / `scripts/demo-flujo-integral.ps1`: **27 solicitudes, 34 aserciones, 0 fallidas; código 0**.
+- .NET net8.0: **809 aprobadas, 0 omitidas, 0 fallidas**, con RabbitMQ real.
+- .NET net10.0: **809 aprobadas, 0 omitidas, 0 fallidas**, con RabbitMQ real. Se ejecutó desde `C:\claude` para seleccionar SDK 10 fuera del `global.json` de la raíz del repo.
+- SPA: build y typecheck exitosos; Vitest **65 aprobadas, 0 fallidas**.
+- Swagger y SPA respondieron HTTP 200 al comprobarlos al cierre. Después, Claude detuvo Web y Worker para repetir las pruebas (compiten por las colas con el broker real); solo RabbitMQ sigue activo. Para la demo hay que volver a arrancarlos.
+- Verificación independiente de Claude (2026-11-26): builds net8/net10 con 0 advertencias; con el ajuste del outbox (corte del lote tras `ProcesadorOutbox.MaximoFallosSeguidos` = 3 fallos seguidos, prueba TC212) **810 aprobadas, 0 omitidas, 0 fallidas** en net8.0 y net10.0.
+- La interfaz se recorrió en Edge automatizado; **NO EJECUTADA** una sesión exploratoria manual por una persona.
+
+### Límites y próxima acción
+
+- No ejecutar `dotnet ef database drop`, ni tocar otra base de datos. La autorización cubrió sólo `database update` para `NovaTechDb` y el Compose local de RabbitMQ.
+- La base ya contiene datos demo y ventas/facturas creadas durante Newman y la revisión de la SPA; no está en estado limpio para una demo. No asumir que se puede reinicializar.
+- Tarea 02 está cerrada en los artefactos de estado. Tarea 03 no se inició. Antes de continuar, revisar el contrato de tarea 03 y los cambios sin commit en `git status`; preservar `opencode.json`, `src/NovaTech.Worker/appsettings.Development.json` y demás archivos locales/no rastreados.
+- Se intentó usar el QA de OpenCode local, pero la CLI cayó al agente por defecto y `nova-coder` imprimió una llamada a `revisor` como texto JSON; eso **no** fue una ejecución del agente. Dos revisiones paralelas de sólo lectura validaron los artefactos y el cálculo de contado.
+
 ## Parte 3 — integración (2026-11-24)
 
 Rama `feature/parte3`, integrada a partir de `parte3/api`, `parte3/mensajeria`, `parte3/spa` y `parte3/facturacion` con `git merge --no-ff`. Sin push y sin merge a `master`. Al terminar, `git status` solo muestra `?? .claude/` y `?? CLAUDE.md`.
@@ -228,7 +260,7 @@ Stop the app before building again: a running `NovaTech.Web.exe` locks `bin/` an
 
 ## Next Steps
 
-1. **Before the demo**: reset the DB (`dotnet ef database drop -f -p src/NovaTech.Infrastructure -s src/NovaTech.Web`, then `database update`) so the seed is pristine. The `MSSQLLocalDB` repair is already done.
+1. **Stale — do not execute:** this older note proposed dropping the DB before a demo. The 2026-11-26 authorization explicitly prohibits `database drop`; `NovaTechDb` now contains test/demo data. Preserve it unless the owner gives new, explicit authorization and a safe backup plan.
 2. **Commit**: the new `docs/evidencias/`, `docs/entregables/` and edits as atomic commits, after deciding what to do with the untracked leftovers listed under Git.
 3. **Pending polish on deliverables 7-9**: replace `[LOGO UNAPEC]` on the cover with the real logo image; confirm the role assignment; decide whether the docs should say "Tecnología Open Source II" (as the cover does, per the team) or keep "Tecnologías Propietarias y Open Source II" (as `docs/01` and `docs/roles/*` do); export the .docx to PDF from Word after updating the table of contents; rehearse the demo with the guion.
 4. **Parte 2**:

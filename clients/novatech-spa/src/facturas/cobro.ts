@@ -64,11 +64,20 @@ export interface ResumenCobro {
 }
 
 /** Cuadre de la factura en centavos enteros, para no arrastrar errores de coma flotante. */
-export function resumenCobro(factura: Pick<FacturaApi, 'total' | 'saldoPendiente' | 'pagos' | 'notasCredito'>): ResumenCobro {
+export function resumenCobro(
+  factura: Pick<FacturaApi, 'total' | 'saldoPendiente' | 'pagos' | 'notasCredito'> &
+    Partial<Pick<FacturaApi, 'estado' | 'metodoPago'>>,
+): ResumenCobro {
   const totalC = centavos(factura.total);
-  const cobradoC = (factura.pagos ?? []).reduce((s, p: PagoApi) => s + centavos(p.monto), 0);
+  const pagosC = (factura.pagos ?? []).reduce((s, p: PagoApi) => s + centavos(p.monto), 0);
   const acreditadoC = (factura.notasCredito ?? []).reduce((s, n) => s + centavos(montoNotaCredito(n)), 0);
   const saldoC = centavos(factura.saldoPendiente);
+  // Las ventas de contado se contabilizan con su método de pago en la venta y no como cobros de CxC.
+  // Una factura pagada de contado sin recibos de CxC ya tiene el total saldado.
+  const cobradoC =
+    pagosC === 0 && factura.estado === 'Pagada' && factura.metodoPago !== undefined && factura.metodoPago !== 'Credito'
+      ? totalC
+      : pagosC;
   const esperadoC = Math.max(0, totalC - cobradoC - acreditadoC);
   return {
     total: totalC / 100,

@@ -165,6 +165,26 @@ public class OutboxTests
     }
 
     [Fact]
+    public async Task TC212_Publicador_ConElBrokerCaido_CortaElLoteTrasLosPrimerosFallosSeguidos()
+    {
+        await using var context = TestDbContextFactory.Create();
+        var filas = Enumerable.Range(0, 5).Select(_ => Fila()).ToArray();
+        context.MensajesSalida.AddRange(filas);
+        await context.SaveChangesAsync();
+        var broker = new BrokerEnMemoria { Fallo = new IOException("Broker caído.") };
+
+        var resultado = await ArmadoMensajeria.Outbox(context, broker).PublicarPendientesAsync(10);
+
+        resultado.Fallidos.Should().Be(ProcesadorOutbox.MaximoFallosSeguidos);
+        resultado.Publicados.Should().Be(0);
+        broker.Intentos.Should().Be(ProcesadorOutbox.MaximoFallosSeguidos, "no se insiste con el resto del lote");
+        context.ChangeTracker.Clear();
+        var guardadas = await context.MensajesSalida.AsNoTracking().OrderBy(m => m.Id).ToListAsync();
+        guardadas.Take(3).Should().OnlyContain(m => m.Intentos == 1);
+        guardadas.Skip(3).Should().OnlyContain(m => m.Intentos == 0);
+    }
+
+    [Fact]
     public async Task TC77_Publicador_CuandoElBrokerVuelve_PublicaLosPendientesEnOrdenYNoRepiteLosPublicados()
     {
         await using var context = TestDbContextFactory.Create();

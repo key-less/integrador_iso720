@@ -22,6 +22,12 @@ public sealed class ProcesadorOutbox
 {
     private const int LongitudMaximaError = 1000;
 
+    /// <summary>
+    /// Fallos consecutivos tras los cuales se corta el lote: un evento problemático no bloquea a los demás, pero con
+    /// el broker caído todas las filas fallarían (cada una con su espera de confirmación) en cada pase.
+    /// </summary>
+    public const int MaximoFallosSeguidos = 3;
+
     private readonly ApplicationDbContext _context;
     private readonly IPublicadorMensajes _publicador;
     private readonly ILogger<ProcesadorOutbox> _logger;
@@ -43,6 +49,7 @@ public sealed class ProcesadorOutbox
 
         var publicados = 0;
         var fallidos = 0;
+        var fallosSeguidos = 0;
         string? ultimoError = null;
         foreach (var mensaje in pendientes)
         {
@@ -70,10 +77,13 @@ public sealed class ProcesadorOutbox
                 _logger.LogWarning(e, "No se pudo publicar el evento {EventoId} ({Tipo}); intento {Intentos}. Queda pendiente en el outbox.",
                     mensaje.EventoId, mensaje.Tipo, mensaje.Intentos);
 
-                // La fila fallida queda pendiente para reintento, pero no debe bloquear otros eventos independientes.
+                // La fila fallida queda pendiente para reintento y no bloquea a las demás, salvo que los fallos sean
+                // seguidos: eso indica broker caído y insistir solo acumula errores y esperas.
+                if (++fallosSeguidos >= MaximoFallosSeguidos) break;
                 continue;
             }
 
+            fallosSeguidos = 0;
             mensaje.PublicadoEn = DateTime.UtcNow;
             // Ya está en el broker: este guardado no se cancela, para no volver a publicarlo sin necesidad.
             await _context.SaveChangesAsync(CancellationToken.None);

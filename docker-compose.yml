@@ -11,8 +11,8 @@ services:
     container_name: novatech-rabbitmq
     hostname: novatech-rabbitmq   # RabbitMQ guarda sus datos por nombre de nodo; fijo, el volumen se reutiliza.
     ports:
-      - "5672:5672"     # AMQP: la Web (productor) y el Worker (consumidor)
-      - "15672:15672"   # Consola de administración
+      - "127.0.0.1:5672:5672"     # AMQP: la Web (productor) y el Worker (consumidor)
+      - "127.0.0.1:15672:15672"   # Consola de administración
     environment:
       RABBITMQ_DEFAULT_USER: novatech
       RABBITMQ_DEFAULT_PASS: novatech

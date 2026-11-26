@@ -58,6 +58,15 @@ describe('resumenCobro', () => {
   it('descuenta las notas de crédito del saldo', () => {
     expect(resumenCobro({ total: 1000, saldoPendiente: 0, pagos: [], notasCredito: [nota(1000)] }).cuadra).toBe(true);
   });
+
+  it('reconoce como cobrada una factura pagada de contado sin cobros de CxC', () => {
+    expect(
+      resumenCobro({ total: 1000, saldoPendiente: 0, pagos: [], notasCredito: [], estado: 'Pagada', metodoPago: 'Efectivo' }),
+    ).toEqual({ total: 1000, cobrado: 1000, acreditado: 0, saldoPendiente: 0, cuadra: true });
+    expect(
+      resumenCobro({ total: 1000, saldoPendiente: 0, pagos: [], notasCredito: [nota(100)], estado: 'Pagada', metodoPago: 'Efectivo' }),
+    ).toMatchObject({ cobrado: 1000, acreditado: 100, cuadra: true });
+  });
 });
 
 describe('utilidades de la factura', () => {

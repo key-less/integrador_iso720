@@ -1,0 +1,5 @@
+Ejecución Newman — NovaTech API Parte 3
+Solicitudes: 27; fallidas: 0
+Aserciones: 34; fallidas: 0
+Pruebas: 27; fallidas: 0
+Errores de ejecución: 0; errores de Newman: 0
