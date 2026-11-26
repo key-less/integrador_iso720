@@ -8,7 +8,7 @@ Lee esta sección como el estado vigente; las notas antiguas debajo son historia
 
 - Tarea 01 está en `728a255`; Tarea 02 cerró en `df7987d` (`agentes/02-ejecucion-real`). Sin push ni merge.
 - La rama actual es `agentes/03-documentacion`, creada desde `df7987d`; Tarea 03 se trabaja en commits propios, sin merge ni push.
-- Documentación técnica comprometida: `docs/10_PARTE3_API_MENSAJERIA_SPA.md` (`567cb02`). Matriz comprometida: `docs/11_MATRIZ_PRUEBAS_PARTE3.md` (`9c2b623`).
+- Documentación técnica comprometida: `docs/10_PARTE3_API_MENSAJERIA_SPA.md` (`567cb02`). Matriz comprometida: `docs/11_MATRIZ_PRUEBAS_PARTE3.md` (`9c2b623`), con referencias de fuente corregidas en `676c190`.
 - La matriz tiene 143 filas TC70–TC212, una por ID y nombre de método de prueba; ocho casos requieren RabbitMQ real. Fuente de cifras y órdenes: `agentes/hechos.md` (local, no versionar).
 - Verificación de la base `df7987d`: builds net8/net10 con 0 advertencias y 0 errores; suites con RabbitMQ real **810 aprobadas, 0 omitidas, 0 fallidas** en ambas versiones. SPA: build/typecheck correcto y **65 pruebas aprobadas**. Newman: **27 solicitudes, 34 aserciones, 0 fallidas**.
 - RabbitMQ sigue activo y saludable en `127.0.0.1`. Web y Worker están detenidos; arrancarlos antes de una demo y detenerlos antes de volver a ejecutar las pruebas RabbitMQ reales.
