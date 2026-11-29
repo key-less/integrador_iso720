@@ -1,6 +1,8 @@
+using System.Xml.Linq;
 using Microsoft.EntityFrameworkCore;
 using NovaTech.Application.DTOs;
 using NovaTech.Application.Ecf;
+using NovaTech.Application.Services;
 using NovaTech.Domain.Constants;
 using NovaTech.Domain.Enums;
 using NovaTech.Tests.Helpers;
@@ -156,6 +158,60 @@ public class NotaCreditoYPagosTests
         r.Exito.Should().BeFalse();
         r.Mensaje.Should().Contain("comprobante aceptado");
         (await e.ExistenciaAsync(e.A)).Should().Be(8);
+    }
+
+    [Fact]
+    public async Task NotaRechazada_SeReemiteSinDuplicarInventarioNiCredito()
+    {
+        var e = await EscenarioFacturacion.CrearAsync();
+        var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 2));
+        var lineaId = await e.Context.DetallesVenta.Select(d => d.Id).SingleAsync();
+        var emisorConRechazo = ServiciosPrueba.NotasCredito(e.Context, e.Actor, EscenarioFacturacion.ConRechazoForzado());
+
+        var emitida = await emisorConRechazo.EmitirAsync(new NotaCreditoViewModel
+        {
+            FacturaId = facturaId,
+            Motivo = "Devolución",
+            EsTotal = false,
+            Lineas = [new LineaNotaCreditoViewModel { DetalleVentaId = lineaId, Cantidad = 1 }]
+        });
+
+        emitida.Exito.Should().BeTrue("la nota y su reversión ya quedaron registradas aunque DGII la rechazó");
+        e.Context.ChangeTracker.Clear();
+        var notaId = emitida.NotaId!.Value;
+        var anterior = await e.Context.ComprobantesElectronicos.AsNoTracking()
+            .SingleAsync(c => c.NotaCreditoId == notaId);
+        anterior.EstadoDgii.Should().Be(EstadoDgii.Rechazado);
+        (await e.ExistenciaAsync(e.A)).Should().Be(9);
+        (await e.Context.CuentasPorCobrar.AsNoTracking().SingleAsync()).SaldoPendiente.Should().Be(118m);
+
+        var ajeno = ServiciosPrueba.NotasCredito(e.Context, await e.OtroUsuarioAsync(RolesSistema.Vendedor));
+        (await ajeno.ReemitirAsync(notaId)).Exito.Should().BeFalse();
+        (await e.Context.ComprobantesElectronicos.CountAsync(c => c.NotaCreditoId == notaId)).Should().Be(1);
+
+        await e.Context.NotasCredito.Where(n => n.Id == notaId)
+            .ExecuteUpdateAsync(s => s.SetProperty(n => n.Fecha, DateTime.UtcNow.AddDays(-2)));
+        e.Context.ChangeTracker.Clear();
+
+        var recuperacion = await e.Notas.ReemitirAsync(notaId);
+
+        recuperacion.Exito.Should().BeTrue(recuperacion.Mensaje);
+        e.Context.ChangeTracker.Clear();
+        var comprobantes = await e.Context.ComprobantesElectronicos.AsNoTracking()
+            .Where(c => c.NotaCreditoId == notaId).OrderBy(c => c.Id).ToListAsync();
+        comprobantes.Should().HaveCount(2);
+        comprobantes[0].EstadoDgii.Should().Be(EstadoDgii.Rechazado);
+        comprobantes[1].EstadoDgii.Should().Be(EstadoDgii.Aceptado);
+        comprobantes[1].ENcf.Should().NotBe(comprobantes[0].ENcf);
+        var notaActualizada = await e.Context.NotasCredito.AsNoTracking().SingleAsync();
+        notaActualizada.NCF.Should().Be(comprobantes[1].ENcf);
+        notaActualizada.Fecha.Should().BeAfter(DateTime.UtcNow.AddHours(-1));
+        var fechaXml = XDocument.Parse(comprobantes[1].XmlFirmado).Root!
+            .Element("Encabezado")!.Element("Emisor")!.Element("FechaEmision")!.Value;
+        fechaXml.Should().Be(FormatoEcf.Texto(DateOnly.FromDateTime(HoraDominicana.DesdeUtc(notaActualizada.Fecha))));
+        (await e.ExistenciaAsync(e.A)).Should().Be(9);
+        (await e.Context.CuentasPorCobrar.AsNoTracking().SingleAsync()).SaldoPendiente.Should().Be(118m);
+        (await e.Notas.ReemitirAsync(notaId)).Exito.Should().BeFalse("solo los comprobantes rechazados admiten reemisión");
     }
 
     [Fact]

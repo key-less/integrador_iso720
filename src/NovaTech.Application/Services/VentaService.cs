@@ -288,12 +288,18 @@ public class VentaService : IVentaService
         var existente = await _context.Ventas
             .AsNoTracking()
             .Where(v => v.ClaveOperacion == clave)
-            .Select(v => new { v.Id, v.NumeroVenta })
+            .Select(v => new { v.Id, v.NumeroVenta, v.UsuarioId, v.EstadoVenta })
             .FirstOrDefaultAsync();
 
-        return existente is null
-            ? null
-            : new ResultadoVenta(true, $"La prefactura {existente.NumeroVenta} ya había sido guardada; no se duplicó.", existente.Id, existente.NumeroVenta, EsReintento: true);
+        if (existente is null) return null;
+        if (existente.UsuarioId != _usuario.Id)
+        {
+            return new ResultadoVenta(false, "La clave de operación ya está en uso. Genere una clave nueva.");
+        }
+
+        return existente.EstadoVenta == EstadoVenta.Pendiente
+            ? new ResultadoVenta(true, $"La prefactura {existente.NumeroVenta} ya había sido guardada; no se duplicó.", existente.Id, existente.NumeroVenta, EsReintento: true)
+            : new ResultadoVenta(false, "La clave de operación corresponde a una venta ya emitida. Actualice la lista de facturas.");
     }
 
     public async Task<ResultadoPaginado<VentaListItemDto>> ListarAsync(VentaFiltroViewModel filtro)

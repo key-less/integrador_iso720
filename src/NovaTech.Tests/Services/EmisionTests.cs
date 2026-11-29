@@ -118,6 +118,24 @@ public class EmisionTests
     }
 
     [Fact]
+    public async Task Emitir_SiElTotalCambioDesdeLaVistaPrevia_PideRevisarAntesDeFacturar()
+    {
+        var e = await EscenarioFacturacion.CrearAsync();
+        var ventaId = await e.GuardarPrefacturaAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 2));
+        var vista = (await e.Ventas.ObtenerVistaPreviaAsync(ventaId))!;
+        await e.Context.Productos.Where(p => p.Id == e.A.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.PrecioUnitario, 120m));
+
+        var resultado = await e.Emision.EmitirAsync(ventaId, vista.Documento.Total);
+
+        resultado.Exito.Should().BeFalse();
+        resultado.Mensaje.Should().Contain("vista previa");
+        (await e.Context.Facturas.CountAsync()).Should().Be(0);
+        (await e.Context.Ventas.AsNoTracking().SingleAsync()).EstadoVenta.Should().Be(EstadoVenta.Pendiente);
+        (await e.ExistenciaAsync(e.A)).Should().Be(10);
+        (await e.SiguienteAsync("E31")).Should().Be(1);
+    }
+
+    [Fact]
     public async Task Emitir_ENcfConsecutivosSinHuecos()
     {
         var e = await EscenarioFacturacion.CrearAsync();

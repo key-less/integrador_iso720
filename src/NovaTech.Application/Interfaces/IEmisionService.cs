@@ -5,7 +5,7 @@ namespace NovaTech.Application.Interfaces;
 public interface IEmisionService
 {
     /// <summary>Emite la factura electrónica de una prefactura guardada.</summary>
-    Task<ResultadoVenta> EmitirAsync(int ventaId);
+    Task<ResultadoVenta> EmitirAsync(int ventaId, decimal? totalConfirmado = null);
 
     /// <summary>Crea y emite en una sola transacción, sin dejar prefactura si algo falla. Lo usan los datos de demostración.</summary>
     Task<ResultadoVenta> EmitirDirectoAsync(VentaCreateViewModel model);

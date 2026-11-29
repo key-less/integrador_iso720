@@ -53,14 +53,14 @@ public class EmisionService : IEmisionService
     // Emisión
     // ----------------------------------------------------------------------------------------------------------
 
-    public async Task<ResultadoVenta> EmitirAsync(int ventaId)
+    public async Task<ResultadoVenta> EmitirAsync(int ventaId, decimal? totalConfirmado = null)
     {
         ResultadoVenta resultado;
         int? comprobanteId;
 
         await using (var transaccion = await _context.Database.BeginTransactionAsync())
         {
-            (resultado, comprobanteId) = await EmitirEnTransaccionAsync(ventaId);
+            (resultado, comprobanteId) = await EmitirEnTransaccionAsync(ventaId, totalConfirmado);
             if (!resultado.Exito)
             {
                 await transaccion.RollbackAsync();
@@ -136,7 +136,7 @@ public class EmisionService : IEmisionService
     }
 
     /// <summary>Etapa 1. Debe llamarse con una transacción abierta; si devuelve fallo, el llamador la revierte.</summary>
-    private async Task<(ResultadoVenta Resultado, int? ComprobanteId)> EmitirEnTransaccionAsync(int ventaId)
+    private async Task<(ResultadoVenta Resultado, int? ComprobanteId)> EmitirEnTransaccionAsync(int ventaId, decimal? totalConfirmado = null)
     {
         var ahora = DateTime.UtcNow;
 
@@ -167,6 +167,11 @@ public class EmisionService : IEmisionService
 
         foreach (var linea in venta.Detalles) CalculoVenta.AplicarPrecio(linea, productos[linea.ProductoId].PrecioUnitario);
         CalculoVenta.AplicarTotales(venta, venta.Detalles, _facturacion.TasaItbis);
+
+        if (totalConfirmado is { } importe && venta.TotalGeneral != importe)
+        {
+            return Fallo("El total cambió desde la vista previa. Revise la prefactura y confirme el importe actualizado.", MotivoRechazoVenta.Validacion);
+        }
 
         var esCredito = venta.MetodoPago == MetodoPago.Credito;
         if (esCredito && await CreditoRechazadoAsync(cliente, venta.TotalGeneral) is { } credito) return Fallo(credito, MotivoRechazoVenta.CreditoNoPermitido);

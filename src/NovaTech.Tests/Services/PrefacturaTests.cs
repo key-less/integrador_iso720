@@ -54,6 +54,23 @@ public class PrefacturaTests
     }
 
     [Fact]
+    public async Task Guardar_ClaveDeOtroVendedor_NoRevelaSuPrefactura()
+    {
+        var e = await EscenarioFacturacion.CrearAsync(RolesSistema.Vendedor);
+        var formulario = e.Formulario(e.Empresa, MetodoPago.Efectivo, (e.A, 1));
+        var primera = await e.Ventas.GuardarPrefacturaAsync(formulario);
+        var ajeno = ServiciosPrueba.Ventas(e.Context, await e.OtroUsuarioAsync(RolesSistema.Vendedor));
+
+        var respuesta = await ajeno.GuardarPrefacturaAsync(formulario);
+
+        respuesta.Exito.Should().BeFalse();
+        respuesta.VentaId.Should().BeNull();
+        respuesta.NumeroVenta.Should().BeNull();
+        respuesta.Mensaje.Should().NotContain(primera.NumeroVenta!);
+        (await e.Context.Ventas.CountAsync()).Should().Be(1);
+    }
+
+    [Fact]
     public async Task Actualizar_ReemplazaLasLineasYRecalculaLosTotales()
     {
         var e = await EscenarioFacturacion.CrearAsync();

@@ -8,6 +8,7 @@ public interface INotaCreditoService
     Task<FormularioNotaCreditoDto?> ObtenerFormularioAsync(int facturaId);
 
     Task<ResultadoNota> EmitirAsync(NotaCreditoViewModel model);
+    Task<ResultadoNota> ReemitirAsync(int notaId);
     Task<ResultadoPaginado<NotaCreditoListItemDto>> ListarAsync(int pagina);
     Task<NotaCreditoDetalleDto?> ObtenerAsync(int id);
     Task<string?> ObtenerXmlAsync(int id);

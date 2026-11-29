@@ -228,11 +228,91 @@ public class NotaCreditoService : INotaCreditoService
         }
 
         var envio = await _emision.EnviarAsync(comprobanteId);
-        var mensaje = $"Nota de crédito {nota.NumeroNota} emitida (e-NCF {nota.NCF}) por RD$ {nota.Monto:N2}."
+        var mensaje = $"Nota de crédito {nota.NumeroNota} registrada (e-NCF {nota.NCF}) por RD$ {nota.Monto:N2}."
                       + (nota.SaldoAFavor > 0 ? $" Saldo a favor del cliente: RD$ {nota.SaldoAFavor:N2}." : string.Empty)
-                      + (envio.Estado == EstadoDgii.Aceptado ? string.Empty : $" Atención: {envio.Mensaje}");
+                      + (envio.Estado is EstadoDgii.Aceptado or EstadoDgii.AceptadoCondicional
+                          ? " Confirmada por el emisor fiscal."
+                          : $" La corrección fiscal aún no está confirmada. {envio.Mensaje}");
 
         return new ResultadoNota(true, mensaje, nota.Id, nota.NumeroNota, nota.SaldoAFavor);
+    }
+
+    /// <summary>
+    /// Un E34 rechazado consume su e-NCF. Se reemite únicamente el comprobante de la misma nota;
+    /// inventario, cuenta por cobrar y cantidades acreditadas ya se ajustaron al registrar la nota.
+    /// </summary>
+    public async Task<ResultadoNota> ReemitirAsync(int notaId)
+    {
+        NotaCredito nota;
+        int comprobanteId;
+
+        await using (var transaccion = await _context.Database.BeginTransactionAsync())
+        {
+            // Serializa dos reemisiones de la misma nota antes de leer su comprobante vigente.
+            var bloqueadas = await _context.NotasCredito.IgnoreQueryFilters().Where(n => n.Id == notaId)
+                .ExecuteUpdateAsync(s => s.SetProperty(n => n.ModifiedAt, DateTime.UtcNow).SetProperty(n => n.ModifiedBy, _usuario.Nombre));
+            if (bloqueadas == 0) return new ResultadoNota(false, "La nota de crédito no existe.");
+            _context.ChangeTracker.Clear();
+
+            nota = await _context.NotasCredito.IgnoreQueryFilters()
+                .Include(n => n.Comprobantes)
+                .Include(n => n.Detalles).ThenInclude(d => d.DetalleVenta).ThenInclude(d => d.Producto)
+                .Include(n => n.Factura).ThenInclude(f => f.Venta).ThenInclude(v => v.Cliente)
+                .SingleAsync(n => n.Id == notaId);
+            if (!PuedeVer(nota.Factura.Venta.UsuarioId)) return new ResultadoNota(false, "La nota de crédito no existe.");
+
+            var vigente = nota.Comprobantes.OrderByDescending(c => c.Id).FirstOrDefault();
+            if (vigente?.EstadoDgii != EstadoDgii.Rechazado)
+            {
+                return new ResultadoNota(false, "Solo se puede reemitir el comprobante de una nota de crédito rechazada.");
+            }
+
+            var primeraNota = !await _context.NotasCredito.IgnoreQueryFilters()
+                .AnyAsync(n => n.FacturaId == nota.FacturaId && n.Id < nota.Id);
+            var referencia = new ReferenciaEcf(nota.Factura.NCF ?? nota.Factura.NumeroFactura,
+                DateOnly.FromDateTime(HoraDominicana.DesdeUtc(nota.Factura.FechaEmision)),
+                nota.EsTotal && primeraNota ? ReferenciaEcf.AnulaTotal : ReferenciaEcf.CorrigeMontos, nota.Motivo);
+            // El comprobante nuevo se emite hoy; la fecha de la nota debe coincidir en XML, PDF y reportes.
+            var fechaAnterior = nota.Fecha;
+            nota.Fecha = DateTime.UtcNow;
+            var creado = await _emision.CrearComprobanteAsync(TipoEcf.NotaCredito, numero => new DatosEcf(
+                TipoEcf.NotaCredito,
+                numero.ENcf,
+                DateOnly.FromDateTime(numero.Vencimiento),
+                CalculoVenta.Emisor(_ecf.Emisor),
+                CalculoVenta.Comprador(nota.Factura.Venta.Cliente),
+                DateOnly.FromDateTime(HoraDominicana.DesdeUtc(nota.Fecha)),
+                EsCredito: false,
+                FechaLimitePago: null,
+                nota.Detalles.OrderBy(d => d.Id).Select((d, i) =>
+                {
+                    var bruto = CalculoVenta.Redondear(d.Cantidad * d.DetalleVenta.PrecioUnitario);
+                    return new LineaEcf(i + 1, d.DetalleVenta.Producto.Nombre, d.Cantidad, d.DetalleVenta.PrecioUnitario,
+                        Math.Max(0m, bruto - d.Importe), d.Importe);
+                }).ToList(),
+                MontoGravado: nota.Monto - nota.MontoItbis,
+                _facturacion.TasaItbis,
+                nota.MontoItbis,
+                nota.Monto,
+                referencia));
+            if (creado.Error is not null) return new ResultadoNota(false, creado.Error);
+
+            nota.NCF = creado.Comprobante!.ENcf;
+            nota.Comprobantes.Add(creado.Comprobante);
+            _context.RegistrosAuditoria.Add(AuditoriaService.Crear(_usuario, "NotaCreditoReemitida", nameof(NotaCredito), nota.NumeroNota,
+                $"e-NCF rechazado {vigente.ENcf} reemplazado por {creado.Comprobante.ENcf}; fecha anterior {fechaAnterior:O}, nueva fecha {nota.Fecha:O}."));
+            await _context.SaveChangesAsync();
+            await transaccion.CommitAsync();
+            comprobanteId = creado.Comprobante.Id;
+        }
+
+        var envio = await _emision.EnviarAsync(comprobanteId);
+        var confirmado = envio.Estado is EstadoDgii.Aceptado or EstadoDgii.AceptadoCondicional;
+        return new ResultadoNota(true,
+            confirmado
+                ? $"Nota de crédito {nota.NumeroNota} reemitida con e-NCF {nota.NCF}; confirmada por el emisor fiscal."
+                : $"Nota de crédito {nota.NumeroNota} reemitida con e-NCF {nota.NCF}. La corrección fiscal aún no está confirmada. {envio.Mensaje}",
+            nota.Id, nota.NumeroNota, nota.SaldoAFavor);
     }
 
     private static Dictionary<int, int> CantidadesAcreditadas(Factura factura) =>
