@@ -118,7 +118,7 @@ public class EmisionTests
     }
 
     [Fact]
-    public async Task Emitir_SiElTotalCambioDesdeLaVistaPrevia_PideRevisarAntesDeFacturar()
+    public async Task TC217_Emitir_SiElTotalCambioDesdeLaVistaPrevia_PideRevisarAntesDeFacturar()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var ventaId = await e.GuardarPrefacturaAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 2));

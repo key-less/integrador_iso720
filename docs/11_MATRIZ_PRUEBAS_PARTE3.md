@@ -1,8 +1,8 @@
 # Matriz de pruebas — Parte 3
 
-Fecha de corte: 2026-11-26. Fuente de nombres: declaraciones de métodos en `src/NovaTech.Tests`; resultado: suites completas ejecutadas con RabbitMQ activo.
+Fecha de corte: 2026-11-29. Los IDs TC213–TC219 identifican pruebas incorporadas durante la revisión de facturación del 2026-11-27. Los nombres proceden de `src/NovaTech.Tests` y los resultados de las suites ejecutadas con RabbitMQ activo.
 
-La suite completa aprobó 810 pruebas en net8.0 y 810 en net10.0, con cero omitidas y cero fallidas en ambas. Esta tabla tiene 143 filas, una por identificador TC70–TC212; los métodos `[Theory]` pueden representar varias ejecuciones dentro de la suite. Ocho casos de integración usan RabbitMQ real.
+La suite completa aprobó 817 pruebas en net8.0 y 817 en net10.0, con cero omitidas y cero fallidas en ambas. Esta tabla tiene 150 filas, una por identificador TC70–TC219; los métodos `[Theory]` pueden representar varias ejecuciones dentro de la suite. Ocho casos de integración usan RabbitMQ real.
 
 | ID | Nombre del método de prueba | Qué verifica (derivado del nombre del caso) | Resultado |
 |---|---|---|---|
@@ -149,10 +149,20 @@ La suite completa aprobó 810 pruebas en net8.0 y 810 en net10.0, con cero omiti
 | TC210 | `TC210_TipoContenidoNoSoportadoEnApi_DevuelveProblemDetails` | Tipo Contenido No Soportado En Api — Devuelve Problem Details (`src\NovaTech.Tests\Api\DocumentacionApiTests.cs:117`) | Aprobada en net8.0 y net10.0 |
 | TC211 | `TC211_TamanoLoteConfigurado_SeAjustaAUnMinimoDeUno` | Tamano Lote Configurado — Se Ajusta A Un Minimo De Uno (`src\NovaTech.Tests\Mensajeria\OutboxTests.cs:227`) | Aprobada en net8.0 y net10.0 |
 | TC212 | `TC212_Publicador_ConElBrokerCaido_CortaElLoteTrasLosPrimerosFallosSeguidos` | Publicador — Con El Broker Caido — Corta El Lote Tras Los Primeros Fallos Seguidos (`src\NovaTech.Tests\Mensajeria\OutboxTests.cs:168`) | Aprobada en net8.0 y net10.0 |
+| TC213 | `TC213_HistorialCreditos_AbreElEstadoDeCuentaDelCliente` | Historial de créditos — abre el estado de cuenta del cliente (`src\NovaTech.Tests\Integracion\NavegacionYErroresTests.cs:65`) | Aprobada en net8.0 y net10.0 |
+| TC214 | `TC214_ParametrosSistema_MuestraConfiguracionVigenteSoloAlAdministrador` | Parámetros del sistema — muestra la configuración vigente solo al Administrador (`src\NovaTech.Tests\Integracion\NavegacionYErroresTests.cs:92`) | Aprobada en net8.0 y net10.0 |
+| TC215 | `TC215_Proximamente_ConservaElEnlaceAnterior` | Enlaces «Próximamente» antiguos — redirigen al módulo real con sus permisos (`src\NovaTech.Tests\Integracion\NavegacionYErroresTests.cs:111`) | Aprobada en net8.0 y net10.0 |
+| TC216 | `TC216_Emitir_ConTotalConfirmadoDesactualizado_NoCreaFactura` | Emisión HTTP con total confirmado desactualizado — no crea factura (`src\NovaTech.Tests\Integracion\Parte2IntegracionTests.cs:151`) | Aprobada en net8.0 y net10.0 |
+| TC217 | `TC217_Emitir_SiElTotalCambioDesdeLaVistaPrevia_PideRevisarAntesDeFacturar` | Total cambiado desde la vista previa — revierte y pide revisar la prefactura (`src\NovaTech.Tests\Services\EmisionTests.cs:121`) | Aprobada en net8.0 y net10.0 |
+| TC218 | `TC218_NotaRechazada_SeReemiteSinDuplicarInventarioNiCredito` | E34 rechazado — se reemite sin duplicar inventario ni ajuste de crédito (`src\NovaTech.Tests\Services\NotaCreditoYPagosTests.cs:164`) | Aprobada en net8.0 y net10.0 |
+| TC219 | `TC219_Guardar_ClaveDeOtroVendedor_NoRevelaSuPrefactura` | Clave de operación de otro vendedor — no revela su prefactura (`src\NovaTech.Tests\Services\PrefacturaTests.cs:57`) | Aprobada en net8.0 y net10.0 |
 
 Comandos de referencia:
 
 ```powershell
-dotnet test src\NovaTech.Tests\NovaTech.Tests.csproj --framework net8.0 --no-restore
-dotnet test C:\claude\work\integrador\src\NovaTech.Tests\NovaTech.Tests.csproj --framework net10.0  # ejecutar desde C:\claude
+# Todas las suites (.NET 8, .NET 10, SPA y Playwright) con RabbitMQ real:
+./scripts/probar-todo.ps1 -ConRabbitMq
+
+# Solo .NET 8 (global.json fija el SDK 8 dentro del repositorio):
+dotnet test src\NovaTech.Tests\NovaTech.Tests.csproj --framework net8.0
 ```

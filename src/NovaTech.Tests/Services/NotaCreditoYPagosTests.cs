@@ -161,7 +161,7 @@ public class NotaCreditoYPagosTests
     }
 
     [Fact]
-    public async Task NotaRechazada_SeReemiteSinDuplicarInventarioNiCredito()
+    public async Task TC218_NotaRechazada_SeReemiteSinDuplicarInventarioNiCredito()
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var facturaId = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 2));

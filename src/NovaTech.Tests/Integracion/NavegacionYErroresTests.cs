@@ -62,7 +62,7 @@ public partial class NavegacionYErroresTests : IClassFixture<NovaTechWebFactory>
     }
 
     [Fact]
-    public async Task HistorialCreditos_AbreElEstadoDeCuentaDelCliente()
+    public async Task TC213_HistorialCreditos_AbreElEstadoDeCuentaDelCliente()
     {
         var clienteId = await _factory.EnContextoAsync(async context =>
         {
@@ -89,7 +89,7 @@ public partial class NavegacionYErroresTests : IClassFixture<NovaTechWebFactory>
     }
 
     [Fact]
-    public async Task ParametrosSistema_MuestraConfiguracionVigenteSoloAlAdministrador()
+    public async Task TC214_ParametrosSistema_MuestraConfiguracionVigenteSoloAlAdministrador()
     {
         var vendedor = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
         var admin = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
@@ -108,7 +108,7 @@ public partial class NavegacionYErroresTests : IClassFixture<NovaTechWebFactory>
     [Theory]
     [InlineData("historial-creditos", "/Facturacion/EstadoCuenta")]
     [InlineData("parametros-sistema", "/ParametrosSistema")]
-    public async Task Proximamente_ConservaElEnlaceAnterior(string modulo, string destino)
+    public async Task TC215_Proximamente_ConservaElEnlaceAnterior(string modulo, string destino)
     {
         var admin = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
         var redireccion = await admin.GetAsync($"/Proximamente/{modulo}");
