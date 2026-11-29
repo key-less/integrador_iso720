@@ -1,8 +1,100 @@
 # Project Handoff — NovaTech (ISO720 Integrador, Parte 2)
 
+## Estado actual — 2026-11-27 (presentación, anulación y módulos)
+
+### Estado actual del proyecto
+
+- La plantilla web de prefacturas, facturas y notas muestra el total en un solo bloque. El emisor y el comprobante comparten fila cuando hay espacio. En móvil, la tabla de productos tiene desplazamiento propio.
+- Facturas emitidas ofrece «Anular factura». El detalle también permite «Registrar devolución». Cada acción tiene su propio formulario y confirmación. La anulación total conserva la factura original y emite la E34 vinculada al comprobante.
+- Clientes incluye «Historial de créditos» y permite abrir el estado de cuenta desde la ficha del cliente. Administración incluye «Parámetros del sistema», una consulta de solo lectura del emisor, las reglas de facturación y los rangos e-NCF para el rol Administrador.
+
+### En qué falló
+
+- El total web vivía en dos celdas separadas. El encabezado dependía de los anchos intrínsecos del emisor y del título fiscal. En el PDF de cuadre, el relleno exterior interrumpía los bordes y fondos de los subtotales y del neto.
+- El formulario compartido nombraba el documento fiscal antes que la operación solicitada. En la primera prueba de Edge, el botón llegó a estar disponible antes que el script de confirmación.
+- Historial de créditos y Parámetros del sistema apuntaban a pantallas informativas sin acceso al flujo operativo.
+
+### En qué podemos mejorar
+
+- La edición de parámetros fiscales requiere definir permisos, auditoría y efectos sobre comprobantes futuros. La pantalla actual consulta valores vigentes.
+- La SPA de ventas todavía tiene un alcance más acotado que Razor. Los flujos de prefactura, devoluciones y administración se operan desde la aplicación principal.
+
+### Qué hicimos para resolverlo
+
+- Agrupamos la etiqueta y el importe, ajustamos el encabezado adaptable y aplicamos el fondo y los bordes de los totales PDF antes del relleno interno.
+- Abrimos la operación elegida desde el detalle y cargamos el script de confirmación antes del formulario. Contrastamos el flujo de devolución parcial y reversión y consultamos el uso fiscal de la E34. [Odoo](https://www.odoo.com/documentation/16.0/applications/finance/accounting/customer_invoices/credit_notes.html) · [Reglamento de la DGII](https://dgii.gov.do/legislacion/decretos/Documents/2024/Decreto587-24.pdf)
+- Reutilizamos Estado de cuenta e incorporamos una consulta administrativa que proyecta solo datos de facturación. Las dos direcciones de «Próximamente» redirigen a sus destinos con los permisos correspondientes.
+- Pasaron 817 pruebas en .NET 8 y 817 en .NET 10. Edge verificó las vistas de factura y prefactura, la factura a 390 px, la confirmación con carga lenta, el historial, los parámetros y la descarga del PDF de cuadre. Se revisó el PDF renderizado y se eliminó la base temporal de la prueba.
+
+## Estado actual — 2026-11-27 (revisión de facturación)
+
+Alcance confirmado por el usuario: demostración funcional de facturación electrónica simulada, sin despliegue ni homologación fiscal de producción. La numeración automática y una nomenclatura fácil de reconocer son requisitos primordiales.
+
+### Estado actual del proyecto
+
+- Numeración automática verificada: `P-AAAA-000001` al guardar prefactura; al emitir, `V-AAAA-000001` para la venta y `F-AAAA-000001` para la factura. La nota usa `NC-AAAA-000001`; el e-NCF simulado usa `E31`, `E32` o `E34` seguido de diez dígitos. Cada prefijo tiene su propio contador; el año es el de emisión en hora dominicana y el contador interno continúa al cambiar de año. Ningún formulario solicita escribir estos números.
+- La Web Razor guarda, edita, previsualiza y borra prefacturas pendientes sin tocar inventario ni consumir e-NCF. La factura emitida permanece en el historial; la venta se anula mediante una nota de crédito E34 total, o se corrige con una parcial.
+- La emisión compara el total confirmado en la vista previa con el total recalculado al emitir; si cambió, revierte la operación y pide revisar el borrador.
+- Las notas E34 rechazadas tienen una acción de reemisión con nuevo e-NCF y conservación del comprobante anterior, sin repetir la devolución de inventario ni el ajuste de la cuenta por cobrar. La interfaz hace visible la anulación y distingue prefactura de factura.
+- El proveedor fiscal registrado en `Program.cs` sigue siendo `EmisorEcfSimulado`. Los estados «Aceptado» y el identificador de seguimiento no acreditan recepción por la DGII real. La interfaz muestra el aviso de simulación.
+
+### En qué falló
+
+- Antes de esta revisión, la emisión podía recalcular un precio distinto del que el usuario acababa de confirmar en la vista previa.
+- Una nota de crédito rechazada dejaba la reversión operativa registrada, pero no ofrecía reemisión de su E34 desde el flujo de la Web.
+- La búsqueda de una clave de operación usada por otro vendedor devolvía identificador y número de su prefactura.
+- La SPA emite directamente por `POST /api/ventas`; no implementa el flujo persistente de prefactura ni anulación desde esa interfaz.
+
+### En qué podemos mejorar
+
+- Conservar de forma visible el vínculo entre el número `P` original y la factura `F`: al emitir, `Venta.NumeroVenta` cambia de `P` a `V`, y el `P` queda solo en la auditoría. Los rangos e-NCF de demostración (`1..5000`) vencen el 31/12/2027; se debe renovar esa configuración para demos posteriores.
+- Mantener visible el carácter simulado de la aceptación. Integración real con la DGII y homologación fiscal quedan fuera del alcance confirmado.
+- Si la demostración incluye notas E34 sobre facturas de más de 30 días, adaptar indicador XML y tratamiento de ITBIS; hoy el servicio aplica la misma fórmula a todas las fechas.
+- Definir la conciliación operativa cuando una factura o nota sigue pendiente de respuesta; en ese intervalo ya existen movimientos de inventario y cuenta por cobrar. Una factura cuyo comprobante no está aceptado no admite nota de crédito hasta reenviarla o reemitirla.
+- Llevar a la SPA los endpoints y pantallas de borradores y notas si se pretende que ambos clientes tengan el mismo flujo.
+
+### Qué hicimos para resolverlo
+
+- Se añadieron protecciones para el total confirmado, la privacidad de claves de operación y la reemisión de E34 rechazado; pruebas focalizadas verifican esos casos.
+- Se aclararon las acciones de borrar prefactura y anular venta en las vistas, además del carácter simulado del emisor.
+- Las suites completas aprobaron 814/814 en .NET 8 y 814/814 en .NET 10, sin omitidas; las pruebas usan datos aislados y no se migró ni alteró `NovaTechDb`. También aprobó la prueba HTTP del total confirmado y `git diff --check` quedó limpio.
+
+## Estado actual — 2026-11-27 (pruebas automatizadas)
+
+Esta sección conserva el estado histórico de las pruebas automatizadas; el estado vigente está al principio del archivo.
+
+### Estado actual del proyecto
+
+- Rama `agentes/03-documentacion`, cambios de esta sesión sin commit. La exploración real añadió la venta V-2026-000045 y factura F-2026-000045 a `NovaTechDb`; no se recreó la base ni se tocó otra.
+- RabbitMQ iniciado con Docker Desktop y contenedor `novatech-rabbitmq` saludable. Web y SPA se iniciaron temporalmente para la exploración con Playwright y quedaron detenidas al terminar; Worker permaneció detenido.
+- La matriz TC70–TC212 se verificó: 143 IDs únicos, sin huecos y con nombres y líneas que coinciden con los métodos de `NovaTech.Tests`.
+- `.NET 8`: 810/810 aprobadas, 0 omitidas y 0 fallidas con RabbitMQ real. `.NET 10`: 810/810 aprobadas, 0 omitidas y 0 fallidas con RabbitMQ real.
+- SPA: build y typecheck correctos; Vitest 65/65; Playwright en Edge 2/2 (login y catálogo en escritorio y móvil).
+- `./scripts/probar-todo.ps1 -ConRabbitMq` se ejecutó completo y terminó con código 0, sin intervención manual entre suites.
+- Exploración adicional con Playwright CLI y Edge contra Web/SPA reales: login, búsqueda, detalle de producto, carrito, emisión de F-2026-000045, descarga y firma `%PDF`, facturas, 404 esperado y cierre de sesión al recargar. Factura y lista móviles sin desbordamiento horizontal. Evidencia: `docs/evidencias/109_exploracion_playwright.md`.
+
+### En qué falló
+
+- El primer intento de Vitest incluyó `e2e/smoke.spec.ts` y falló porque Playwright usa un ejecutor distinto.
+- La prueba nueva de 390 px reveló que `document.documentElement.scrollWidth` llegaba a 628 px tras cargar el catálogo. Un elemento oculto para lectores de pantalla dentro de la tabla no quedaba recortado por el contenedor.
+- La exploración real encontró el texto «1 artículos en el carrito». Newman no se repitió en esta sesión. La carrera de cobros contra SQL Server real sigue sin prueba automatizada aislada; TC185 la simula en SQLite.
+
+### Qué hicimos para resolverlo
+
+- `scripts/probar-todo.ps1` ejecuta secuencialmente .NET 8, .NET 10, build, Vitest y Playwright; `-ConRabbitMq` inicia el broker y espera su salud.
+- Vitest quedó limitado a los archivos de prueba bajo `src/`. Se añadieron `playwright.config.ts` y `e2e/smoke.spec.ts` con API interceptada, sin credenciales ni escrituras a la base de datos.
+- `.tabla-contenedor` ahora crea el contexto de posicionamiento de los elementos ocultos; la prueba móvil pasó con `scrollWidth` de 390 px.
+- Se añadió a Playwright una aserción del singular del contador; falló antes de corregir `Layout.tsx` y pasó después. Vitest 65/65, Playwright 2/2 y build/typecheck volvieron a pasar.
+- `src/NovaTech.Worker/appsettings.Development.json` quedó ignorado por Git para proteger la configuración local.
+
+### En qué podemos mejorar
+
+- Añadir un test de concurrencia en una base SQL Server temporal y aislada; no usar `NovaTechDb` de demostración.
+- Convertir el recorrido Playwright contra Web/SPA reales en una suite repetible con una base de datos temporal, para no añadir ventas a la base de demostración en cada ejecución.
+
 ## Estado actual — 2026-11-26 (Parte 3, tarea 03, cerrado)
 
-Lee esta sección como el estado vigente; las notas antiguas debajo son historial.
+Esta sección conserva el estado histórico del 2026-11-26; el estado vigente está al principio del archivo.
 
 ### Hecho y verificado
 
