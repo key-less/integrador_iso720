@@ -3,7 +3,6 @@
 @using NovaTech.Web.Security
 @{
     var controladorActual = ViewContext.RouteData.Values["controller"]?.ToString();
-    var seccionProximamente = ModulosProximamente.Buscar(ViewContext.RouteData.Values["modulo"]?.ToString())?.Seccion;
 }
 <!DOCTYPE html>
 <html lang="es">
@@ -31,7 +30,7 @@
 
                 @if (User.TienePermiso(Permisos.ClientesVer))
                 {
-                    var clientesAbierto = controladorActual == "Clientes" || seccionProximamente == "Clientes";
+                    var clientesAbierto = controladorActual == "Clientes";
                     <a href="#clientesSubmenu" data-bs-toggle="collapse" aria-expanded="@(clientesAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(clientesAbierto ? "active-menu" : null)">
                         <span><i class="bi bi-people me-2"></i>Clientes</span>
                         <i class="bi bi-chevron-down small"></i>
@@ -40,7 +39,7 @@
                         <ul class="nav flex-column ms-3">
                             <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Clientes" asp-action="Index">Listado y Consulta General</a></li>
                             @if (User.TienePermiso(Permisos.ClientesCrear)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Clientes" asp-action="Create">Registrar Nuevo Cliente</a></li> }
-                            <partial name="_EnlaceProximamente" model="ModulosProximamente.HistorialCreditos" />
+                            @if (User.TienePermiso(Permisos.FacturacionVer)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="EstadoCuenta">Historial de créditos</a></li> }
                         </ul>
                     </div>
                 }
@@ -63,7 +62,7 @@
 
                 @if (User.TienePermiso(Permisos.InventarioVer))
                 {
-                    var invAbierto = controladorActual == "Inventario" || seccionProximamente == "Inventario";
+                    var invAbierto = controladorActual == "Inventario";
                     <a href="#inventarioSubmenu" data-bs-toggle="collapse" aria-expanded="@(invAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(invAbierto ? "active-menu" : null)">
                         <span><i class="bi bi-clipboard-data me-2"></i>Inventario</span><i class="bi bi-chevron-down small"></i>
                     </a>
@@ -109,7 +108,7 @@
 
                 @if (User.TienePermiso(Permisos.UsuariosGestionar))
                 {
-                    var adminAbierto = controladorActual is "Usuarios" or "Permisos" || seccionProximamente == "Administración";
+                    var adminAbierto = controladorActual is "Usuarios" or "Permisos" or "ParametrosSistema";
                     <a href="#adminSubmenu" data-bs-toggle="collapse" aria-expanded="@(adminAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(adminAbierto ? "active-menu" : null)">
                         <span><i class="bi bi-gear me-2"></i>Administración</span>
                         <i class="bi bi-chevron-down small"></i>
@@ -118,7 +117,7 @@
                         <ul class="nav flex-column ms-3">
                             <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Usuarios" asp-action="Index">Gestión de Usuarios</a></li>
                             <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Permisos" asp-action="Index">Roles y Permisos</a></li>
-                            <partial name="_EnlaceProximamente" model="ModulosProximamente.ParametrosSistema" />
+                            @if (User.IsInRole(RolesSistema.Administrador)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="ParametrosSistema" asp-action="Index">Parámetros del sistema</a></li> }
                         </ul>
                     </div>
                 }

@@ -180,9 +180,9 @@ public class FacturacionController : Controller
 
     [Authorize(Policy = Permisos.FacturacionEmitir)]
     [HttpPost]
-    public async Task<IActionResult> Emitir(int id)
+    public async Task<IActionResult> Emitir(int id, decimal? totalConfirmado)
     {
-        var r = await _emision.EmitirAsync(id);
+        var r = await _emision.EmitirAsync(id, totalConfirmado);
         if (r.Exito)
         {
             TempData["Success"] = r.Mensaje;
@@ -233,13 +233,15 @@ public class FacturacionController : Controller
     }
 
     [Authorize(Policy = Permisos.FacturacionNotaCredito)]
-    public async Task<IActionResult> NotaCredito(int id)
+    [HttpGet]
+    public async Task<IActionResult> NotaCredito(int id, bool esTotal = true)
     {
+        if (!ModelState.IsValid) return BadRequest();
         var formulario = await _notas.ObtenerFormularioAsync(id);
         if (formulario is null) return NotFound();
 
         ViewBag.Formulario = formulario;
-        return View(new NotaCreditoViewModel { FacturaId = id });
+        return View(new NotaCreditoViewModel { FacturaId = id, EsTotal = esTotal });
     }
 
     [Authorize(Policy = Permisos.FacturacionNotaCredito)]
@@ -263,6 +265,15 @@ public class FacturacionController : Controller
 
         ViewBag.Formulario = formulario;
         return View(model);
+    }
+
+    [Authorize(Policy = Permisos.FacturacionNotaCredito)]
+    [HttpPost]
+    public async Task<IActionResult> ReemitirNotaCredito(int id)
+    {
+        var r = await _notas.ReemitirAsync(id);
+        TempData[r.Exito ? "Success" : "Error"] = r.Mensaje;
+        return RedirectToAction(nameof(NotaCreditoDetalle), new { id });
     }
 
     // ---- Cuentas por cobrar -------------------------------------------------------------------------------

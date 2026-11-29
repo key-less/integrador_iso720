@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using NovaTech.Domain.Entities;
+using NovaTech.Domain.Enums;
 
 namespace NovaTech.Tests.Integracion;
 
@@ -12,13 +14,6 @@ public partial class NavegacionYErroresTests : IClassFixture<NovaTechWebFactory>
     {
         _factory = factory;
     }
-
-    public static TheoryData<string> ModulosOperativos => new()
-    {
-        "historial-creditos"
-    };
-
-    public static TheoryData<string> ModulosAdministracion => new() { "parametros-sistema" };
 
     private static string Html(string contenido) => WebUtility.HtmlDecode(contenido);
 
@@ -66,35 +61,59 @@ public partial class NavegacionYErroresTests : IClassFixture<NovaTechWebFactory>
         Html(await respuesta.Content.ReadAsStringAsync()).Should().Contain(TextoNoEncontrado);
     }
 
-    [Theory]
-    [MemberData(nameof(ModulosOperativos))]
-    public async Task Proximamente_ModuloDiferido_EstaEnElMenuYMuestraPaginaInformativa(string modulo)
+    [Fact]
+    public async Task HistorialCreditos_AbreElEstadoDeCuentaDelCliente()
     {
+        var clienteId = await _factory.EnContextoAsync(async context =>
+        {
+            var registro = new Cliente
+            {
+                NombreCompleto = "Cliente historial",
+                NumeroDocumento = "HIST-001",
+                TipoDocumento = TipoDocumento.Pasaporte,
+                Email = "historial@test.com",
+                Telefono = "8095550101"
+            };
+            context.Clientes.Add(registro);
+            await context.SaveChangesAsync();
+            return registro.Id;
+        });
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
 
         var inicio = await cliente.GetStringAsync("/");
-        var respuesta = await cliente.GetAsync($"/Proximamente/{modulo}");
-
-        inicio.Should().Contain($"href=\"/Proximamente/{modulo}\"");
-        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
-        Html(await respuesta.Content.ReadAsStringAsync()).Should().Contain("Próximamente").And.Contain("Parte 3");
+        Html(inicio).Should().Contain("Historial de créditos</a>").And.NotContain("/Proximamente/historial-creditos");
+        var ficha = await cliente.GetStringAsync($"/Clientes/Details/{clienteId}");
+        ficha.Should().Contain($"href=\"/Facturacion/EstadoCuenta/{clienteId}\"");
+        Html(await cliente.GetStringAsync($"/Facturacion/EstadoCuenta/{clienteId}"))
+            .Should().Contain("Cliente historial").And.Contain("Balance final");
     }
 
-    [Theory]
-    [MemberData(nameof(ModulosAdministracion))]
-    public async Task Proximamente_ModuloAdministracion_SoloParaAdministrador(string modulo)
+    [Fact]
+    public async Task ParametrosSistema_MuestraConfiguracionVigenteSoloAlAdministrador()
     {
         var vendedor = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
         var admin = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
 
-        (await vendedor.GetStringAsync("/")).Should().NotContain($"/Proximamente/{modulo}");
-        var denegado = await vendedor.GetAsync($"/Proximamente/{modulo}");
-        (await admin.GetStringAsync("/")).Should().Contain($"href=\"/Proximamente/{modulo}\"");
-        var permitido = await admin.GetAsync($"/Proximamente/{modulo}");
+        (await vendedor.GetStringAsync("/")).Should().NotContain("href=\"/ParametrosSistema\"");
+        var denegado = await vendedor.GetAsync("/ParametrosSistema");
+        (await admin.GetStringAsync("/")).Should().Contain("href=\"/ParametrosSistema\"");
+        var permitido = await admin.GetAsync("/ParametrosSistema");
 
         denegado.StatusCode.Should().Be(HttpStatusCode.Redirect);
         denegado.Headers.Location!.OriginalString.Should().StartWith("https://localhost/Account/AccessDenied");
         permitido.StatusCode.Should().Be(HttpStatusCode.OK);
+        Html(await permitido.Content.ReadAsStringAsync()).Should().Contain("ITBIS").And.Contain("Secuencias e-NCF");
+    }
+
+    [Theory]
+    [InlineData("historial-creditos", "/Facturacion/EstadoCuenta")]
+    [InlineData("parametros-sistema", "/ParametrosSistema")]
+    public async Task Proximamente_ConservaElEnlaceAnterior(string modulo, string destino)
+    {
+        var admin = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
+        var redireccion = await admin.GetAsync($"/Proximamente/{modulo}");
+        redireccion.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        redireccion.Headers.Location!.OriginalString.Should().Be(destino);
     }
 
     [Fact]

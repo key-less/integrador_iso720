@@ -31,7 +31,7 @@
         </div>
     </div>
 
-    <div class="card shadow mb-4">
+    <div class="card shadow mb-4" id="gestion-anulacion">
         <div class="card-body">
             <div class="row g-3 align-items-center">
                 <div class="col-md-3">
@@ -73,10 +73,15 @@
                     }
                     @if (Model.AdmiteNotaCredito && User.TienePermiso(Permisos.FacturacionNotaCredito))
                     {
-                        <a asp-action="NotaCredito" asp-route-id="@Model.Id" class="btn btn-outline-danger"><i class="bi bi-receipt-cutoff me-1"></i> Emitir nota de crédito</a>
+                        <a asp-action="NotaCredito" asp-route-id="@Model.Id" class="btn btn-outline-danger"><i class="bi bi-x-circle me-1"></i> Anular factura</a>
+                        <a asp-action="NotaCredito" asp-route-id="@Model.Id" asp-route-esTotal="false" class="btn btn-outline-secondary"><i class="bi bi-arrow-return-left me-1"></i> Registrar devolución</a>
                     }
                 </div>
             </div>
+            @if (Model.AdmiteNotaCredito && User.TienePermiso(Permisos.FacturacionNotaCredito))
+            {
+                <p class="small text-muted mb-0 mt-3">Estas operaciones generan una nota de crédito vinculada a la factura original, que permanece en el historial.</p>
+            }
         </div>
     </div>
 </div>

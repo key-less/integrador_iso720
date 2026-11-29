@@ -2,7 +2,7 @@
 @{
     var prefacturaId = (int?)ViewBag.PrefacturaId;
     var editando = prefacturaId is not null;
-    ViewData["Title"] = editando ? "Editar Prefactura" : "Nueva Factura";
+    ViewData["Title"] = editando ? "Editar prefactura" : "Nueva prefactura";
     var formulario = (FormularioVentaDto)ViewBag.Formulario;
     var cultura = System.Globalization.CultureInfo.InvariantCulture;
     var lineasIniciales = System.Text.Json.JsonSerializer.Serialize(Model.Lineas.Select(l => new { p = l.ProductoId, c = l.Cantidad, d = l.DescuentoPorcentaje }));
@@ -18,6 +18,8 @@
     <li class="pasos-factura__paso"><span>2</span> Vista previa</li>
     <li class="pasos-factura__paso"><span>3</span> Factura electrónica</li>
 </ol>
+
+<p class="text-muted">Primero guarde el borrador y revise la vista previa. La factura electrónica se genera únicamente al pulsar «Emitir factura electrónica».</p>
 
 <form asp-action="@(editando ? "Editar" : "Nueva")" asp-route-id="@prefacturaId" method="post" id="form-venta" novalidate
       data-itbis="@formulario.TasaItbis.ToString(cultura)"

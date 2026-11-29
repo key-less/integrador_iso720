@@ -1,5 +1,8 @@
 @model ResultadoPaginado<FacturaListItemDto>
 @using NovaTech.Application.Interfaces
+@inject NovaTech.Application.Ecf.IEmisorEcf EmisorEcf
+@using NovaTech.Domain.Constants
+@using NovaTech.Web.Security
 @{
     ViewData["Title"] = "Facturas Emitidas";
     var filtro = (FacturaFiltroViewModel)ViewBag.Filtro;
@@ -7,6 +10,10 @@
 }
 
 <h2 class="h3 mb-4 text-gray-800">Facturas Emitidas</h2>
+@if (EmisorEcf is NovaTech.Application.Ecf.EmisorEcfSimulado)
+{
+    <div class="alert alert-warning" role="status">Ambiente de simulación: los estados de aceptación no acreditan recepción por la DGII.</div>
+}
 
 @{
     var indicadores = (IndicadoresFacturacionDto)ViewBag.Indicadores;
@@ -99,6 +106,9 @@
                 <tbody>
                 @foreach (var f in Model.Items)
                 {
+                    var puedeGestionarAnulacion = User.TienePermiso(Permisos.FacturacionNotaCredito)
+                        && f.EstadoFactura != EstadoFactura.Anulada
+                        && (f.EstadoDgii is null or EstadoDgii.Aceptado or EstadoDgii.AceptadoCondicional);
                     <tr>
                         <td class="fw-semibold">@(f.NCF ?? "N/A")</td><td>@f.NumeroFactura</td>
                         <td>@NovaTech.Application.Services.HoraDominicana.DesdeUtc(f.FechaEmision).ToString("dd/MM/yyyy")</td>
@@ -115,7 +125,13 @@
                             }
                         </td>
                         <td class="text-end">RD$ @f.MontoTotal.ToString("N2")</td>
-                        <td class="text-end"><a asp-action="Details" asp-route-id="@f.Id" class="btn btn-sm btn-info text-white" title="Ver / imprimir"><i class="bi bi-printer"></i></a></td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Details" asp-route-id="@f.Id" class="btn btn-sm btn-outline-primary" title="Ver factura" aria-label="Ver factura @f.NumeroFactura"><i class="bi bi-eye"></i></a>
+                            @if (puedeGestionarAnulacion)
+                            {
+                                <a asp-action="NotaCredito" asp-route-id="@f.Id" class="btn btn-sm btn-outline-danger" aria-label="Anular factura @f.NumeroFactura"><i class="bi bi-x-circle me-1"></i>Anular factura</a>
+                            }
+                        </td>
                     </tr>
                 }
                 @if (!Model.Items.Any()) { <tr><td colspan="9" class="text-center text-muted py-4">No hay facturas para los filtros seleccionados.</td></tr> }

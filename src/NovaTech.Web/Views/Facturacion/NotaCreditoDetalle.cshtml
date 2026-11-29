@@ -15,6 +15,12 @@
             {
                 <a asp-action="NotaCreditoXml" asp-route-id="@Model.Id" class="btn btn-outline-secondary"><i class="bi bi-filetype-xml me-1"></i> XML firmado</a>
             }
+            @if (Model.Comprobante?.Estado == EstadoDgii.Rechazado && User.TienePermiso(Permisos.FacturacionNotaCredito))
+            {
+                <form asp-action="ReemitirNotaCredito" asp-route-id="@Model.Id" method="post" data-confirmar="Se generará otro comprobante para esta nota de crédito con un e-NCF nuevo. ¿Continuar?">
+                    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-arrow-clockwise me-1"></i> Reemitir comprobante rechazado</button>
+                </form>
+            }
             <a asp-action="Details" asp-route-id="@Model.FacturaId" class="btn btn-secondary"><i class="bi bi-arrow-left me-1"></i> Factura @Model.NumeroFactura</a>
         </div>
     </div>

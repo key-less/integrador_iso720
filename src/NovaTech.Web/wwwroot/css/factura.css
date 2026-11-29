@@ -40,8 +40,15 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
+    align-items: flex-start;
     gap: 1.5rem;
     margin-bottom: 1.25rem;
+}
+
+.documento-fiscal__datos-emisor {
+    flex: 1 1 16rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .documento-fiscal__emisor {
@@ -51,7 +58,9 @@
 }
 
 .documento-fiscal__comprobante {
-    min-width: 17rem;
+    flex: 0 1 19rem;
+    min-width: 0;
+    max-width: 100%;
     padding: 0.75rem 1rem;
     border: 1.5px solid var(--doc-marca);
     border-radius: 0.375rem;
@@ -66,11 +75,10 @@
     color: var(--doc-marca);
 }
 
-.documento-fiscal__comprobante dl,
-.documento-fiscal__totales {
+.documento-fiscal__comprobante dl {
     display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 0.15rem 1rem;
+    grid-template-columns: 1fr auto;
+    gap: 0.15rem 0.75rem;
 }
 
 .documento-fiscal__comprobante dt,
@@ -115,9 +123,13 @@
     border-left: 3px solid var(--doc-marca);
 }
 
+.documento-fiscal__tabla {
+    margin-bottom: 1.25rem;
+    overflow-x: auto;
+}
+
 .documento-fiscal__detalle {
     width: 100%;
-    margin-bottom: 1.25rem;
     border-collapse: collapse;
     font-variant-numeric: tabular-nums;
 }
@@ -164,9 +176,18 @@
     font-style: italic;
 }
 
-.documento-fiscal__totales {
-    min-width: 16rem;
-    padding: 0.25rem 0;
+.documento-fiscal .documento-fiscal__totales {
+    display: grid;
+    gap: 0.15rem;
+    width: min(100%, 16rem);
+    margin-inline-start: auto;
+}
+
+.documento-fiscal__totales > div {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 0.75rem;
 }
 
 .documento-fiscal__totales dt { font-weight: 400; }
@@ -177,11 +198,11 @@
     background: var(--doc-marca);
     color: #fff;
     font-size: 1.05rem;
-    font-weight: 700 !important;
+    font-weight: 700;
+    border-radius: 0.375rem;
 }
 
-dt.documento-fiscal__total { border-radius: 0.375rem 0 0 0.375rem; }
-dd.documento-fiscal__total { border-radius: 0 0.375rem 0.375rem 0; }
+.documento-fiscal__total dt { font-weight: inherit; }
 
 /* Panel lateral de la pantalla de factura */
 .estado-dgii { font-size: 0.8rem; }
@@ -216,5 +237,6 @@ dd.documento-fiscal__total { border-radius: 0 0.375rem 0.375rem 0; }
     }
 
     .documento-fiscal__detalle tr { break-inside: avoid; }
+    .documento-fiscal__tabla { overflow: visible; }
     .documento-fiscal__pie { break-inside: avoid; }
 }

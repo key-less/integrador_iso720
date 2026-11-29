@@ -147,6 +147,29 @@ public class Parte2IntegracionTests : IClassFixture<NovaTechWebFactory>
         NovaTech.Application.Ecf.FirmadorXml.Verificar(await xml.Content.ReadAsStringAsync()).Should().BeTrue();
     }
 
+    [Fact]
+    public async Task Emitir_ConTotalConfirmadoDesactualizado_NoCreaFactura()
+    {
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var (clienteId, productoId) = await SembrarAsync("precio1");
+        var guardar = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/Nueva",
+            FormularioVenta(clienteId, productoId, 2, Guid.NewGuid()));
+        var ventaId = guardar.Headers.Location!.OriginalString.Split('/').Last();
+        var html = await cliente.GetStringAsync($"/Facturacion/VistaPrevia/{ventaId}");
+        var total = System.Text.RegularExpressions.Regex.Match(html, "name=\"totalConfirmado\" value=\"([^\"]+)\"");
+        total.Success.Should().BeTrue("la vista previa debe enviar el total que el usuario confirmó");
+        await _factory.EnContextoAsync(c => c.Productos.Where(p => p.Id == productoId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.PrecioUnitario, 120m)));
+
+        var emitir = await NovaTechWebFactory.EnviarFormularioAsync(cliente, $"/Facturacion/Emitir/{ventaId}",
+            new Dictionary<string, string> { ["totalConfirmado"] = total.Groups[1].Value });
+
+        emitir.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        emitir.Headers.Location!.OriginalString.Should().Contain("/Facturacion/VistaPrevia/");
+        (await _factory.EnContextoAsync(c => c.Facturas.CountAsync(f => f.Venta.ClienteId == clienteId))).Should().Be(0);
+        (await ExistenciaAsync(productoId)).Should().Be(10);
+    }
+
     private async Task<int> FacturarAsync(HttpClient cliente, int clienteId, int productoId, int cantidad)
     {
         var guardar = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/Nueva", FormularioVenta(clienteId, productoId, cantidad, Guid.NewGuid()));

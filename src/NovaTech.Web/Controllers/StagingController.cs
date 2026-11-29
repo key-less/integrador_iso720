@@ -1,18 +1,19 @@
 using Microsoft.AspNetCore.Mvc;
 using NovaTech.Domain.Constants;
-using NovaTech.Web.Navegacion;
+using NovaTech.Web.Security;
 
 namespace NovaTech.Web.Controllers;
 
 public class StagingController : Controller
 {
     [HttpGet("Proximamente/{modulo}")]
-    public IActionResult ComingSoon(string modulo)
+    public IActionResult ComingSoon(string modulo) => modulo.ToLowerInvariant() switch
     {
-        var encontrado = ModulosProximamente.Buscar(modulo);
-        if (encontrado is null) return NotFound();
-        if (encontrado.SoloAdministrador && !User.IsInRole(RolesSistema.Administrador)) return Forbid();
-
-        return View(encontrado);
-    }
+        "historial-creditos" when User.TienePermiso(Permisos.ClientesVer) && User.TienePermiso(Permisos.FacturacionVer)
+            => RedirectToAction(nameof(FacturacionController.EstadoCuenta), "Facturacion"),
+        "parametros-sistema" when User.IsInRole(RolesSistema.Administrador)
+            => RedirectToAction(nameof(ParametrosSistemaController.Index), "ParametrosSistema"),
+        "historial-creditos" or "parametros-sistema" => Forbid(),
+        _ => NotFound()
+    };
 }

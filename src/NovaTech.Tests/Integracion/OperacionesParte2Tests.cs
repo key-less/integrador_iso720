@@ -117,8 +117,14 @@ public class OperacionesParte2Tests : IClassFixture<NovaTechWebFactory>
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
         var facturaId = await VenderAsync(cliente, clienteId, productoId, 4);
         (await ExistenciaAsync(productoId)).Should().Be(6);
-        (await cliente.GetStringAsync($"/Facturacion/Details/{facturaId}")).Should().Contain($"href=\"/Facturacion/NotaCredito/{facturaId}\"");
-        (await cliente.GetAsync($"/Facturacion/NotaCredito/{facturaId}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var facturas = await cliente.GetStringAsync("/Facturacion");
+        facturas.Should().Contain($"href=\"/Facturacion/NotaCredito/{facturaId}\"").And.Contain("Anular factura");
+        var detalle = await cliente.GetStringAsync($"/Facturacion/Details/{facturaId}");
+        detalle.Should().Contain($"href=\"/Facturacion/NotaCredito/{facturaId}\"").And.Contain("Anular factura");
+        var formulario = WebUtility.HtmlDecode(await cliente.GetStringAsync($"/Facturacion/NotaCredito/{facturaId}"));
+        formulario.Should().Contain("Anular factura ·").And.Contain("Confirmar anulación")
+            .And.Contain("nota de crédito").And.NotContain("Cantidades a devolver");
+        (await ExistenciaAsync(productoId)).Should().Be(6, "abrir el formulario no modifica la factura ni el inventario");
 
         var respuesta = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/NotaCredito", NotaTotal(facturaId, "Error"));
 
@@ -129,6 +135,34 @@ public class OperacionesParte2Tests : IClassFixture<NovaTechWebFactory>
         var nota = await cliente.GetStringAsync(respuesta.Headers.Location.OriginalString);
         nota.Should().Contain("E34").And.Contain("Modifica el comprobante");
         (await cliente.GetStringAsync("/Facturacion/NotasCredito")).Should().Contain("Anula la factura");
+    }
+
+    [Fact]
+    public async Task TC49_Supervisor_EligeDevolucionParcialYConservaLaFacturaVigente()
+    {
+        var (clienteId, productoId) = await SembrarAsync("parcial1", 10);
+        var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
+        var facturaId = await VenderAsync(cliente, clienteId, productoId, 4);
+        var detalle = await cliente.GetStringAsync($"/Facturacion/Details/{facturaId}");
+        var enlace = $"/Facturacion/NotaCredito/{facturaId}?esTotal=false";
+        detalle.Should().Contain($"href=\"{enlace}\"").And.Contain("Registrar devolución");
+        var formulario = WebUtility.HtmlDecode(await cliente.GetStringAsync(enlace));
+        formulario.Should().Contain("Devolución parcial ·").And.Contain("Confirmar devolución")
+            .And.Contain("Cantidades a devolver").And.NotContain("Confirmar anulación");
+
+        var linea = await _factory.EnContextoAsync(ctx => ctx.Facturas.Where(f => f.Id == facturaId)
+            .SelectMany(f => f.Venta.Detalles).Select(d => d.Id).SingleAsync());
+        var respuesta = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/NotaCredito", new Dictionary<string, string>
+        {
+            ["FacturaId"] = facturaId.ToString(),
+            ["Motivo"] = "Devolución de una unidad",
+            ["EsTotal"] = "false",
+            ["Lineas[0].DetalleVentaId"] = linea.ToString(),
+            ["Lineas[0].Cantidad"] = "1"
+        });
+        respuesta.Headers.Location!.OriginalString.Should().Contain("/Facturacion/NotaCreditoDetalle/");
+        (await ExistenciaAsync(productoId)).Should().Be(7);
+        (await cliente.GetStringAsync($"/Facturacion/Details/{facturaId}")).Should().Contain($"href=\"{enlace}\"");
     }
 
     [Fact]

@@ -166,11 +166,12 @@ public class ExportadorReportes : IExportadorReportes
         {
             var columna = reporte.Columnas[i];
             var valor = i < fila.Length ? fila[i] : null;
-            var celda = tabla.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(3);
+            var celda = tabla.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2);
             if (fondo is not null) celda = celda.Background(fondo);
             if (negrita) celda = celda.BorderTop(0.5f).BorderColor(Colors.Grey.Darken1);
 
-            var contenido = FormatoReporte.EsNumerica(columna.Tipo) ? celda.AlignRight() : celda;
+            var contenido = celda.Padding(3);
+            if (FormatoReporte.EsNumerica(columna.Tipo)) contenido = contenido.AlignRight();
             var texto = contenido.Text(FormatoReporte.Formatear(valor, columna.Tipo));
             if (negrita) texto.Bold();
         }

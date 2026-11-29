@@ -1,19 +1,24 @@
 @* Representación impresa de un documento: prefactura, factura electrónica o nota de crédito.
    El PDF (ExportadorFactura) dibuja el mismo DocumentoFiscalDto con la misma distribución. *@
 @model DocumentoFiscalDto
+@inject NovaTech.Application.Ecf.IEmisorEcf EmisorEcf
 @{
     var cultura = System.Globalization.CultureInfo.InvariantCulture;
     string Monto(decimal v) => v.ToString("N2", cultura);
 }
 
 <article class="documento-fiscal @(Model.EsPrefactura ? "documento-fiscal--borrador" : null)">
+    @if (!Model.EsPrefactura && EmisorEcf is NovaTech.Application.Ecf.EmisorEcfSimulado)
+    {
+        <div class="alert alert-warning" role="status">Ambiente de simulación: el estado mostrado no confirma recepción por la DGII.</div>
+    }
     @if (Model.EsPrefactura)
     {
         <div class="documento-fiscal__marca" aria-hidden="true">PREFACTURA</div>
     }
 
     <header class="documento-fiscal__encabezado">
-        <div>
+        <div class="documento-fiscal__datos-emisor">
             <div class="documento-fiscal__emisor">@Model.Emisor.RazonSocial</div>
             <div class="fw-semibold">RNC @Model.Emisor.Rnc</div>
             <div>@Model.Emisor.Direccion</div>
@@ -64,21 +69,23 @@
         </section>
     }
 
-    <table class="documento-fiscal__detalle">
-        <thead>
-            <tr><th>Código</th><th>Descripción</th><th class="text-end">Cant.</th><th class="text-end">Precio</th><th class="text-end">Desc.</th><th class="text-end">ITBIS</th><th class="text-end">Importe</th></tr>
-        </thead>
-        <tbody>
-        @foreach (var l in Model.Lineas)
-        {
-            <tr>
-                <td>@l.CodigoSKU</td><td>@l.Descripcion</td><td class="text-end">@l.Cantidad</td>
-                <td class="text-end">@Monto(l.PrecioUnitario)</td><td class="text-end">@Monto(l.Descuento)</td>
-                <td class="text-end">@Monto(l.Itbis)</td><td class="text-end">@Monto(l.Importe)</td>
-            </tr>
-        }
-        </tbody>
-    </table>
+    <div class="documento-fiscal__tabla" role="region" aria-label="Detalle de productos" tabindex="0">
+        <table class="documento-fiscal__detalle">
+            <thead>
+                <tr><th>Código</th><th>Descripción</th><th class="text-end">Cant.</th><th class="text-end">Precio</th><th class="text-end">Desc.</th><th class="text-end">ITBIS</th><th class="text-end">Importe</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var l in Model.Lineas)
+            {
+                <tr>
+                    <td>@l.CodigoSKU</td><td>@l.Descripcion</td><td class="text-end">@l.Cantidad</td>
+                    <td class="text-end">@Monto(l.PrecioUnitario)</td><td class="text-end">@Monto(l.Descuento)</td>
+                    <td class="text-end">@Monto(l.Itbis)</td><td class="text-end">@Monto(l.Importe)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
 
     <footer class="documento-fiscal__pie">
         @* La DGII ubica el código QR en la parte inferior izquierda de la representación impresa. *@
@@ -96,7 +103,10 @@
                     {
                         <dt>Estado DGII</dt><dd>@estado.Texto()</dd>
                     }
-                    <dd class="documento-fiscal__nota">@NovaTech.Application.Ecf.EmisorEcfSimulado.Leyenda: la consulta en la DGII responderá «No encontrado».</dd>
+                    @if (EmisorEcf is NovaTech.Application.Ecf.EmisorEcfSimulado)
+                    {
+                        <dd class="documento-fiscal__nota">@NovaTech.Application.Ecf.EmisorEcfSimulado.Leyenda: la consulta en la DGII responderá «No encontrado».</dd>
+                    }
                 </dl>
             }
             else if (Model.EsPrefactura)
@@ -109,13 +119,13 @@
             }
         </div>
         <dl class="documento-fiscal__totales">
-            <dt>Subtotal gravado</dt><dd>@Monto(Model.SubTotal)</dd>
+            <div><dt>Subtotal gravado</dt><dd>@Monto(Model.SubTotal)</dd></div>
             @if (Model.DescuentoTotal > 0)
             {
-                <dt>Descuentos aplicados</dt><dd>@Monto(Model.DescuentoTotal)</dd>
+                <div><dt>Descuentos aplicados</dt><dd>@Monto(Model.DescuentoTotal)</dd></div>
             }
-            <dt>ITBIS @((Model.TasaItbis * 100m).ToString("0.##", cultura)) %</dt><dd>@Monto(Model.Itbis)</dd>
-            <dt class="documento-fiscal__total">Total RD$</dt><dd class="documento-fiscal__total">@Monto(Model.Total)</dd>
+            <div><dt>ITBIS @((Model.TasaItbis * 100m).ToString("0.##", cultura)) %</dt><dd>@Monto(Model.Itbis)</dd></div>
+            <div class="documento-fiscal__total"><dt>Total RD$</dt><dd>@Monto(Model.Total)</dd></div>
         </dl>
     </footer>
 

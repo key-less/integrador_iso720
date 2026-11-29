@@ -86,6 +86,7 @@ builder.Services.AddScoped<IReporteService, ReporteService>();
 builder.Services.AddScoped<IEstadoCuentaService, EstadoCuentaService>();
 builder.Services.AddScoped<IFormato607Service, Formato607Service>();
 builder.Services.AddScoped<ICuadreCajaService, CuadreCajaService>();
+builder.Services.AddScoped<ParametrosSistemaService>();
 builder.Services.AddScoped<IAuditoriaService, AuditoriaService>();
 builder.Services.AddSingleton<IExportadorReportes, ExportadorReportes>();
 builder.Services.AddScoped<IPasswordHasher, PasswordHasher>();

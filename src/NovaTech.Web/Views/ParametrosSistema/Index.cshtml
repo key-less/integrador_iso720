@@ -1,0 +1,80 @@
+@model ParametrosSistemaDto
+@{
+    ViewData["Title"] = "Parámetros del sistema";
+}
+
+<h2 class="h3 mb-2">Parámetros del sistema</h2>
+<p class="text-muted mb-4">Consulta de la configuración vigente de facturación.</p>
+
+<div class="row g-3 mb-4">
+    <section class="col-md-6" aria-labelledby="datos-emisor">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h3 id="datos-emisor" class="h5">Emisor</h3>
+                <dl class="mb-0">
+                    <dt>Razón social</dt>
+                    <dd>@Model.RazonSocial</dd>
+                    <dt>RNC</dt>
+                    <dd>@Model.Rnc</dd>
+                    <dt>Dirección</dt>
+                    <dd class="mb-0">@Model.Direccion</dd>
+                </dl>
+            </div>
+        </div>
+    </section>
+    <section class="col-md-6" aria-labelledby="reglas-facturacion">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h3 id="reglas-facturacion" class="h5">Facturación</h3>
+                <dl class="mb-0">
+                    <dt>Tasa de ITBIS</dt>
+                    <dd>@((Model.TasaItbis * 100m).ToString("0.##")) %</dd>
+                    <dt>Plazo de crédito predeterminado</dt>
+                    <dd>@Model.DiasCreditoPorDefecto días</dd>
+                    <dt>Umbral para el resumen de consumo (E32)</dt>
+                    <dd class="mb-0">RD$ @Model.UmbralResumenConsumo.ToString("N2")</dd>
+                </dl>
+            </div>
+        </div>
+    </section>
+</div>
+
+<section class="card shadow-sm" aria-labelledby="secuencias-fiscales">
+    <div class="card-body">
+        <h3 id="secuencias-fiscales" class="h5">Secuencias e-NCF</h3>
+        @if (Model.EsSimulacion)
+        {
+            <p class="text-muted">Rangos configurados para el ambiente de simulación.</p>
+        }
+        @if (Model.Secuencias.Count == 0)
+        {
+            <p class="mb-0">No hay secuencias e-NCF configuradas.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col">Tipo</th>
+                            <th scope="col" class="text-end">Siguiente consecutivo</th>
+                            <th scope="col" class="text-end">Último del rango</th>
+                            <th scope="col" class="text-end">Vencimiento</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var secuencia in Model.Secuencias)
+                    {
+                        <tr>
+                            <th scope="row">@secuencia.Clave</th>
+                            <td class="text-end">@secuencia.Siguiente.ToString("D10")</td>
+                            <td class="text-end">@(secuencia.Hasta?.ToString("D10") ?? "—")</td>
+                            <td class="text-end">@(secuencia.Vencimiento?.ToString("dd/MM/yyyy") ?? "—")</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</section>
