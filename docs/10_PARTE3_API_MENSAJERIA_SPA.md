@@ -102,4 +102,30 @@ Archivos de referencia: `clients/novatech-spa/src/{App.tsx,auth/AuthContext.tsx,
 | `127.0.0.1` para puertos y detección del broker | Docker publica loopback IPv4; sondear `localhost` en Windows podía seleccionar IPv6 y omitir pruebas aunque RabbitMQ estuviera arriba. | `docker-compose.yml`, `RabbitMqRealTests`; las pruebas reales corrieron en ambas versiones de .NET. |
 | Venta de contado pagada sin pagos CxC | Evita el falso descuadre de la factura; mantiene separado el cobro bruto de las notas de crédito. | `facturas/cobro.ts` y `cobro.test.ts`; suite SPA. |
 
-La ejecución real del flujo, la descarga del PDF y los límites de comprobación manual están registrados en `docs/evidencias/LEEME_ejecucion.md`. Las cifras vigentes y sus órdenes están en `agentes/hechos.md`.
+La ejecución real del flujo, la descarga del PDF y los límites de comprobación manual están registrados en `docs/evidencias/LEEME_ejecucion.md`.
+
+## Revisión de facturación (2026-11-27)
+
+Alcance confirmado: demostración funcional de facturación electrónica simulada, sin despliegue ni homologación fiscal de producción. El proveedor fiscal registrado sigue siendo `EmisorEcfSimulado`; los estados «Aceptado» no acreditan recepción por la DGII real y la interfaz muestra el aviso de simulación.
+
+### Numeración automática
+
+Ningún formulario pide escribir números. La prefactura recibe `P-AAAA-000001` al guardarse; al emitir, la venta pasa a `V-AAAA-000001` y la factura recibe `F-AAAA-000001`. La nota de crédito usa `NC-AAAA-000001` y el e-NCF simulado usa `E31`, `E32` o `E34` seguido de diez dígitos. Cada prefijo tiene su contador; el año es el de emisión en hora dominicana.
+
+### Cambios de comportamiento
+
+| Cambio | Motivo y efecto | Verificación |
+|---|---|---|
+| Total confirmado en la vista previa | `EmisionService.EmitirAsync` recibe el total que la persona confirmó; si el recálculo al emitir difiere, revierte y pide revisar la prefactura. | TC216 (HTTP) y TC217 (servicio). |
+| Reemisión de un E34 rechazado | `NotaCreditoService.ReemitirAsync` bloquea la fila de la nota, emite un e-NCF nuevo y conserva el comprobante anterior; no repite la devolución de inventario ni el ajuste de la cuenta por cobrar. Queda auditado como `NotaCreditoReemitida`. | TC218. |
+| Clave de operación de otro vendedor | Reutilizar una clave ajena ya no revela el número ni el identificador de la prefactura de otra persona. | TC219. |
+| Anular factura y Registrar devolución | Son acciones separadas desde el listado y el detalle, cada una con su formulario y confirmación. La anulación total conserva la factura original y emite la E34 vinculada. | TC49 (anulación y devolución parcial). |
+| Historial de créditos y Parámetros del sistema | Dejaron de ser páginas «Próximamente»: el historial abre el estado de cuenta del cliente y Parámetros del sistema es una consulta de solo lectura (emisor, ITBIS, días de crédito y rangos e-NCF) para el Administrador. Los enlaces antiguos redirigen con sus permisos. | TC213, TC214 y TC215. |
+| Plantilla del documento fiscal | El total de prefacturas, facturas y notas se muestra en un solo bloque; en móvil la tabla de productos tiene desplazamiento propio. | Revisión en Edge de factura y prefactura Razor, incluida la factura a 390 px (registro del 27/11 en `handoff.md`). |
+
+### Límites
+
+- La edición de parámetros fiscales requiere definir permisos, auditoría y efectos sobre comprobantes futuros; la pantalla actual solo consulta.
+- La SPA emite directamente por `POST /api/ventas`; los flujos de prefactura, devolución y anulación se operan desde la Web Razor.
+- Los rangos e-NCF de demostración (`1..5000`) vencen el 31/12/2027.
+- Las notas E34 sobre facturas de más de 30 días usan la misma fórmula de ITBIS; adaptarla queda fuera del alcance de la demostración.

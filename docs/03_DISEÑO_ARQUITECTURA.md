@@ -101,12 +101,12 @@ Orquesta las operaciones del sistema y aplica las reglas del negocio:
 
 ### 3.4 Capa de Presentación Web (`NovaTech.Web`)
 Atiende al usuario a través de HTTP:
-* **Controladores (`Controllers/`):** `Clientes`, `Productos`, `Categorias`, `Usuarios`, `Account` (login/logout), `Home` (dashboard y páginas de error) y `Staging` (módulos "Próximamente" de las Partes 2 y 3). Validan con `ModelState.IsValid`, llaman a los servicios y devuelven la vista o redirigen con un mensaje en `TempData`.
+* **Controladores (`Controllers/`):** `Clientes`, `Productos`, `Categorias`, `Usuarios`, `Account` (login/logout), `Home` (dashboard y páginas de error) y `Staging` (redirección de los enlaces antiguos a Historial de créditos y Parámetros del sistema). Las acciones de formulario validan con `ModelState.IsValid`, llaman a los servicios y devuelven la vista o redirigen con un mensaje en `TempData`.
 * **Vistas Razor (`Views/`):** archivos `.cshtml` por módulo (Index, Create, Edit, Details).
 * **Layouts y parciales (`Views/Shared/`):**
   * `_Layout.cshtml`: plantilla corporativa con el menú completo de `docs/06` §3.1. La sección Administración solo aparece para el rol `Administrador`.
   * `_LayoutCuenta.cshtml`: plantilla de la pantalla de login.
-  * `_BuscadorListado`, `_Paginador`, `_Notifications`, `_SeccionProximamente` y `_EnlaceProximamente`: componentes reutilizables.
+  * `_BuscadorListado`, `_Paginador` y `_Notifications`: componentes reutilizables.
   * `NotFound.cshtml` y `Error.cshtml`: páginas amigables de 404 y 500 (TC-11).
   * `_ValidationScriptsPartial.cshtml`: validación *unobtrusive* en el cliente (jQuery Validate).
 * **Validación en español (`Validacion/MensajesValidacionEspanol`):** traduce los mensajes del model binding y los de las reglas implícitas (campos numéricos obligatorios, longitudes) para que ningún formulario muestre textos en inglés.

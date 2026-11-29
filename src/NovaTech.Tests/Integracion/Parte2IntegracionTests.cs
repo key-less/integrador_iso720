@@ -148,7 +148,7 @@ public class Parte2IntegracionTests : IClassFixture<NovaTechWebFactory>
     }
 
     [Fact]
-    public async Task Emitir_ConTotalConfirmadoDesactualizado_NoCreaFactura()
+    public async Task TC216_Emitir_ConTotalConfirmadoDesactualizado_NoCreaFactura()
     {
         var cliente = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
         var (clienteId, productoId) = await SembrarAsync("precio1");

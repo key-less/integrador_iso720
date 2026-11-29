@@ -1,4 +1,26 @@
-# Project Handoff — NovaTech (ISO720 Integrador, Parte 2)
+# Project Handoff — NovaTech (ISO720 Integrador)
+
+## Estado actual — 2026-11-29 (cierre de los entregables de la Parte 3)
+
+### Estado actual del proyecto
+
+- Rama `agentes/04-revision-facturacion`. El informe Word, la presentación PowerPoint y ambos generadores están en `docs/entregables/`.
+- La matriz conecta 150 identificadores consecutivos (TC70–TC219) con los métodos de prueba. Los últimos siete identificadores se asignaron a pruebas existentes de la revisión de facturación.
+
+### En qué falló
+
+- Algunas referencias apuntaban a vistas eliminadas o usaban capturas de la SPA para describir la plantilla Razor. Los entregables también agrupaban los resultados de Newman y EF bajo un comando que ejecuta las suites .NET y SPA.
+
+### En qué podemos mejorar
+
+- La tabla de contenido del DOCX se llena al actualizar los campos en Word. La guía de regeneración documenta ese paso para la entrega final.
+
+### Qué hicimos para resolverlo
+
+- Retiramos las vistas y estilos de «Próximamente» sin consumidores. `StagingController` conserva las redirecciones de compatibilidad y verifica los permisos.
+- Corregimos las referencias de arquitectura y de evidencia. Regeneramos el informe y la presentación a partir de sus scripts y verificamos la integridad de los paquetes y el renderizado de las secciones modificadas.
+- Atribuimos Newman y las migraciones a la ejecución del 26/11 registrada en `docs/evidencias/LEEME_ejecucion.md`.
+- Ejecutamos `./scripts/probar-todo.ps1 -ConRabbitMq` con el broker saludable. .NET 8 y .NET 10 aprobaron 817 pruebas cada uno, con cero fallidas y cero omitidas. Pasaron el build y el typecheck de la SPA, Vitest (65/65) y Playwright en Edge (2/2, casos de login y catálogo con la API interceptada).
 
 ## Estado actual — 2026-11-27 (presentación, anulación y módulos)
 
@@ -315,7 +337,7 @@ Stop the app before building again: a running `NovaTech.Web.exe` locks `bin/` an
 
 ### S5: Web and integration tests (plan steps 7-8)
 - TC-11: `Views/Shared/NotFound.cshtml` + `HomeController.Error(404)` through `UseStatusCodePagesWithReExecute`.
-- `GET /Proximamente/{modulo}` (`StagingController`) is driven by the whitelist `Navegacion/ModulosProximamente.cs`. The menu matches `docs/06` §3.1, and the orphan views were deleted.
+- En esta etapa, `GET /Proximamente/{modulo}` (`StagingController`) utilizaba `Navegacion/ModulosProximamente.cs`. La revisión posterior reemplazó las pantallas por redirecciones de compatibilidad y eliminó esos archivos.
 - Paginated, searchable lists (`ConsultaListado`, `ResultadoPaginado<T>`, `Paginacion.PaginarAsync`, partials `_BuscadorListado` and `_Paginador`). Details views for Categorias and Usuarios.
 - `IDashboardService`/`IRolService` replace direct `ApplicationDbContext` use in controllers. `[Display]` on every form field; `EtiquetaObligatoriaTagHelper` adds required asterisks.
 - SRI on CDN assets; `launchSettings.json` (https 7180 / http 5180).

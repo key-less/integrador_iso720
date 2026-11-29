@@ -54,7 +54,7 @@ public class PrefacturaTests
     }
 
     [Fact]
-    public async Task Guardar_ClaveDeOtroVendedor_NoRevelaSuPrefactura()
+    public async Task TC219_Guardar_ClaveDeOtroVendedor_NoRevelaSuPrefactura()
     {
         var e = await EscenarioFacturacion.CrearAsync(RolesSistema.Vendedor);
         var formulario = e.Formulario(e.Empresa, MetodoPago.Efectivo, (e.A, 1));

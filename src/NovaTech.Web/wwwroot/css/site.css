@@ -128,24 +128,7 @@ body {
     margin-left: 0.2rem;
 }
 
-/* Menú: módulos diferidos */
-.badge-proximamente {
-    font-size: 0.6rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    padding: 0.15rem 0.4rem;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    border-radius: 999px;
-    color: rgba(255, 255, 255, 0.6);
-    white-space: nowrap;
-}
-
-.sidebar .enlace-activo {
-    color: #fff !important;
-    font-weight: 600;
-}
-
-/* Estados vacíos: 404 y Próximamente */
+/* Estado vacío: 404 */
 .estado-vacio {
     max-width: 34rem;
     margin-top: 3rem;
@@ -162,11 +145,6 @@ body {
     letter-spacing: -0.04em;
     color: var(--sidebar-bg);
     margin-bottom: 1rem;
-}
-
-.estado-vacio__icono {
-    font-size: 3.5rem;
-    color: var(--primary-color);
 }
 
 /* Fichas de detalle */
