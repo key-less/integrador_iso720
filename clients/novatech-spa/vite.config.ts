@@ -31,6 +31,7 @@ export default defineConfig(({ mode }) => ({
     strictPort: true,
   },
   test: {
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,

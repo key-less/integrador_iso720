@@ -63,14 +63,19 @@ Para la demo completa levante primero la API (`dotnet run --project src/NovaTech
 
 ```powershell
 npm test           # Vitest + Testing Library (jsdom), una pasada
+npm run test:e2e  # Edge real: login, catálogo y ancho móvil; API interceptada, sin credenciales
 npm run test:watch # modo observación
 npm run typecheck  # tsc estricto sobre el código y las pruebas
 npm run build      # typecheck + paquete de producción en dist/
 npm run preview    # sirve dist/ en https://localhost:5173
 ```
 
-Las pruebas **no necesitan la API**: simulan `fetch` con respuestas que siguen el contrato JSON
-(`src/test/apiFalsa.tsx`). Cubren:
+Las pruebas **no necesitan la API**: Vitest simula `fetch` con respuestas que siguen el contrato JSON
+(`src/test/apiFalsa.tsx`). Playwright inicia Vite, usa Edge instalado e intercepta las rutas de la API;
+comprueba el login, el catálogo y que la página móvil no tenga desplazamiento horizontal.
+Para ejecutar todas las suites de .NET y SPA desde la raíz: `./scripts/probar-todo.ps1 -ConRabbitMq`.
+Esta opción inicia RabbitMQ y exige que Web y Worker estén detenidos porque las pruebas recrean colas.
+Cubren:
 
 | Archivo | Qué verifica |
 |---|---|

@@ -534,6 +534,7 @@ input:disabled {
 /* ── Tablas ───────────────────────────────────────────────────────────── */
 
 .tabla-contenedor {
+  position: relative;
   overflow-x: auto;
   border: 1px solid var(--borde);
   border-radius: var(--radio-chico);

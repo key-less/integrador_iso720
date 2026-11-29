@@ -1,2 +1,5 @@
 # Correos simulados (.eml) que genera el Worker durante la demo.
 App_Data/
+
+# Configuracion local del broker y otros secretos de desarrollo.
+appsettings.Development.json

@@ -41,7 +41,7 @@ export function Layout() {
               <NavLink to="/ventas/nueva">
                 Nueva venta
                 {articulos > 0 && (
-                  <span className="navegacion__contador" aria-label={`${articulos} artículos en el carrito`}>
+                  <span className="navegacion__contador" aria-label={`${articulos} ${articulos === 1 ? 'artículo' : 'artículos'} en el carrito`}>
                     {articulos}
                   </span>
                 )}

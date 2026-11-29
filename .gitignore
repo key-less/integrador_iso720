@@ -28,6 +28,9 @@ $RECYCLE.BIN/
 TestResults/
 *.trx
 coverage*.xml
+playwright-report/
+test-results/
+.playwright-cli/
 
 # Secrets and local configuration
 .env
@@ -41,6 +44,12 @@ appsettings.Local.json
 
 # Knowledge graph output (local tooling)
 graphify-out/
+
+# Orquestación local de agentes (no se versiona; ver agentes/GUIA_TAREA_03.md)
+.claude/
+agentes/
+opencode.json
+CLAUDE.md
 
 # Dependencias de los generadores de entregables (npm install en docs/entregables/_generador)
 node_modules/
