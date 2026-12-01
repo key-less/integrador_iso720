@@ -1,5 +1,28 @@
 # Project Handoff — NovaTech (ISO720 Integrador)
 
+## Estado actual — 2026-12-01 (cierre de documentación final)
+
+### Estado actual del proyecto
+
+- `README.md` refleja las tres partes terminadas, la arquitectura real, la tabla de la API, el arranque rápido, los resultados de las pruebas y el equipo.
+- `docs/INSTRUCCIONES_APERTURA.md` tiene la sección 8 «Parte 3: API, mensajería y SPA» (Docker, Worker, SPA, Swagger y Postman), siete proyectos, 828 pruebas y cuatro problemas frecuentes nuevos.
+- Los entregables de la Parte 3 incluyen el alta de clientes y productos por la API y las cifras del 01/12. El informe `.docx` y la presentación `.pptx` se regeneraron desde sus scripts; las diapositivas 3, 4 y 11 se revisaron renderizadas.
+- Nuevos: `docs/entregables/Reparto_Exposicion_Parte3_ISO720.md` y la evidencia `docs/evidencias/110_newman_alta_api.txt`.
+
+### En qué falló
+
+- Reporté «191 avisos de `dotnet format`» corriendo el formateador del SDK 8. Con el SDK 10, el que usa el equipo en Windows, tanto `master` como esta rama pasan `--verify-no-changes` sin avisos. Apliqué el formato antes de comprobarlo y lo revertí: partía las listas de permisos y de números en letras en un elemento por línea.
+
+### En qué podemos mejorar
+
+- Antes de reportar un problema de herramientas, comprobarlo con la misma versión que usa el equipo (aquí, el SDK 10 en un worktree sin `global.json`).
+- El reparto de la Parte 3 sigue la asignación de diapositivas que ya traía la presentación; el equipo puede ajustarlo.
+
+### Qué hicimos para resolverlo
+
+- Verificamos `dotnet format` con el SDK 10 y revertimos el formato. `dotnet list package --vulnerable` y `npm audit` de la SPA no reportan vulnerabilidades.
+- Al abrir el `.docx` hay que aceptar la actualización de campos para llenar la tabla de contenido.
+
 ## Estado actual — 2026-12-01 (alta de clientes y productos por la API)
 
 ### Estado actual del proyecto

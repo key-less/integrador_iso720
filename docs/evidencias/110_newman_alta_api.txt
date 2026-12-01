@@ -1,0 +1,163 @@
+Ejecución Newman — NovaTech API Parte 3 (01/12/2026)
+Web en Development (net8.0) contra SQL Server 2022 en Docker, base desechable.
+Comando: newman run docs/api/NovaTech.postman_collection.json -e docs/api/NovaTech.postman_environment.json --insecure
+
+NovaTech API - Parte 3
+
+❏ 1. Autenticación
+↳ Token administrador
+  POST https://localhost:7180/api/auth/token [200 OK, 1.79kB, 427ms]
+  ✓  200 OK
+  ✓  token Bearer de 30 minutos
+  ✓  permisos del administrador
+
+↳ Token vendedor
+  POST https://localhost:7180/api/auth/token [200 OK, 1.49kB, 185ms]
+  ✓  200 OK
+  ✓  rol Vendedor
+
+↳ Token almacén
+  POST https://localhost:7180/api/auth/token [200 OK, 1.33kB, 302ms]
+  ✓  200 OK
+
+↳ Login con clave incorrecta (401)
+  POST https://localhost:7180/api/auth/token [401 Unauthorized, 957B, 233ms]
+  ✓  401 ProblemDetails
+
+↳ Login sin datos (400)
+  POST https://localhost:7180/api/auth/token [400 Bad Request, 1.12kB, 9ms]
+  ✓  400 con errores en español
+
+❏ 2. Catálogo
+↳ Listar productos
+  GET https://localhost:7180/api/productos?pagina=1&tamanoPagina=5 [200 OK, 1.87kB, 114ms]
+  ✓  200 paginado
+  ✓  sin costo interno
+  ✓  hay productos
+
+↳ Producto por id
+  GET https://localhost:7180/api/productos/6 [200 OK, 931B, 24ms]
+  ✓  200 con id y stock
+
+↳ Listar clientes
+  GET https://localhost:7180/api/clientes?pagina=1&tamanoPagina=5 [200 OK, 2.78kB, 61ms]
+  ✓  200 paginado
+  ✓  hay clientes
+
+↳ Cliente por id
+  GET https://localhost:7180/api/clientes/9 [200 OK, 1.06kB, 20ms]
+  ✓  200 con crédito disponible
+
+↳ Crear cliente (201)
+  POST https://localhost:7180/api/clientes [201 Created, 1.08kB, 51ms]
+  ✓  201 Created con Location
+  ✓  crédito disponible = límite
+
+↳ Crear cliente duplicado (409)
+  POST https://localhost:7180/api/clientes [409 Conflict, 1kB, 8ms]
+  ✓  409 Duplicado
+
+↳ Crear producto (201)
+  POST https://localhost:7180/api/productos [201 Created, 921B, 38ms]
+  ✓  201 Created con Location
+  ✓  sin costo y con stock 0
+
+↳ Crear producto rol vendedor (403)
+  POST https://localhost:7180/api/productos [403 Forbidden, 964B, 11ms]
+  ✓  403 por permiso
+
+❏ 3. Ventas
+↳ Venta válida (201)
+  POST https://localhost:7180/api/ventas [201 Created, 998B, 356ms]
+  ✓  201 Created con Location
+  ✓  respuesta completa
+
+↳ Reintento misma clave (200)
+  POST https://localhost:7180/api/ventas [200 OK, 949B, 18ms]
+  ✓  200 idempotente
+
+↳ Clave ajena (409)
+  POST https://localhost:7180/api/ventas [409 Conflict, 1.07kB, 55ms]
+  ✓  409 sin revelar la venta ajena
+
+↳ Sin stock (422)
+  POST https://localhost:7180/api/ventas [422 Unprocessable Entity, 1.07kB, 25ms]
+  ✓  422 StockInsuficiente
+
+↳ Solicitud incompleta (400)
+  POST https://localhost:7180/api/ventas [400 Bad Request, 1.22kB, 4ms]
+  ✓  400 con errores
+
+↳ Cliente inexistente (422)
+  POST https://localhost:7180/api/ventas [422 Unprocessable Entity, 1.02kB, 8ms]
+  ✓  422 ClienteNoDisponible
+
+↳ Sin token (401)
+  POST https://localhost:7180/api/ventas [401 Unauthorized, 1.07kB, 6ms]
+  ✓  401 JSON sin redirección
+
+↳ Rol almacén (403)
+  POST https://localhost:7180/api/ventas [403 Forbidden, 961B, 4ms]
+  ✓  403 por permiso
+
+❏ 4. Facturas
+↳ Factura por id (200)
+  GET https://localhost:7180/api/facturas/44 [200 OK, 1.61kB, 77ms]
+  ✓  200 con detalle y comprobante
+
+↳ Factura ajena para vendedor (404)
+  GET https://localhost:7180/api/facturas/44 [404 Not Found, 989B, 8ms]
+  ✓  404 sin revelar que existe
+
+↳ PDF de factura (200)
+  GET https://localhost:7180/api/facturas/44/pdf [200 OK, 49.57kB, 358ms]
+  ✓  200 application/pdf
+
+↳ PDF de factura ajena (404)
+  GET https://localhost:7180/api/facturas/44/pdf [404 Not Found, 993B, 7ms]
+  ✓  404 ProblemDetails
+
+↳ Factura inexistente (404)
+  GET https://localhost:7180/api/facturas/999999 [404 Not Found, 997B, 6ms]
+  ✓  404 ProblemDetails
+
+❏ 5. Documentación y seguridad
+↳ Swagger JSON
+  GET https://localhost:7180/swagger/v1/swagger.json [200 OK, 61.49kB, 161ms]
+  ✓  OpenAPI 3 con endpoints
+
+↳ CORS preflight permitido
+  OPTIONS https://localhost:7180/api/productos [204 No Content, 786B, 4ms]
+  ✓  204 con cabeceras CORS
+
+↳ CORS origen ajeno
+  OPTIONS https://localhost:7180/api/productos [204 No Content, 606B, 2ms]
+  ✓  sin Access-Control-Allow-Origin
+
+↳ Ruta inexistente (404 JSON)
+  GET https://localhost:7180/api/no-existe [404 Not Found, 996B, 3ms]
+  ✓  404 ProblemDetails, no HTML
+
+↳ HTTP sin TLS (400)
+  GET http://localhost:5180/api/productos [400 Bad Request, 1.03kB, 3ms]
+  ✓  400 sin redirección
+
+┌─────────────────────────┬───────────────────┬───────────────────┐
+│                         │          executed │            failed │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│              iterations │                 1 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│                requests │                31 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│            test-scripts │                31 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│      prerequest-scripts │                 3 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│              assertions │                40 │                 0 │
+├─────────────────────────┴───────────────────┴───────────────────┤
+│ total run duration: 3s                                          │
+├─────────────────────────────────────────────────────────────────┤
+│ total data received: 122.74kB (approx)                          │
+├─────────────────────────────────────────────────────────────────┤
+│ average response time: 83ms [min: 2ms, max: 427ms, s.d.: 121ms] │
+└─────────────────────────────────────────────────────────────────┘

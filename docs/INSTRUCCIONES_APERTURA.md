@@ -92,16 +92,20 @@ arranque tarda unos segundos más.
 > Importante: abre el **archivo `NovaTech.sln`**, no la carpeta. Si abres la carpeta,
 > Visual Studio la trata como "carpeta abierta" y no te deja ejecutar el proyecto.
 
-En el **Explorador de soluciones** debes ver cinco proyectos:
+En el **Explorador de soluciones** debes ver siete proyectos:
 
 ```text
 NovaTech.sln
 ├── NovaTech.Domain           (entidades del dominio)
 ├── NovaTech.Infrastructure   (EF Core, migraciones)
 ├── NovaTech.Application      (servicios y reglas de negocio)
-├── NovaTech.Web              (MVC: controladores y vistas)  ← proyecto de arranque
-└── NovaTech.Tests            (425 pruebas automatizadas)
+├── NovaTech.Mensajeria       (eventos y publicador RabbitMQ, Parte 3)
+├── NovaTech.Web              (MVC y API REST)  ← proyecto de arranque
+├── NovaTech.Worker           (consumidor de RabbitMQ, Parte 3)
+└── NovaTech.Tests            (828 pruebas automatizadas)
 ```
+
+La SPA de React (`clients/novatech-spa`) no forma parte de la solución: se abre y ejecuta con npm (sección 8).
 
 ### Proyecto de arranque
 
@@ -193,17 +197,80 @@ Todos usan la contraseña de `DatosDemo:PasswordUsuarios` (la misma del administ
 
 ---
 
-## 8. Ejecuta las pruebas (opcional, para la defensa)
+## 8. Parte 3: API, mensajería y SPA
+
+La aplicación web (secciones 5 y 6) funciona sola. Esta sección es para demostrar la Parte 3. Instala además:
+
+| Componente | Para qué sirve | Cómo instalarlo |
+| :--- | :--- | :--- |
+| **Docker Desktop** | Levantar RabbitMQ | [docker.com/products/docker-desktop](https://www.docker.com/products/docker-desktop/) |
+| **Node.js 22 LTS** (incluye npm) | Ejecutar la SPA | `winget install OpenJS.NodeJS.LTS` |
+| **Newman** (opcional) | Correr la colección Postman desde la consola | `npm install -g newman` |
+
+### API REST y Swagger
+
+La API vive dentro de `NovaTech.Web`: no hay que arrancar nada más. Con la aplicación corriendo, abre
+`https://localhost:7180/swagger`, pide un token con `POST /api/auth/token` (usuario y contraseña de la sección 7),
+pulsa **Authorize** y pega el token. Desde ahí puedes probar todos los endpoints, incluido el alta de clientes y
+productos (`POST /api/clientes`, `POST /api/productos`).
+
+La API solo responde por **HTTPS**: una llamada por `http://localhost:5180/api/...` devuelve 400 a propósito,
+para que el token no viaje en claro.
+
+### RabbitMQ y el Worker
+
+```powershell
+docker compose up -d                                         # RabbitMQ; consola en http://localhost:15672 (novatech / novatech)
+dotnet run --project src\NovaTech.Worker --framework net8.0   # en otra terminal; deja la Web corriendo
+```
+
+Cada venta o cobro deja un evento en el outbox, la Web lo publica en RabbitMQ y el Worker lo consume: registra la
+auditoría, actualiza el resumen diario y escribe un correo simulado (`.eml`) en `src\NovaTech.Worker\App_Data\correos`.
+Para demostrar reintentos, DLQ y duplicados, sigue `src/NovaTech.Worker/README.md`. Para apagar RabbitMQ:
+`docker compose down`.
+
+> Si RabbitMQ no está corriendo, la Web sigue funcionando: los eventos esperan en el outbox y se publican cuando el
+> broker vuelve.
+
+### SPA (cliente React)
+
+```powershell
+cd clients\novatech-spa
+npm install
+npm run dev          # https://localhost:5173
+```
+
+Con la Web corriendo, abre `https://localhost:5173` e inicia sesión con un usuario de la sección 7. La primera vez
+el navegador avisa del certificado: entra en *Configuración avanzada → Continuar a localhost*, y haz lo mismo una
+vez con `https://localhost:7180/swagger`. Los detalles están en `clients/novatech-spa/README.md`.
+
+### Colección Postman
+
+Importa `docs\api\NovaTech.postman_collection.json` y `docs\api\NovaTech.postman_environment.json` en Postman, o
+córrela entera con `newman run docs\api\NovaTech.postman_collection.json -e docs\api\NovaTech.postman_environment.json --insecure`.
+El script `scripts\demo-flujo-integral.ps1` hace lo mismo leyendo la contraseña desde tus user-secrets.
+
+---
+
+## 9. Ejecuta las pruebas (opcional, para la defensa)
 
 ```powershell
 dotnet test --framework net8.0
 ```
 
-Deben pasar **425 de 425**. Dentro de Visual Studio: menú **Prueba** → **Explorador de pruebas** → **Ejecutar todas**.
+Deben pasar **828**. Sin RabbitMQ corriendo, ocho pruebas de mensajería real aparecen como **omitidas**; con
+`docker compose up -d` pasan todas. Dentro de Visual Studio: menú **Prueba** → **Explorador de pruebas** →
+**Ejecutar todas**.
+
+Para correr todo lo de la defensa (.NET 8, .NET 10 si lo tienes, y las pruebas de la SPA) con RabbitMQ real:
+
+```powershell
+./scripts/probar-todo.ps1 -ConRabbitMq
+```
 
 ---
 
-## 9. Problemas frecuentes
+## 10. Problemas frecuentes
 
 | Síntoma | Causa | Solución |
 | :--- | :--- | :--- |
@@ -212,15 +279,19 @@ Deben pasar **425 de 425**. Dentro de Visual Studio: menú **Prueba** → **Expl
 | `NETSDK1045: La versión actual del SDK no admite net10.0` | Tu Visual Studio es 2022 y estás forzando net10.0 | Usa `--framework net8.0`, o quita net10.0 del desplegable |
 | `No se puede abrir la conexión con SQL Server` | LocalDB no está corriendo | `sqllocaldb start MSSQLLocalDB` |
 | El navegador dice *La conexión no es privada* | No confiaste en el certificado de desarrollo | `dotnet dev-certs https --trust` y acepta |
-| Login rechaza la contraseña correcta | El administrador se creó antes con otra clave | Sigue *Para reiniciar la contraseña* en la sección 7 |
+| Login rechaza la contraseña correcta | El administrador se creó antes con otra clave | Sigue *Para reiniciar la base de datos* en la sección 7 |
 | `Usuario administrador inicial no creado` en la consola | Faltan `Seed:AdminEmail` o `Seed:AdminPassword` | Revisa `appsettings.Development.json` y que el entorno sea `Development` |
 | `A project with an Output Type of Class Library cannot be started directly` | Otro proyecto quedó como proyecto de inicio | Paso 5, *Proyecto de arranque* |
 | `NovaTech.Tests (unloaded)` en el Explorador de soluciones | Se descargó en esa máquina | Clic derecho → **Recargar proyecto** |
 | Error 403 al entrar a **Usuarios** | Entraste con un usuario que no es Administrador | Sal y entra con `admin@novatech.com` |
+| `docker compose` dice que no encuentra el daemon | Docker Desktop no está abierto | Abre Docker Desktop y espera a que diga *Engine running* |
+| El Worker no recibe eventos | RabbitMQ apagado, o la Web corre fuera de Desarrollo | `docker compose up -d`; `Mensajeria:Habilitada` solo está en `true` en `appsettings.Development.json` |
+| La SPA dice *No se pudo conectar con la API* | La Web no corre o el navegador no aceptó su certificado | Arranca la Web y abre una vez `https://localhost:7180/swagger` para aceptar el certificado |
+| `npm run dev` falla con *Port 5173 is in use* | Otra instancia de la SPA sigue abierta | Ciérrala: CORS solo permite exactamente el puerto 5173 |
 
 ---
 
-## 10. Resumen rápido
+## 11. Resumen rápido
 
 ```powershell
 git clone <URL-DEL-REPOSITORIO> ISO720_Integrador

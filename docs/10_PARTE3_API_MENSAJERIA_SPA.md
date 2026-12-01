@@ -33,7 +33,7 @@ Los controladores y rutas son:
 - Se usa un esquema JWT separado de la autenticación por cookie del sitio MVC. Las políticas se validan en el servidor; los permisos que muestra la SPA no sustituyen autorización.
 - El middleware de `ConfiguracionApi` responde JSON ante errores y rechaza HTTP sin redirigir al login. El middleware posterior de API sustituye el fallback MVC para que una ruta inexistente dé `404`, un método no permitido dé `405` y un tipo de contenido no soportado dé `415`, todos con `ProblemDetails`.
 - Cualquier preflight `OPTIONS` de `/api` obtiene `204` y no requiere token. `DocumentacionApiTests` verifica origen permitido/ajeno, métodos y formato de error.
-- **Límite:** la API de la Parte 3 consulta clientes/productos y registra ventas; no reemplaza los CRUD administrativos MVC. Las facturas se consultan por ID, no mediante un listado paginado en esta API.
+- **Límite:** la API consulta y registra clientes y productos (el alta usa los mismos servicios que los formularios MVC) y registra ventas; editar, desactivar y administrar sigue en la aplicación MVC. Las facturas se consultan por ID, no mediante un listado paginado en esta API.
 - **Límite:** la emisión depende de que el rango fiscal esté disponible y de que la firma del e-CF esté configurada. La API devuelve `503 SecuenciaAgotada` o `500 ErrorEmision`; no convierte esos fallos en una venta exitosa.
 
 Archivos de referencia: `src/NovaTech.Web/Api/Controllers/{AuthApiController,ClientesApiController,ProductosApiController,VentasApiController,FacturasApiController}.cs`, `ConfiguracionApi.cs`, `MapeoErroresApi.cs`, `ProblemasApi.cs`, `DocumentacionApi.cs`, `Security/JwtEmisorTokens.cs` y `Security/JwtEventosValidacion.cs`.
