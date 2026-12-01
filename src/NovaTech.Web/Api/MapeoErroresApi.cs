@@ -30,4 +30,14 @@ public static class MapeoErroresApi
         // Un rechazo sin motivo es un descuido del servicio: se trata como regla de negocio para no responder 200.
         _ => StatusCodes.Status422UnprocessableEntity
     };
+
+    /// <summary>Alta de clientes y productos: 400 datos mal formados, 409 ya existe, 422 regla de negocio.</summary>
+    public static int CodigoHttp(MotivoRechazoCreacion motivo) => motivo switch
+    {
+        MotivoRechazoCreacion.Validacion => StatusCodes.Status400BadRequest,
+        MotivoRechazoCreacion.Duplicado => StatusCodes.Status409Conflict,
+        MotivoRechazoCreacion.CategoriaNoDisponible => StatusCodes.Status422UnprocessableEntity,
+        MotivoRechazoCreacion.PrecioMenorQueCosto => StatusCodes.Status422UnprocessableEntity,
+        _ => StatusCodes.Status422UnprocessableEntity
+    };
 }

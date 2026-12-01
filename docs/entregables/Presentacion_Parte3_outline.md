@@ -23,12 +23,13 @@
 
 ## Diapositiva 3 — API REST con JWT
 
-- OpenAPI documenta ocho operaciones para token, clientes, productos, ventas y facturas.
+- OpenAPI documenta diez operaciones para token, clientes, productos, ventas y facturas.
 - `POST /api/auth/token` entrega JWT Bearer con vigencia predeterminada de 30 minutos.
 - `POST /api/ventas` valida permisos de venta y facturación; `claveOperacion` hace idempotente el reintento.
+- `POST /api/clientes` y `POST /api/productos` registran clientes y productos con las mismas reglas que los formularios (permisos `Clientes.Crear` y `Productos.Crear`; 409 si el documento, email o SKU ya existe).
 - Errores de API conservan `ProblemDetails` y códigos HTTP coherentes con las reglas de negocio.
 
-**Nota del orador:** Mostrar Swagger y distinguir una solicitud mal formada, una regla de negocio rechazada y un reintento idempotente. Fuentes: `docs/api/openapi.json`, `JwtEmisorTokens.cs`, `VentasApiController.cs`.
+**Nota del orador:** Mostrar Swagger y distinguir una solicitud mal formada, una regla de negocio rechazada y un reintento idempotente. Fuentes: `docs/api/openapi.json`, `JwtEmisorTokens.cs`, `VentasApiController.cs`, `ClientesApiController.cs`, `ProductosApiController.cs`.
 
 ## Diapositiva 4 — Outbox y entrega al menos una vez
 
@@ -68,10 +69,10 @@
 
 ## Diapositiva 8 — Evidencia y cierre
 
-- Las suites completas registraron 810 aprobadas y cero omitidas/fallidas en net8.0 y net10.0 con RabbitMQ real.
-- La matriz enumera 143 IDs TC70–TC212; ocho dependen del broker real.
-- Newman ejecutó 27 solicitudes y 34 aserciones, sin fallas.
-- La SPA pasó 65 pruebas; Edge descargó un PDF cuya firma `%PDF` se verificó.
-- La exploración manual humana y el render final `.pptx`/`.docx` están marcados NO EJECUTADO.
+- Las suites completas registraron 828 aprobadas y cero omitidas/fallidas en net8.0 y net10.0 con RabbitMQ real (01/12/2026).
+- La matriz enumera 157 IDs TC70–TC226; ocho dependen del broker real.
+- Newman ejecutó 31 solicitudes y 40 aserciones, sin fallas.
+- La SPA pasó 65 pruebas Vitest y 2 de Playwright; Edge descargó un PDF cuya firma `%PDF` se verificó.
+- El informe `.docx` y la presentación `.pptx` se generan con `docs/entregables/_generador/`. La exploración manual por una persona sigue marcada NO EJECUTADA.
 
-**Nota del orador:** Cerrar mostrando `docs/evidencias/LEEME_ejecucion.md` y la matriz. No afirmar que hubo una exposición manual ni que se entregó el PowerPoint final. Fuente numérica: `agentes/hechos.md`.
+**Nota del orador:** Cerrar mostrando `docs/evidencias/LEEME_ejecucion.md` y la matriz. No afirmar que hubo una exploración manual por una persona. Fuentes numéricas: `docs/11_MATRIZ_PRUEBAS_PARTE3.md` y `docs/evidencias/110_newman_alta_api.txt`.

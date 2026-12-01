@@ -75,6 +75,30 @@ public static class MapeosApi
         }).ToList()
     };
 
+    /// <summary>Convierte la solicitud ya validada en el modelo del formulario MVC: la API y la pantalla comparten reglas.</summary>
+    public static ClienteCreateViewModel ACliente(SolicitudCliente s) => new()
+    {
+        TipoDocumento = s.TipoDocumento,
+        NumeroDocumento = s.NumeroDocumento!.Trim(),
+        NombreCompleto = s.Nombre!.Trim(),
+        RazonSocial = string.IsNullOrWhiteSpace(s.RazonSocial) ? null : s.RazonSocial.Trim(),
+        Email = s.Email!.Trim(),
+        Telefono = s.Telefono!.Trim(),
+        Direccion = string.IsNullOrWhiteSpace(s.Direccion) ? null : s.Direccion.Trim(),
+        LimiteCredito = s.LimiteCredito
+    };
+
+    public static ProductoCreateViewModel AProducto(SolicitudProducto s) => new()
+    {
+        CategoriaId = s.CategoriaId ?? 0,
+        CodigoSKU = s.Sku!.Trim(),
+        Nombre = s.Nombre!.Trim(),
+        Descripcion = string.IsNullOrWhiteSpace(s.Descripcion) ? null : s.Descripcion.Trim(),
+        PrecioUnitario = s.Precio ?? 0m,
+        CostoUnitario = s.Costo ?? 0m,
+        StockMinimo = s.StockMinimo ?? 5
+    };
+
     public static FacturaApi AFactura(FacturaDetalleDto f, int clienteId)
     {
         var d = f.Documento;

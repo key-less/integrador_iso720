@@ -72,30 +72,36 @@ public class ClienteService : IClienteService
 
     public async Task<(bool Success, string Message)> CreateAsync(ClienteCreateViewModel model)
     {
+        var resultado = await CrearAsync(model);
+        return (resultado.Exito, resultado.Mensaje);
+    }
+
+    public async Task<ResultadoCreacion> CrearAsync(ClienteCreateViewModel model)
+    {
         if (model.TipoDocumento is not { } tipoDocumento)
         {
-            return (false, TipoDocumentoObligatorio);
+            return ResultadoCreacion.Rechazado(MotivoRechazoCreacion.Validacion, TipoDocumentoObligatorio);
         }
 
         var errorDocumento = DocumentoIdentidadValidator.Validar(tipoDocumento, model.NumeroDocumento);
         if (errorDocumento is not null)
         {
-            return (false, errorDocumento);
+            return ResultadoCreacion.Rechazado(MotivoRechazoCreacion.Validacion, errorDocumento);
         }
 
         if (model.LimiteCredito < 0)
         {
-            return (false, MensajesNegocio.LimiteCreditoNegativo);
+            return ResultadoCreacion.Rechazado(MotivoRechazoCreacion.Validacion, MensajesNegocio.LimiteCreditoNegativo);
         }
 
         if (await TodosLosClientes.AnyAsync(c => c.NumeroDocumento == model.NumeroDocumento))
         {
-            return (false, MensajesNegocio.DocumentoDuplicado);
+            return ResultadoCreacion.Rechazado(MotivoRechazoCreacion.Duplicado, MensajesNegocio.DocumentoDuplicado);
         }
 
         if (await TodosLosClientes.AnyAsync(c => c.Email == model.Email))
         {
-            return (false, "Ya existe un cliente con este email.");
+            return ResultadoCreacion.Rechazado(MotivoRechazoCreacion.Duplicado, "Ya existe un cliente con este email.");
         }
 
         var cliente = new Cliente
@@ -116,7 +122,7 @@ public class ClienteService : IClienteService
         _context.Clientes.Add(cliente);
         await _context.SaveChangesAsync();
 
-        return (true, "Cliente creado exitosamente.");
+        return ResultadoCreacion.Creado(cliente.Id, "Cliente creado exitosamente.");
     }
 
     public async Task<(bool Success, string Message)> UpdateAsync(int id, ClienteEditViewModel model)

@@ -332,15 +332,15 @@ function conclusiones() {
   const bullet = (t) => new Paragraph({ spacing: { after: 80, line: 276 }, numbering: { reference: 'bul', level: 0 }, children: inline(t, { size: 22 }) });
   return [
     h(HeadingLevel.HEADING_1, 'Resultados y verificación', true),
-    body('Pruebas automatizadas ejecutadas el 29/11/2026 con `scripts/probar-todo.ps1 -ConRabbitMq`.'),
+    body('Pruebas automatizadas ejecutadas el 01/12/2026, equivalentes a `scripts/probar-todo.ps1 -ConRabbitMq`, con RabbitMQ real en Docker.'),
     ...[
-      '**Pruebas .NET:** 817 aprobadas, 0 omitidas y 0 fallidas en net8.0 y otras 817 en net10.0, con RabbitMQ real; ocho casos dependen del broker.',
-      '**Matriz de la Parte 3:** 150 identificadores consecutivos, TC70–TC219, cada uno asociado al método de prueba del mismo ID (`docs/11_MATRIZ_PRUEBAS_PARTE3.md`).',
-      '**SPA:** compilación y verificación de tipos correctas; Vitest 65/65 en 5 archivos; Playwright en Edge 2/2 (login y catálogo en escritorio y móvil).',
+      '**Pruebas .NET:** 828 aprobadas, 0 omitidas y 0 fallidas en net8.0 y otras 828 en net10.0, con RabbitMQ real; ocho casos dependen del broker.',
+      '**Matriz de la Parte 3:** 157 identificadores consecutivos, TC70–TC226, cada uno asociado al método de prueba del mismo ID (`docs/11_MATRIZ_PRUEBAS_PARTE3.md`).',
+      '**SPA:** compilación y verificación de tipos correctas; Vitest 65/65 en 5 archivos; Playwright 2/2 (login y catálogo en escritorio y móvil). La corrida del 29/11 usó Edge y la del 01/12, Chromium.',
+      '**Contrato HTTP:** Newman ejecutó 31 solicitudes y 40 aserciones, sin fallas (autenticación, catálogo, alta de clientes y productos, venta, reintento idempotente, factura, PDF, CORS y errores). Salida en `docs/evidencias/110_newman_alta_api.txt`.',
     ].map(bullet),
     body('La ejecución del 26/11/2026 quedó registrada en `docs/evidencias/LEEME_ejecucion.md`.'),
     ...[
-      '**Contrato HTTP:** Newman ejecutó 27 solicitudes y 34 aserciones, sin fallas (autenticación, catálogo, venta, reintento idempotente, factura, PDF, CORS y errores).',
       '**Base de datos:** se aplicaron las migraciones V30_Parte3, V31_PagoRegistrado y V32_EmisorFactura en `NovaTechDb`. La comprobación de EF no detectó cambios pendientes del modelo.',
     ].map(bullet),
     h(HeadingLevel.HEADING_2, 'Límites declarados'),

@@ -1,5 +1,53 @@
 # Project Handoff — NovaTech (ISO720 Integrador)
 
+## Estado actual — 2026-12-01 (cierre de documentación final)
+
+### Estado actual del proyecto
+
+- `README.md` refleja las tres partes terminadas, la arquitectura real, la tabla de la API, el arranque rápido, los resultados de las pruebas y el equipo.
+- `docs/INSTRUCCIONES_APERTURA.md` tiene la sección 8 «Parte 3: API, mensajería y SPA» (Docker, Worker, SPA, Swagger y Postman), siete proyectos, 828 pruebas y cuatro problemas frecuentes nuevos.
+- Los entregables de la Parte 3 incluyen el alta de clientes y productos por la API y las cifras del 01/12. El informe `.docx` y la presentación `.pptx` se regeneraron desde sus scripts; las diapositivas 3, 4 y 11 se revisaron renderizadas.
+- Nuevos: `docs/entregables/Reparto_Exposicion_Parte3_ISO720.md` y la evidencia `docs/evidencias/110_newman_alta_api.txt`.
+
+### En qué falló
+
+- Reporté «191 avisos de `dotnet format`» corriendo el formateador del SDK 8. Con el SDK 10, el que usa el equipo en Windows, tanto `master` como esta rama pasan `--verify-no-changes` sin avisos. Apliqué el formato antes de comprobarlo y lo revertí: partía las listas de permisos y de números en letras en un elemento por línea.
+
+### En qué podemos mejorar
+
+- Antes de reportar un problema de herramientas, comprobarlo con la misma versión que usa el equipo (aquí, el SDK 10 en un worktree sin `global.json`).
+- El reparto de la Parte 3 sigue la asignación de diapositivas que ya traía la presentación; el equipo puede ajustarlo.
+
+### Qué hicimos para resolverlo
+
+- Verificamos `dotnet format` con el SDK 10 y revertimos el formato. `dotnet list package --vulnerable` y `npm audit` de la SPA no reportan vulnerabilidades.
+- Al abrir el `.docx` hay que aceptar la actualización de campos para llenar la tabla de contenido.
+
+## Estado actual — 2026-12-01 (alta de clientes y productos por la API)
+
+### Estado actual del proyecto
+
+- Rama `claude/lucid-franklin-7f220q`. La API REST incluye `POST /api/clientes` y `POST /api/productos`. Ambos usan la misma lógica que los formularios MVC: `IClienteService.CrearAsync` e `IProductoService.CrearAsync` devuelven `ResultadoCreacion` con el id creado y el motivo del rechazo.
+- Códigos de respuesta: 201 con `Location`, 400 datos inválidos, 403 sin permiso, 409 `Duplicado` (documento, email o SKU) y 422 `CategoriaNoDisponible` o `PrecioMenorQueCosto`.
+- Pruebas TC220–TC226 en `src/NovaTech.Tests/Api/AltaCatalogoApiTests.cs`. Se actualizaron la matriz (`docs/11_MATRIZ_PRUEBAS_PARTE3.md`), `docs/api/openapi.json`, la colección Postman y `docs/10_PARTE3_API_MENSAJERIA_SPA.md`.
+
+### En qué falló
+
+- Antes de este cambio, `ProductoService.CreateAsync` no comprobaba la categoría: un id inexistente terminaba en un error 500 por clave foránea. Ahora responde «La categoría no existe o está inactiva», también en el formulario MVC.
+- En dos datos de prueba supuse mal: la cédula `00000000000` sí pasa el dígito verificador, y `SaveChanges` fuerza `IsActive = true` en las altas, así que una categoría inactiva se debe desactivar en un segundo paso.
+
+### En qué podemos mejorar
+
+- La fábrica de pruebas (`NovaTechWebFactory`) crea el `DbContext` sin `IUsuarioActual`. Por eso las pruebas de integración no verifican `CreatedBy`; la auditoría solo se cubre con la prueba unitaria de `SeguridadYReportesTests`.
+- La colección Postman usa `categoriaId = 1`, que es la primera categoría semilla de una base nueva. La API no tiene `GET /api/categorias`.
+- La SPA todavía no tiene pantallas de alta: consumir estos endpoints es el siguiente paso si se quiere.
+
+### Qué hicimos para resolverlo
+
+- Contratos públicos propios (`SolicitudCliente`, `SolicitudProducto`), separados de los ViewModels, con validación de documento y de enum desconocido. El mapeo motivo → HTTP vive en `MapeoErroresApi`.
+- Un alta simultánea que choca con el índice único (`DbUpdateException`) responde 409 en lugar de 500.
+- Verificación completa en la sesión remota (Linux), equivalente a `./scripts/probar-todo.ps1 -ConRabbitMq`: RabbitMQ real con `docker compose`; suite .NET **828/828 en net8.0 y 828/828 en net10.0**, 0 omitidas; SPA con build y typecheck OK, Vitest 65/65 y Playwright 2/2 en Chromium (Edge no existe en Linux; se usó un config temporal con `channel` en blanco). Newman contra la Web con SQL Server 2022 en Docker (base desechable): **31 solicitudes, 40 aserciones, 0 fallidas**. net10.0 se corrió desde un worktree temporal sin `global.json`, igual que en la corrida de Windows.
+
 ## Estado actual — 2026-11-29 (cierre de los entregables de la Parte 3)
 
 ### Estado actual del proyecto

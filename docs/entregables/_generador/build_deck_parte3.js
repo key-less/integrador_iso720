@@ -80,8 +80,8 @@ s = pres.addSlide(); s.background = { color: C.white };
 title(s, 'API REST con JWT');
 const rutas = [
   ['POST /api/auth/token', 'Token Bearer HS256, 30 min'],
-  ['GET /api/clientes[/{id}]', 'Clientes y crédito disponible'],
-  ['GET /api/productos[/{id}]', 'Catálogo, existencia y filtros'],
+  ['GET|POST /api/clientes', 'Consultar (con crédito) y registrar clientes'],
+  ['GET|POST /api/productos', 'Consultar catálogo y registrar productos'],
   ['POST /api/ventas', 'Venta + factura en una transacción'],
   ['GET /api/facturas/{id}[/pdf]', 'Detalle y descarga del PDF'],
 ].map((r) => [cell(r[0], { bold: true, fontFace: 'Consolas' }), cell(r[1])]);
@@ -90,12 +90,12 @@ s.addTable([[hdr('Ruta'), hdr('Responsabilidad')], ...rutas], {
   border: { type: 'solid', color: C.line, pt: 0.75 }, valign: 'middle',
 });
 bullets(s, [
-  ['Autorización:', 'POST /api/ventas exige Ventas.Crear y Facturacion.Emitir; el token se revalida contra la base (usuario activo, rol vigente).'],
+  ['Autorización:', 'cada ruta exige su permiso (Ventas.Crear y Facturacion.Emitir, Clientes.Crear, Productos.Crear); el token se revalida contra la base.'],
   ['Idempotencia:', 'la misma claveOperacion devuelve 200 con la factura ya creada en vez de duplicarla (la primera vez, 201).'],
   ['Documentada:', 'OpenAPI en docs/api/openapi.json y Swagger en /swagger.'],
 ], 6.1, 1.2, 3.5, 3.8, 12);
 who(s, 'Presenta: Saul Enrique (Back-End)');
-s.addNotes('Presenta: Saul. El esquema JWT es independiente de la cookie del sitio MVC. El límite de solicitudes protege el endpoint de token. La API no reemplaza los CRUD administrativos: consulta catálogo y registra ventas.');
+s.addNotes('Presenta: Saul. El esquema JWT es independiente de la cookie del sitio MVC. El límite de solicitudes protege el endpoint de token. La API consulta el catálogo, registra clientes, productos y ventas, y entrega facturas; el alta pasa por los mismos servicios que los formularios MVC (TC220–TC226). Editar, desactivar y administrar se hace en la aplicación web.');
 
 // ---------- 4. Errores y CORS ----------
 s = pres.addSlide(); s.background = { color: C.light };
@@ -103,7 +103,7 @@ title(s, 'Errores coherentes y CORS');
 const estados = [
   ['400 / 422', 'Validación / regla de negocio (existencia, crédito, descuento)'],
   ['401 / 429', 'Sin token válido / demasiados intentos de token'],
-  ['409', 'Conflicto de concurrencia con otra operación'],
+  ['409', 'Concurrencia con otra operación, o documento, email o SKU repetido'],
   ['404 / 405 / 415', 'Ruta, método o tipo de contenido no soportado'],
   ['503 / 500', 'Secuencia fiscal agotada / error de emisión'],
   ['204', 'Preflight OPTIONS en /api, sin token'],
@@ -215,16 +215,16 @@ s.addNotes('Presenta: Jose. Cada decisión salió de una revisión adversarial y
 // ---------- 11. Calidad ----------
 s = pres.addSlide(); s.background = { color: C.navy };
 title(s, 'Calidad verificada', true);
-const stats = [['817', 'pruebas por versión\nde .NET (8 y 10)'], ['150', 'casos de la matriz\n(TC70 a TC219)'], ['65 + 2', 'pruebas de la SPA\n(Vitest + Playwright)'], ['34', 'aserciones Newman\nen 27 solicitudes']];
+const stats = [['828', 'pruebas por versión\nde .NET (8 y 10)'], ['157', 'casos de la matriz\n(TC70 a TC226)'], ['65 + 2', 'pruebas de la SPA\n(Vitest + Playwright)'], ['40', 'aserciones Newman\nen 31 solicitudes']];
 stats.forEach((t, i) => {
   const x = 0.5 + i * 2.28;
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 1.35, w: 2.1, h: 2.4, fill: { color: '2E3D63' }, line: { color: '2E3D63' }, rectRadius: 0.1 });
   s.addText(t[0], { x, y: 1.6, w: 2.1, h: 0.95, fontFace: FH, fontSize: 36, bold: true, color: '7FE0B0', align: 'center', valign: 'middle', margin: 0, isTextBox: true });
   s.addText(t[1], { x: x + 0.1, y: 2.65, w: 1.9, h: 0.9, fontFace: F, fontSize: 12, color: C.white, align: 'center', valign: 'top', margin: 0, isTextBox: true });
 });
-s.addText('.NET y SPA verificados el 29/11 con scripts/probar-todo.ps1 -ConRabbitMq. Newman se ejecutó el 26/11.', { x: 0.5, y: 4.05, w: 9, h: 0.8, fontFace: F, fontSize: 13, color: 'CADCFC', margin: 0, valign: 'top', isTextBox: true });
+s.addText('.NET, SPA y Newman verificados el 01/12 con RabbitMQ real (equivalente a scripts/probar-todo.ps1 -ConRabbitMq).', { x: 0.5, y: 4.05, w: 9, h: 0.8, fontFace: F, fontSize: 13, color: 'CADCFC', margin: 0, valign: 'top', isTextBox: true });
 who(s, 'Presenta: Kevin De Los Santos (Testing)', true);
-s.addNotes('Presenta: Kevin. Matriz completa en docs/11_MATRIZ_PRUEBAS_PARTE3.md. Las pruebas con RabbitMQ real se corren con Web y Worker detenidos porque recrean las colas. Corrida del 29/11/2026.');
+s.addNotes('Presenta: Kevin. Matriz completa en docs/11_MATRIZ_PRUEBAS_PARTE3.md. Las pruebas con RabbitMQ real se corren con Web y Worker detenidos porque recrean las colas. Corrida del 01/12/2026.');
 
 // ---------- 12. Demo ----------
 s = pres.addSlide(); s.background = { color: C.white };
