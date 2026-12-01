@@ -85,11 +85,19 @@ public class AltaCatalogoApiTests : IClassFixture<NovaTechWebFactory>
 
         var mismoDocumento = await api.PostAsJsonAsync("/api/clientes", new
         {
-            tipoDocumento = "Pasaporte", numeroDocumento = "PXc2", nombre = "Otro", email = "otro.c2@alta-api.com", telefono = "809-555-0121"
+            tipoDocumento = "Pasaporte",
+            numeroDocumento = "PXc2",
+            nombre = "Otro",
+            email = "otro.c2@alta-api.com",
+            telefono = "809-555-0121"
         });
         var mismoEmail = await api.PostAsJsonAsync("/api/clientes", new
         {
-            tipoDocumento = "Pasaporte", numeroDocumento = "PXc2b", nombre = "Otro", email = "c2@alta-api.com", telefono = "809-555-0121"
+            tipoDocumento = "Pasaporte",
+            numeroDocumento = "PXc2b",
+            nombre = "Otro",
+            email = "c2@alta-api.com",
+            telefono = "809-555-0121"
         });
 
         await mismoDocumento.DebeSerProblemaAsync(HttpStatusCode.Conflict, "Duplicado");
