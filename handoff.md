@@ -23,7 +23,7 @@
 
 - Contratos públicos propios (`SolicitudCliente`, `SolicitudProducto`), separados de los ViewModels, con validación de documento y de enum desconocido. El mapeo motivo → HTTP vive en `MapeoErroresApi`.
 - Un alta simultánea que choca con el índice único (`DbUpdateException`) responde 409 en lugar de 500.
-- `dotnet test` en net8.0: 820 aprobadas, 8 omitidas (ya marcadas así), 0 fallidas. **Pendiente:** correr la suite en net10.0 y Newman con `./scripts/probar-todo.ps1` en Windows; el contenedor solo tenía el SDK 8.
+- Verificación completa en la sesión remota (Linux), equivalente a `./scripts/probar-todo.ps1 -ConRabbitMq`: RabbitMQ real con `docker compose`; suite .NET **828/828 en net8.0 y 828/828 en net10.0**, 0 omitidas; SPA con build y typecheck OK, Vitest 65/65 y Playwright 2/2 en Chromium (Edge no existe en Linux; se usó un config temporal con `channel` en blanco). Newman contra la Web con SQL Server 2022 en Docker (base desechable): **31 solicitudes, 40 aserciones, 0 fallidas**. net10.0 se corrió desde un worktree temporal sin `global.json`, igual que en la corrida de Windows.
 
 ## Estado actual — 2026-11-29 (cierre de los entregables de la Parte 3)
 
