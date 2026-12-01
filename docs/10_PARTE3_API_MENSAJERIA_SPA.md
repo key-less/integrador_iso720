@@ -21,6 +21,8 @@ Los controladores y rutas son:
 | `POST /api/auth/token` | `AuthApiController` | Emitir token para un usuario autenticado. |
 | `GET /api/clientes`, `GET /api/clientes/{id}` | `ClientesApiController` | Consultar clientes y crédito disponible. |
 | `GET /api/productos`, `GET /api/productos/{id}` | `ProductosApiController` | Consultar catálogo, existencia y filtros. |
+| `POST /api/clientes` | `ClientesApiController` | Registrar un cliente (permiso `Clientes.Crear`): 201, 400 datos inválidos, 409 documento o email repetido. |
+| `POST /api/productos` | `ProductosApiController` | Registrar un producto con existencia 0 (permiso `Productos.Crear`): 201, 400, 409 SKU repetido, 422 categoría no disponible o precio menor que costo. |
 | `POST /api/ventas` | `VentasApiController` | Registrar la venta y emitir la factura en la misma transacción. |
 | `GET /api/facturas/{id}`, `GET /api/facturas/{id}/pdf` | `FacturasApiController` | Consultar detalle y descargar su PDF. |
 

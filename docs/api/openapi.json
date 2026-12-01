@@ -16,7 +16,7 @@
           "Autenticación"
         ],
         "summary": "Obtiene un token de acceso (JWT) con email y contraseña.",
-        "description": "Aplica las mismas reglas que el inicio de sesión de las pantallas: tras varios intentos fallidos la cuenta se\r\nbloquea unos minutos. La respuesta ante una cuenta bloqueada es la misma que ante una contraseña incorrecta,\r\npara no revelar qué cuentas existen. Además hay un límite de 5 solicitudes por minuto por dirección IP.\r\n            \r\n    POST /api/auth/token\r\n    { \"email\": \"admin@novatech.com\", \"password\": \"su-contraseña\" }",
+        "description": "Aplica las mismas reglas que el inicio de sesión de las pantallas: tras varios intentos fallidos la cuenta se\nbloquea unos minutos. La respuesta ante una cuenta bloqueada es la misma que ante una contraseña incorrecta,\npara no revelar qué cuentas existen. Además hay un límite de 5 solicitudes por minuto por dirección IP.\n            \n    POST /api/auth/token\n    { \"email\": \"admin@novatech.com\", \"password\": \"su-contraseña\" }",
         "requestBody": {
           "content": {
             "application/json": {
@@ -166,6 +166,89 @@
           },
           "403": {
             "description": "El token es válido, pero el rol del usuario no tiene el permiso requerido.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Clientes"
+        ],
+        "summary": "Registra un cliente nuevo.",
+        "description": "Pasa por las mismas reglas que el formulario de clientes: el documento se valida según su tipo (RNC de 9 dígitos,\ncédula de 11 con dígito verificador) y ni el documento ni el email pueden estar registrados, aunque sea en un\ncliente inactivo. Lo pueden usar el Administrador, el Supervisor y el Vendedor.\n            \n    POST /api/clientes\n    {\n      \"tipoDocumento\": \"RNC\",\n      \"numeroDocumento\": \"131246753\",\n      \"nombre\": \"Distribuidora Caribe\",\n      \"razonSocial\": \"Distribuidora Caribe, SRL\",\n      \"email\": \"compras@caribe.com.do\",\n      \"telefono\": \"809-555-0110\",\n      \"direccion\": \"Av. Winston Churchill 1099, Santo Domingo\",\n      \"limiteCredito\": 250000\n    }\n\nRequiere el permiso `Clientes.Ver` y `Clientes.Crear`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudCliente"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Cliente creado. `Location` apunta a `/api/clientes/{id}`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteApi"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteApi"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteApi"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan campos o tienen un formato inválido (documento, email, teléfono, límite negativo).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El usuario no tiene el permiso `Clientes.Crear`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya existe un cliente con ese documento o email (`codigo = Duplicado`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin token, o el token está vencido, alterado o pertenece a un usuario desactivado.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -538,6 +621,99 @@
             "Bearer": [ ]
           }
         ]
+      },
+      "post": {
+        "tags": [
+          "Productos"
+        ],
+        "summary": "Registra un producto nuevo en el catálogo.",
+        "description": "Pasa por las mismas reglas que el formulario de productos: SKU único (aunque el otro producto esté descontinuado),\ncategoría activa y precio no menor que el costo. El producto nace con existencia 0; el stock se carga con una\nentrada de inventario. Lo pueden usar el Administrador y el Supervisor.\n            \n    POST /api/productos\n    {\n      \"categoriaId\": 3,\n      \"sku\": \"RAM-DDR5-32\",\n      \"nombre\": \"Memoria RAM DDR5 32 GB\",\n      \"descripcion\": \"Kit 2x16 GB 5600 MHz\",\n      \"precio\": 8500,\n      \"costo\": 6200,\n      \"stockMinimo\": 5\n    }\n\nRequiere el permiso `Productos.Ver` y `Productos.Crear`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudProducto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Producto creado. `Location` apunta a `/api/productos/{id}`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductoApi"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductoApi"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductoApi"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan campos o están fuera de rango.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El usuario no tiene el permiso `Productos.Crear`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya existe un producto con ese SKU (`codigo = Duplicado`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regla de negocio incumplida: `CategoriaNoDisponible` o `PrecioMenorQueCosto`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin token, o el token está vencido, alterado o pertenece a un usuario desactivado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/productos/{id}": {
@@ -624,7 +800,7 @@
           "Ventas"
         ],
         "summary": "Registra una venta y emite su factura electrónica (e-CF) en una sola transacción.",
-        "description": "Pasa por las mismas reglas de negocio que la pantalla de ventas: precios del catálogo, descuento máximo según el rol,\r\nexistencia, límite de crédito y cuentas vencidas, y numeración fiscal (e-NCF). Si algo falla no queda nada registrado.\r\n            \r\n**Idempotencia**: si la solicitud se repite con la misma `claveOperacion` (un reintento después de un corte de red,\r\npor ejemplo), no se crea otra factura: se responde **200** con la venta original y `esReintento = true`.\r\n            \r\n    POST /api/ventas\r\n    {\r\n      \"claveOperacion\": \"3f2b8c4e-9a1d-4e7b-b1c2-5d6e7f809a1b\",\r\n      \"clienteId\": 7,\r\n      \"metodoPago\": \"Credito\",\r\n      \"diasCredito\": 30,\r\n      \"lineas\": [ { \"productoId\": 12, \"cantidad\": 2, \"descuentoPorcentaje\": 0 } ]\r\n    }\n\nRequiere el permiso `Ventas.Crear` y `Facturacion.Emitir`.",
+        "description": "Pasa por las mismas reglas de negocio que la pantalla de ventas: precios del catálogo, descuento máximo según el rol,\nexistencia, límite de crédito y cuentas vencidas, y numeración fiscal (e-NCF). Si algo falla no queda nada registrado.\n            \n**Idempotencia**: si la solicitud se repite con la misma `claveOperacion` (un reintento después de un corte de red,\npor ejemplo), no se crea otra factura: se responde **200** con la venta original y `esReintento = true`.\n            \n    POST /api/ventas\n    {\n      \"claveOperacion\": \"3f2b8c4e-9a1d-4e7b-b1c2-5d6e7f809a1b\",\n      \"clienteId\": 7,\n      \"metodoPago\": \"Credito\",\n      \"diasCredito\": 30,\n      \"lineas\": [ { \"productoId\": 12, \"cantidad\": 2, \"descuentoPorcentaje\": 0 } ]\n    }\n\nRequiere el permiso `Ventas.Crear` y `Facturacion.Emitir`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -696,7 +872,7 @@
             }
           },
           "422": {
-            "description": "Regla de negocio incumplida. `codigo` indica cuál: `StockInsuficiente`, `CreditoNoPermitido`,\r\n             `DescuentoNoPermitido`, `ClienteNoDisponible` o `ProductoNoDisponible`.",
+            "description": "Regla de negocio incumplida. `codigo` indica cuál: `StockInsuficiente`, `CreditoNoPermitido`,\n             `DescuentoNoPermitido`, `ClienteNoDisponible` o `ProductoNoDisponible`.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1420,6 +1596,137 @@
         "additionalProperties": false,
         "description": "Resultado de registrar una venta."
       },
+      "SolicitudCliente": {
+        "required": [
+          "email",
+          "nombre",
+          "numeroDocumento",
+          "telefono",
+          "tipoDocumento"
+        ],
+        "type": "object",
+        "properties": {
+          "tipoDocumento": {
+            "$ref": "#/components/schemas/TipoDocumento"
+          },
+          "numeroDocumento": {
+            "maxLength": 20,
+            "minLength": 0,
+            "type": "string",
+            "description": "RNC de 9 dígitos, cédula de 11 dígitos o número de pasaporte.",
+            "example": "131246753"
+          },
+          "nombre": {
+            "maxLength": 150,
+            "minLength": 0,
+            "type": "string",
+            "example": "Distribuidora Caribe"
+          },
+          "razonSocial": {
+            "maxLength": 150,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true,
+            "example": "Distribuidora Caribe, SRL"
+          },
+          "email": {
+            "minLength": 1,
+            "type": "string",
+            "format": "email",
+            "example": "compras@caribe.com.do"
+          },
+          "telefono": {
+            "minLength": 1,
+            "type": "string",
+            "format": "tel",
+            "example": "809-555-0110"
+          },
+          "direccion": {
+            "maxLength": 250,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true,
+            "example": "Av. Winston Churchill 1099, Santo Domingo"
+          },
+          "limiteCredito": {
+            "maximum": 999999999999,
+            "minimum": 0,
+            "type": "number",
+            "description": "Límite de crédito en pesos dominicanos. Si se omite, 0 (solo ventas de contado).",
+            "format": "double",
+            "example": 250000
+          }
+        },
+        "additionalProperties": false,
+        "description": "Datos para registrar un cliente. Aplica las mismas reglas que el formulario MVC\n(NovaTech.Application.DTOs.ClienteCreateViewModel): documento válido según su tipo, y documento y email únicos."
+      },
+      "SolicitudProducto": {
+        "required": [
+          "categoriaId",
+          "costo",
+          "nombre",
+          "precio",
+          "sku"
+        ],
+        "type": "object",
+        "properties": {
+          "categoriaId": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer",
+            "description": "Categoría activa a la que pertenece.",
+            "format": "int32",
+            "example": 3
+          },
+          "sku": {
+            "maxLength": 30,
+            "minLength": 0,
+            "type": "string",
+            "description": "Código SKU único (no se puede cambiar después).",
+            "example": "RAM-DDR5-32"
+          },
+          "nombre": {
+            "maxLength": 120,
+            "minLength": 0,
+            "type": "string",
+            "example": "Memoria RAM DDR5 32 GB"
+          },
+          "descripcion": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true,
+            "example": "Kit 2x16 GB 5600 MHz"
+          },
+          "precio": {
+            "maximum": 999999999999,
+            "minimum": 0.01,
+            "type": "number",
+            "description": "Precio de venta sin ITBIS, en pesos dominicanos. No puede ser menor que el costo.",
+            "format": "double",
+            "example": 8500
+          },
+          "costo": {
+            "maximum": 999999999999,
+            "minimum": 0.01,
+            "type": "number",
+            "description": "Costo unitario. Se guarda pero no se devuelve en las consultas de la API.",
+            "format": "double",
+            "example": 6200
+          },
+          "stockMinimo": {
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer",
+            "description": "Existencia mínima antes de la alerta de reabastecimiento. Si se omite, 5.",
+            "format": "int32",
+            "nullable": true,
+            "example": 5
+          }
+        },
+        "additionalProperties": false,
+        "description": "Datos para registrar un producto. El producto nace activo y con existencia 0: el stock se carga después con una\nentrada de inventario, igual que en la pantalla MVC."
+      },
       "SolicitudToken": {
         "required": [
           "email",
@@ -1490,7 +1797,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Solicitud para registrar y facturar una venta en una sola operación. El precio de cada producto sale siempre\r\ndel catálogo, nunca de la solicitud. `claveOperacion` la genera el cliente una sola vez por venta: si la\r\nsolicitud se repite con la misma clave (por un reintento de red, por ejemplo), no se crea otra factura."
+        "description": "Solicitud para registrar y facturar una venta en una sola operación. El precio de cada producto sale siempre\ndel catálogo, nunca de la solicitud. `claveOperacion` la genera el cliente una sola vez por venta: si la\nsolicitud se repite con la misma clave (por un reintento de red, por ejemplo), no se crea otra factura."
       },
       "TipoDocumento": {
         "enum": [

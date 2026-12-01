@@ -17,6 +17,8 @@ public class ProductoService : IProductoService
         _context = context;
     }
 
+    public const string CategoriaNoDisponible = "La categoría no existe o está inactiva.";
+
     private IQueryable<Producto> TodosLosProductos => _context.Productos.IgnoreQueryFilters();
 
     public async Task<ProductoEditViewModel?> GetByIdAsync(int id)
@@ -40,14 +42,27 @@ public class ProductoService : IProductoService
 
     public async Task<(bool Success, string Message)> CreateAsync(ProductoCreateViewModel model)
     {
+        var resultado = await CrearAsync(model);
+        return (resultado.Exito, resultado.Mensaje);
+    }
+
+    public async Task<ResultadoCreacion> CrearAsync(ProductoCreateViewModel model)
+    {
         if (model.PrecioUnitario < model.CostoUnitario)
         {
-            return (false, MensajesNegocio.PrecioMenorQueCosto);
+            return ResultadoCreacion.Rechazado(MotivoRechazoCreacion.PrecioMenorQueCosto, MensajesNegocio.PrecioMenorQueCosto);
+        }
+
+        // El filtro global excluye las categorías inactivas. Sin esta comprobación, una categoría inexistente
+        // terminaba en una violación de clave foránea (error 500) al guardar.
+        if (!await _context.Categorias.AnyAsync(c => c.Id == model.CategoriaId))
+        {
+            return ResultadoCreacion.Rechazado(MotivoRechazoCreacion.CategoriaNoDisponible, CategoriaNoDisponible);
         }
 
         if (await TodosLosProductos.AnyAsync(p => p.CodigoSKU == model.CodigoSKU))
         {
-            return (false, "Ya existe un producto con este código SKU.");
+            return ResultadoCreacion.Rechazado(MotivoRechazoCreacion.Duplicado, "Ya existe un producto con este código SKU.");
         }
 
         var producto = new Producto
@@ -75,7 +90,7 @@ public class ProductoService : IProductoService
         _context.Productos.Add(producto);
         await _context.SaveChangesAsync();
 
-        return (true, "Producto creado exitosamente.");
+        return ResultadoCreacion.Creado(producto.Id, "Producto creado exitosamente.");
     }
 
     public async Task<(bool Success, string Message)> UpdateAsync(int id, ProductoEditViewModel model)

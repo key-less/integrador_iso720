@@ -1,5 +1,30 @@
 # Project Handoff — NovaTech (ISO720 Integrador)
 
+## Estado actual — 2026-12-01 (alta de clientes y productos por la API)
+
+### Estado actual del proyecto
+
+- Rama `claude/lucid-franklin-7f220q`. La API REST incluye `POST /api/clientes` y `POST /api/productos`. Ambos usan la misma lógica que los formularios MVC: `IClienteService.CrearAsync` e `IProductoService.CrearAsync` devuelven `ResultadoCreacion` con el id creado y el motivo del rechazo.
+- Códigos de respuesta: 201 con `Location`, 400 datos inválidos, 403 sin permiso, 409 `Duplicado` (documento, email o SKU) y 422 `CategoriaNoDisponible` o `PrecioMenorQueCosto`.
+- Pruebas TC220–TC226 en `src/NovaTech.Tests/Api/AltaCatalogoApiTests.cs`. Se actualizaron la matriz (`docs/11_MATRIZ_PRUEBAS_PARTE3.md`), `docs/api/openapi.json`, la colección Postman y `docs/10_PARTE3_API_MENSAJERIA_SPA.md`.
+
+### En qué falló
+
+- Antes de este cambio, `ProductoService.CreateAsync` no comprobaba la categoría: un id inexistente terminaba en un error 500 por clave foránea. Ahora responde «La categoría no existe o está inactiva», también en el formulario MVC.
+- En dos datos de prueba supuse mal: la cédula `00000000000` sí pasa el dígito verificador, y `SaveChanges` fuerza `IsActive = true` en las altas, así que una categoría inactiva se debe desactivar en un segundo paso.
+
+### En qué podemos mejorar
+
+- La fábrica de pruebas (`NovaTechWebFactory`) crea el `DbContext` sin `IUsuarioActual`. Por eso las pruebas de integración no verifican `CreatedBy`; la auditoría solo se cubre con la prueba unitaria de `SeguridadYReportesTests`.
+- La colección Postman usa `categoriaId = 1`, que es la primera categoría semilla de una base nueva. La API no tiene `GET /api/categorias`.
+- La SPA todavía no tiene pantallas de alta: consumir estos endpoints es el siguiente paso si se quiere.
+
+### Qué hicimos para resolverlo
+
+- Contratos públicos propios (`SolicitudCliente`, `SolicitudProducto`), separados de los ViewModels, con validación de documento y de enum desconocido. El mapeo motivo → HTTP vive en `MapeoErroresApi`.
+- Un alta simultánea que choca con el índice único (`DbUpdateException`) responde 409 en lugar de 500.
+- `dotnet test` en net8.0: 820 aprobadas, 8 omitidas (ya marcadas así), 0 fallidas. **Pendiente:** correr la suite en net10.0 y Newman con `./scripts/probar-todo.ps1` en Windows; el contenedor solo tenía el SDK 8.
+
 ## Estado actual — 2026-11-29 (cierre de los entregables de la Parte 3)
 
 ### Estado actual del proyecto

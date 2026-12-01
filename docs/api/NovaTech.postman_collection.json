@@ -286,6 +286,206 @@
               "path": ["api", "clientes", "{{clienteId}}"]
             }
           }
+        },
+        {
+          "name": "Crear cliente (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('docNuevo', 'PM' + Date.now());"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201 Created con Location', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.response.to.have.header('Location');",
+                  "});",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('clienteNuevoId', j.id);",
+                  "pm.test('crédito disponible = límite', () => pm.expect(j.creditoDisponible).to.eql(10000));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoDocumento\": \"Pasaporte\",\n  \"numeroDocumento\": \"{{docNuevo}}\",\n  \"nombre\": \"Cliente Postman {{docNuevo}}\",\n  \"email\": \"{{docNuevo}}@postman.test\",\n  \"telefono\": \"809-555-0130\",\n  \"limiteCredito\": 10000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Crear cliente duplicado (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('409 Duplicado', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  pm.expect(pm.response.json().codigo).to.eql('Duplicado');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoDocumento\": \"Pasaporte\",\n  \"numeroDocumento\": \"{{docNuevo}}\",\n  \"nombre\": \"Cliente Postman {{docNuevo}}\",\n  \"email\": \"{{docNuevo}}@postman.test\",\n  \"telefono\": \"809-555-0130\",\n  \"limiteCredito\": 10000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Crear producto (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('skuNuevo', 'PM-' + Date.now());"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201 Created con Location', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.response.to.have.header('Location');",
+                  "});",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('productoNuevoId', j.id);",
+                  "pm.test('sin costo y con stock 0', () => {",
+                  "  pm.expect(j).to.not.have.property('costo');",
+                  "  pm.expect(j.stock).to.eql(0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoriaId\": {{categoriaId}},\n  \"sku\": \"{{skuNuevo}}\",\n  \"nombre\": \"Producto Postman {{skuNuevo}}\",\n  \"precio\": 1500,\n  \"costo\": 900,\n  \"stockMinimo\": 5\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/productos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "productos"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Crear producto rol vendedor (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('403 por permiso', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenVendedor}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoriaId\": {{categoriaId}},\n  \"sku\": \"{{skuNuevo}}\",\n  \"nombre\": \"Producto Postman {{skuNuevo}}\",\n  \"precio\": 1500,\n  \"costo\": 900,\n  \"stockMinimo\": 5\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/productos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "productos"
+              ]
+            }
+          }
         }
       ]
     },
@@ -871,6 +1071,11 @@
     { "key": "claveOperacion", "value": "" },
     { "key": "productoId", "value": "" },
     { "key": "clienteId", "value": "" },
-    { "key": "facturaId", "value": "" }
+    { "key": "facturaId", "value": "" },
+    { "key": "categoriaId", "value": "1" },
+    { "key": "docNuevo", "value": "" },
+    { "key": "skuNuevo", "value": "" },
+    { "key": "clienteNuevoId", "value": "" },
+    { "key": "productoNuevoId", "value": "" }
   ]
 }

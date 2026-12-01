@@ -156,6 +156,13 @@ La suite completa aprobó 817 pruebas en net8.0 y 817 en net10.0, con cero omiti
 | TC217 | `TC217_Emitir_SiElTotalCambioDesdeLaVistaPrevia_PideRevisarAntesDeFacturar` | Total cambiado desde la vista previa — revierte y pide revisar la prefactura (`src\NovaTech.Tests\Services\EmisionTests.cs:121`) | Aprobada en net8.0 y net10.0 |
 | TC218 | `TC218_NotaRechazada_SeReemiteSinDuplicarInventarioNiCredito` | E34 rechazado — se reemite sin duplicar inventario ni ajuste de crédito (`src\NovaTech.Tests\Services\NotaCreditoYPagosTests.cs:164`) | Aprobada en net8.0 y net10.0 |
 | TC219 | `TC219_Guardar_ClaveDeOtroVendedor_NoRevelaSuPrefactura` | Clave de operación de otro vendedor — no revela su prefactura (`src\NovaTech.Tests\Services\PrefacturaTests.cs:57`) | Aprobada en net8.0 y net10.0 |
+| TC220 | `TC220_CrearCliente_Vendedor_201ConLocationYCreditoInicial` | POST /api/clientes — 201 con Location y crédito disponible igual al límite (`src\NovaTech.Tests\Api\AltaCatalogoApiTests.cs:57`) | Aprobada en net8.0 (net10.0 pendiente) |
+| TC221 | `TC221_CrearCliente_DocumentoOEmailRepetido_409SinDuplicar` | Documento o email ya registrado — 409 `Duplicado` sin crear otro cliente (`src\NovaTech.Tests\Api\AltaCatalogoApiTests.cs:81`) | Aprobada en net8.0 (net10.0 pendiente) |
+| TC222 | `TC222_CrearCliente_DocumentoInvalido_400ConElCampo` y `TC222_CrearCliente_SinCamposObligatorios_400ConCadaCampo` | RNC/cédula inválidos, tipo desconocido o campos faltantes — 400 con el campo (`src\NovaTech.Tests\Api\AltaCatalogoApiTests.cs:105`) | Aprobada en net8.0 (net10.0 pendiente) |
+| TC223 | `TC223_CrearCliente_RolSinPermiso_403SinCrear` | Rol sin `Clientes.Crear` (Almacén) — 403 sin crear (`src\NovaTech.Tests\Api\AltaCatalogoApiTests.cs:130`) | Aprobada en net8.0 (net10.0 pendiente) |
+| TC224 | `TC224_CrearProducto_Supervisor_201SinCostoYConStockCero` | POST /api/productos — 201, no expone el costo y nace con existencia 0 (`src\NovaTech.Tests\Api\AltaCatalogoApiTests.cs:142`) | Aprobada en net8.0 (net10.0 pendiente) |
+| TC225 | `TC225_CrearProducto_SkuRepetido409_CategoriaInactiva422_PrecioBajoCosto422` | SKU repetido 409; categoría inactiva o inexistente y precio menor que costo 422 (`src\NovaTech.Tests\Api\AltaCatalogoApiTests.cs:167`) | Aprobada en net8.0 (net10.0 pendiente) |
+| TC226 | `TC226_CrearProducto_VendedorSinPermiso403_YCamposFaltantes400` y `TC226_CrearSinToken_401` | Vendedor sin `Productos.Crear` 403, campos faltantes 400 y sin token 401 (`src\NovaTech.Tests\Api\AltaCatalogoApiTests.cs:188`) | Aprobada en net8.0 (net10.0 pendiente) |
 
 Comandos de referencia:
 
