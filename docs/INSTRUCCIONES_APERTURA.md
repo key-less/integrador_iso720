@@ -240,9 +240,10 @@ npm install
 npm run dev          # https://localhost:5173
 ```
 
-Con la Web corriendo, abre `https://localhost:5173` e inicia sesión con un usuario de la sección 7. La primera vez
-el navegador avisa del certificado: entra en *Configuración avanzada → Continuar a localhost*, y haz lo mismo una
-vez con `https://localhost:7180/swagger`. Los detalles están en `clients/novatech-spa/README.md`.
+Con la Web corriendo, abre `https://localhost:5173`. La SPA no tiene login propio: te lleva al login de la Web
+(sección 7) y vuelve sola al catálogo. Si ya entraste a la Web, el enlace **Punto de venta** de su menú abre la SPA sin
+pedir la contraseña otra vez. La primera vez el navegador avisa del certificado: entra en *Configuración avanzada →
+Continuar a localhost*, y haz lo mismo una vez con `https://localhost:7180/swagger`. Los detalles están en `clients/novatech-spa/README.md`.
 
 ### Colección Postman
 
@@ -276,7 +277,8 @@ Para correr todo lo de la defensa (.NET 8, .NET 10 si lo tienes, y las pruebas d
 | :--- | :--- | :--- |
 | Visual Studio no muestra ningún proyecto | Abriste la carpeta, no el `.sln` | Cierra y haz doble clic en `NovaTech.sln` |
 | `El SDK 'Microsoft.NET.Sdk.Web' no se encontró` | Falta la carga de trabajo de ASP.NET | Paso 1, componente 1 |
-| `NETSDK1045: La versión actual del SDK no admite net10.0` | Tu Visual Studio es 2022 y estás forzando net10.0 | Usa `--framework net8.0`, o quita net10.0 del desplegable |
+| `NETSDK1045: La versión actual del SDK no admite net10.0` | Visual Studio 2026 con `global.json` resolviendo el SDK 8, o Visual Studio 2022 forzando net10.0 | Actualiza el repositorio: `src/Directory.Build.props` solo agrega net10.0 si el SDK que se usa es 10 o superior. En la consola, usa `--framework net8.0` |
+| La SPA vuelve al login de la Web en bucle | El navegador bloquea cookies de `localhost:7180` o la Web corre con otra `Spa:Url` | Permite cookies para localhost y revisa `Spa:Url` en `appsettings.json` (`https://localhost:5173/`) |
 | `No se puede abrir la conexión con SQL Server` | LocalDB no está corriendo | `sqllocaldb start MSSQLLocalDB` |
 | El navegador dice *La conexión no es privada* | No confiaste en el certificado de desarrollo | `dotnet dev-certs https --trust` y acepta |
 | Login rechaza la contraseña correcta | El administrador se creó antes con otra clave | Sigue *Para reiniciar la base de datos* en la sección 7 |
@@ -305,12 +307,15 @@ cd ISO720_Integrador
 ## Anexo: compatibilidad de versiones
 
 El proyecto compila para dos frameworks a la vez (`net8.0;net10.0`), configurado en
-`src/Directory.Build.props`. Cada entorno usa el que puede:
+`src/Directory.Build.props`. `net10.0` se agrega solo si MSBuild es 18 o superior **y** el SDK resuelto es 10 o
+superior; así Visual Studio 2026 no falla con NETSDK1045 cuando `global.json` le entrega el SDK 8. Cada entorno usa el
+que puede:
 
 | Tu entorno | Framework que usa | Estado |
 | :--- | :--- | :--- |
 | Visual Studio 2022 (17.8+) | `net8.0` | Compila y ejecuta |
-| Visual Studio 2026 (18.0+) | `net10.0` | Compila y ejecuta |
+| Visual Studio 2026 (18.0+) con el SDK 8 de `global.json` | `net8.0` | Compila y ejecuta |
+| Visual Studio 2026 (18.0+) con el SDK 10 | `net10.0` y `net8.0` | Compila y ejecuta |
 | VS Code / Rider / CLI con SDK 8 | `net8.0` | Compila y ejecuta |
 | VS Code / Rider / CLI con SDK 10 | `net10.0` | Compila y ejecuta |
 
@@ -321,7 +326,7 @@ hasta `net8.0`:
 - `net8.0` → EF Core **8.0.11**
 - `net10.0` → EF Core **10.0.12**
 
-Las 425 pruebas pasan en ambos frameworks. Las dos diferencias de API entre EF 8 y EF 10
+Todas las pruebas pasan en ambos frameworks (sección *Pruebas* del README). Las dos diferencias de API entre EF 8 y EF 10
 están aisladas en `src/NovaTech.Tests/Helpers/QueryFilterCompat.cs` y en un bloque
 `#if NET10_0_OR_GREATER` dentro de `src/NovaTech.Tests/Integracion/NovaTechWebFactory.cs`.
 

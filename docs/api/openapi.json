@@ -80,6 +80,76 @@
         }
       }
     },
+    "/api/auth/intercambio": {
+      "post": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Canjea el código del login único por un token de acceso (JWT).",
+        "description": "La SPA no tiene formulario propio: la persona inicia sesión en la Web, que emite un código de un solo uso en\n`GET /Account/AutorizarSpa` atado a un desafío PKCE (S256). Aquí la SPA envía ese código con su verificador.\nEl código vence a los 60 segundos y se invalida en el primer intento, sea correcto o no.\n            \n    POST /api/auth/intercambio\n    { \"codigo\": \"Jx3bW0yq8Zt1mY2kQ7rN4vP6sH9cL5aE0fD8gT2uB1o\", \"verificador\": \"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk\" }",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudIntercambio"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Token emitido. Envíelo como `Authorization: Bearer <accessToken>`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaToken"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaToken"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan el código o el verificador, o el verificador no tiene el formato de PKCE.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Código inexistente, vencido o ya usado, verificador incorrecto o usuario inactivo.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Se superaron las solicitudes de canje por minuto desde esta IP.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/categorias": {
       "get": {
         "tags": [
@@ -1743,6 +1813,32 @@
         },
         "additionalProperties": false,
         "description": "Datos para registrar un cliente. Aplica las mismas reglas que el formulario MVC\n(NovaTech.Application.DTOs.ClienteCreateViewModel): documento válido según su tipo, y documento y email únicos."
+      },
+      "SolicitudIntercambio": {
+        "required": [
+          "codigo",
+          "verificador"
+        ],
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string",
+            "description": "Código recibido en el fragmento de `/sso`. Sirve una sola vez y vence en 60 segundos.",
+            "example": "Jx3bW0yq8Zt1mY2kQ7rN4vP6sH9cL5aE0fD8gT2uB1o"
+          },
+          "verificador": {
+            "maxLength": 128,
+            "minLength": 43,
+            "pattern": "^[A-Za-z0-9._~-]+$",
+            "type": "string",
+            "description": "Verificador PKCE (RFC 7636): su SHA-256 en base64url debe ser el desafío enviado al autorizar.",
+            "example": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Código de un solo uso emitido por la Web (login único) y su verificador PKCE."
       },
       "SolicitudProducto": {
         "required": [

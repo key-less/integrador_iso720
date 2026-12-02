@@ -1,8 +1,8 @@
 # NovaTech SPA: cliente web de ventas y facturación
 
 Este es el cliente consumidor de la API REST de NovaTech (Parte 3, ISO-720). Es una aplicación de una sola
-página en **React 18 + Vite + TypeScript + React Router**, con CSS propio y sin frameworks de UI. Inicia sesión
-con JWT, consulta el catálogo, arma una venta, la emite como factura electrónica (e-CF) y muestra la factura,
+página en **React 18 + Vite + TypeScript + React Router**, con CSS propio y sin frameworks de UI. Entra con el
+login único de la Web de NovaTech (código de un solo uso + PKCE, canjeado por un JWT), consulta el catálogo, arma una venta, la emite como factura electrónica (e-CF) y muestra la factura,
 con su e-NCF, su estado ante la DGII y la descarga del PDF.
 
 ## Requisitos
@@ -63,7 +63,7 @@ Para la demo completa levante primero la API (`dotnet run --project src/NovaTech
 
 ```powershell
 npm test           # Vitest + Testing Library (jsdom), una pasada
-npm run test:e2e  # Edge real: login, catálogo y ancho móvil; API interceptada, sin credenciales
+npm run test:e2e  # Edge real: login único, catálogo y ancho móvil; Web y API interceptadas, sin credenciales
 npm run test:watch # modo observación
 npm run typecheck  # tsc estricto sobre el código y las pruebas
 npm run build      # typecheck + paquete de producción en dist/
@@ -72,18 +72,19 @@ npm run preview    # sirve dist/ en https://localhost:5173
 
 Las pruebas **no necesitan la API**: Vitest simula `fetch` con respuestas que siguen el contrato JSON
 (`src/test/apiFalsa.tsx`). Playwright inicia Vite, usa Edge instalado e intercepta las rutas de la API;
-comprueba el login, el catálogo y que la página móvil no tenga desplazamiento horizontal.
+simula el `302` de la Web con el código, comprueba el canje, el catálogo y que la página móvil no tenga
+desplazamiento horizontal.
 Para ejecutar todas las suites de .NET y SPA desde la raíz: `./scripts/probar-todo.ps1 -ConRabbitMq`.
 Esta opción inicia RabbitMQ y exige que Web y Worker estén detenidos porque las pruebas recrean colas.
 Cubren:
 
 | Archivo | Qué verifica |
 |---|---|
-| `src/api/cliente.test.ts` | El encabezado `Authorization: Bearer`, que el login sea anónimo, que un 401 cierre la sesión (y un 403 no), que un 422 `problem+json` se traduzca a un mensaje de negocio con su `detail`, `codigo` y `traceId`, los errores de validación 400, las respuestas que no son JSON, el error de red frente al error HTTP, la descarga del PDF como blob y la diferencia entre 201 y 200 (reintento). |
+| `src/api/cliente.test.ts` | El encabezado `Authorization: Bearer`, que el canje del código sea anónimo, que un 401 cierre la sesión (y un 403 no), que un 422 `problem+json` se traduzca a un mensaje de negocio con su `detail`, `codigo` y `traceId`, los errores de validación 400, las respuestas que no son JSON, el error de red frente al error HTTP, la descarga del PDF como blob y la diferencia entre 201 y 200 (reintento). |
 | `src/ventas/carrito.test.ts` | El carrito (agregar, sumar, acotar a la existencia, quitar, vaciar) y los totales, que replican `CalculoVenta` del servidor: descuento antes del ITBIS, redondeo `AwayFromZero` a 2 decimales, ITBIS sobre el subtotal y no por línea, y cálculo en centavos sin errores de coma flotante. |
 | `src/ventas/intentoVenta.test.ts` | La `claveOperacion`: se genera una vez por intento, se **reutiliza** en el reintento después de un error de red y cambia después de un rechazo 4xx o de un éxito. |
 | `src/facturas/cobro.test.ts` | La situación de cobro (al día, vence hoy, vencida y su tramo de antigüedad), el cuadre total − cobros − notas de crédito = saldo, el nombre del PDF, que solo se enlacen URLs `https` y el formato `RD$1,234.56`. |
-| `src/App.test.tsx` | Los flujos completos con las rutas reales: la ruta protegida (redirige al login y vuelve; muestra "Acceso restringido" sin el permiso), el 401 a mitad de la sesión, el catálogo y su estado vacío, una venta con error de red y reintento con **la misma clave**, un 422 de existencia, una venta a crédito con sus días, el detalle de la factura con su e-NCF y su estado DGII, la descarga del PDF con Bearer y la factura ajena o inexistente (404). |
+| `src/App.test.tsx` | Los flujos completos con las rutas reales: el login único (redirige a la Web con `state` y desafío PKCE, canjea el código con el verificador correcto y vuelve a la pantalla pedida; rechaza un `state` ajeno; explica un código vencido), el cierre de sesión hacia la Web sin volver a iniciarla, la ruta protegida ("Acceso restringido" sin el permiso), el 401 a mitad de la sesión, el catálogo y su estado vacío, una venta con error de red y reintento con **la misma clave**, un 422 de existencia, una venta a crédito con sus días, el detalle de la factura con su e-NCF y su estado DGII, la descarga del PDF con Bearer y la factura ajena o inexistente (404). |
 
 ## Endpoints que consume
 
@@ -92,7 +93,7 @@ enums como string y errores en `application/problem+json`.
 
 | Pantalla | Método y ruta | Permiso que exige la API |
 |---|---|---|
-| Login | `POST /api/auth/token` `{email, password}` | anónimo (5 intentos por minuto, luego 429) |
+| Login único (`/sso`) | `POST /api/auth/intercambio` `{codigo, verificador}` | anónimo (10 canjes por minuto, luego 429) |
 | Catálogo | `GET /api/productos?q=&soloConStock=&pagina=&tamanoPagina=` | `Productos.Ver` |
 | Detalle de producto | `GET /api/productos/{id}` | `Productos.Ver` |
 | Nueva venta: buscador de clientes | `GET /api/clientes?q=&pagina=` | `Clientes.Ver` |
@@ -105,9 +106,13 @@ quien decide es la API, que vuelve a validar cada permiso.
 
 ## Decisiones de diseño
 
+- **Un solo login, el de la Web.** La SPA no pide contraseña. `auth/inicioSesionUnico.ts` genera `state` y verificador
+  PKCE, abre `/Account/AutorizarSpa` y, al volver a `/sso#codigo=…&state=…`, comprueba el `state` y canjea el código.
+  En `sessionStorage` solo queda, durante el ida y vuelta, el `state`, el verificador y la ruta de destino; nunca el
+  token. **Cerrar sesión** abre la confirmación de la Web, que cierra las dos aplicaciones.
 - **El token vive solo en memoria** (contexto de React), nunca en `localStorage` ni en `sessionStorage`, donde un script
-  inyectado podría leerlo. Al recargar la página hay que iniciar sesión de nuevo, un costo razonable para un token de
-  30 minutos. La sesión se cierra sola al vencer el token y también ante cualquier 401 de la API (token alterado,
+  inyectado podría leerlo. Al recargar la página se repite el login único, que no pide la contraseña mientras la sesión
+  de la Web siga abierta. La sesión se cierra sola al vencer el token y también ante cualquier 401 de la API (token alterado,
   vencido o usuario desactivado).
 - **No se envían cookies** (`credentials: 'omit'`): la API solo acepta Bearer, así que la SPA y el MVC no se mezclan.
 - **Idempotencia de la venta.** `claveOperacion` se genera con `crypto.randomUUID()` una sola vez por intento.
@@ -140,10 +145,10 @@ quien decide es la API, que vuelve a validar cada permiso.
 ```
 src/
   api/          cliente HTTP (Bearer, problem+json, 401), endpoints del contrato, tipos y errores
-  auth/         contexto de sesión en memoria y ruta protegida
+  auth/         contexto de sesión en memoria, login único con PKCE y ruta protegida
   componentes/  cabecera y layout, avisos, estados de carga y vacío, insignias, paginación, campo numérico
   facturas/     situación de cobro, cuadre y descarga del PDF
-  paginas/      Login, Catálogo, ProductoDetalle, NuevaVenta, Facturas, Factura
+  paginas/      Login (redirección a la Web), Sso (canje del código), Catálogo, ProductoDetalle, NuevaVenta, Facturas, Factura
   ventas/       carrito (lógica pura + contexto) e intento de venta (claveOperacion)
   test/         configuración de Vitest y API falsa
 ```

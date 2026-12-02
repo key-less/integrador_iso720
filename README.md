@@ -25,8 +25,8 @@ acumulativas, y las tres están terminadas:
 ## Arquitectura
 
 ```text
- Navegador (Razor MVC) ─┐                          ┌─► SQL Server (EF Core, Code First)
-                        ├─► NovaTech.Web ──────────┤
+ Navegador (Razor MVC) ─┐  login único             ┌─► SQL Server (EF Core, Code First)
+          │ código+PKCE ├─► NovaTech.Web ──────────┤
  SPA React (JWT) ───────┘   (MVC + API REST)       └─► Outbox ──► RabbitMQ ──► NovaTech.Worker
                                                                   (novatech.ventas)   (auditoría, resumen diario,
                                                                                        correos simulados .eml)
@@ -47,7 +47,8 @@ acumulativas, y las tres están terminadas:
 
 | Endpoint | Uso |
 |---|---|
-| `POST /api/auth/token` | Iniciar sesión y obtener el JWT |
+| `POST /api/auth/intercambio` | Canjear el código del login único (Web → SPA, con PKCE) por el JWT |
+| `POST /api/auth/token` | Obtener el JWT con correo y contraseña (Swagger, Postman y otros clientes) |
 | `GET /api/clientes`, `GET /api/clientes/{id}`, `POST /api/clientes` | Consultar y registrar clientes |
 | `GET /api/productos`, `GET /api/productos/{id}`, `POST /api/productos` | Consultar y registrar productos |
 | `GET /api/categorias` | Categorías activas (para el alta de productos) |
@@ -56,6 +57,16 @@ acumulativas, y las tres están terminadas:
 
 Contrato completo en Swagger (`https://localhost:7180/swagger`) y en [`docs/api/openapi.json`](docs/api/openapi.json).
 La colección Postman está en [`docs/api/`](docs/api/).
+
+### Un solo login y una sola identidad visual
+
+La Web y la SPA comparten marca (logo **N**), paleta y cabecera, y tienen **un solo login**: el de la Web.
+La SPA no pide contraseña. Cuando no tiene sesión, envía al usuario a `GET /Account/AutorizarSpa` con un `state` y un
+desafío PKCE (S256). La Web usa su sesión por cookie (o muestra su login) y regresa a la SPA con un código de un solo
+uso y 60 segundos de vida en el fragmento de la URL. La SPA lo canjea en `POST /api/auth/intercambio` por su JWT, que
+guarda solo en memoria. El enlace **Punto de venta** de la Web abre la SPA ya autenticada, y **Sistema completo** en la
+SPA vuelve a la Web. Al cerrar sesión desde la SPA, la Web pide confirmar y la cierra en las dos aplicaciones.
+Detalles y decisiones en [`docs/10`](docs/10_PARTE3_API_MENSAJERIA_SPA.md#login-único-web--spa).
 
 ---
 
@@ -74,8 +85,10 @@ npm install --prefix clients\novatech-spa
 npm run dev --prefix clients\novatech-spa                                        # https://localhost:5173
 ```
 
-Usuario administrador de desarrollo: `admin@novatech.com` / `NovaTech#2026`. Los detalles, los demás roles y los
-problemas frecuentes están en [`docs/INSTRUCCIONES_APERTURA.md`](docs/INSTRUCCIONES_APERTURA.md).
+Usuario administrador de desarrollo: `admin@novatech.com` / `NovaTech#2026`. Si definiste `Seed:AdminPassword` en
+user-secrets (lo hace `scripts/setup-dev.ps1`), la contraseña es ese valor: `dotnet user-secrets list --project
+src/NovaTech.Web`. Los detalles, los demás roles y los problemas frecuentes están en
+[`docs/INSTRUCCIONES_APERTURA.md`](docs/INSTRUCCIONES_APERTURA.md).
 
 ---
 
@@ -85,13 +98,13 @@ problemas frecuentes están en [`docs/INSTRUCCIONES_APERTURA.md`](docs/INSTRUCCI
 ./scripts/probar-todo.ps1 -ConRabbitMq   # .NET 8, .NET 10, SPA (build, Vitest, Playwright) con RabbitMQ real
 ```
 
-| Suite | Resultado (2026-12-02) |
+| Suite | Resultado (2026-12-01) |
 |---|---|
-| .NET net8.0 y net10.0 | 829/829 en cada una, 0 omitidas |
-| SPA: Vitest y Playwright | 87/87 y 2/2 |
-| Newman (colección Postman contra la API) | 31 solicitudes, 40 aserciones, 0 fallidas |
+| .NET net8.0 y net10.0 | 849/857 en cada una; las 8 omitidas necesitan RabbitMQ (`-ConRabbitMq`) |
+| SPA: Vitest y Playwright | 89/89 y 2/2 |
+| Newman (colección Postman contra la API) | 38 solicitudes, 56 aserciones, 0 fallidas |
 
-Cada caso (TC-01 a TC227) está enlazado con su prueba en las matrices [`docs/07`](docs/07_MATRIZ_PRUEBAS_Y_ENTREGABLES.md),
+Cada caso (TC-01 a TC238) está enlazado con su prueba en las matrices [`docs/07`](docs/07_MATRIZ_PRUEBAS_Y_ENTREGABLES.md),
 [`docs/09`](docs/09_MATRIZ_PRUEBAS_PARTE2.md) y [`docs/11`](docs/11_MATRIZ_PRUEBAS_PARTE3.md).
 
 ---

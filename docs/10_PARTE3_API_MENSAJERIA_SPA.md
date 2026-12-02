@@ -10,7 +10,7 @@ El mapa de rutas verificado en `docs/api/openapi.json` tiene ocho operaciones: a
 
 ### Implementación
 
-`AuthApiController` expone `POST /api/auth/token`. `JwtEmisorTokens` firma los JWT con HS256 y `JwtEventosValidacion` valida que el usuario siga activo y que su rol/permisos sigan vigentes en la base. La duración configurable por defecto es de 30 minutos (`JwtOpciones.MinutosVigencia`). La clave de firma debe venir de configuración segura; no se incluye ninguna credencial en este documento.
+`AuthApiController` expone `POST /api/auth/token` (correo y contraseña, para Swagger, Postman y clientes sin navegador) y `POST /api/auth/intercambio` (el login único de la SPA, ver más abajo). `JwtEmisorTokens` firma los JWT con HS256 y `JwtEventosValidacion` valida que el usuario siga activo y que su rol/permisos sigan vigentes en la base. La duración configurable por defecto es de 30 minutos (`JwtOpciones.MinutosVigencia`). La clave de firma debe venir de configuración segura; no se incluye ninguna credencial en este documento.
 
 `ConfiguracionApi` registra el esquema Bearer, enums JSON como texto, validación en español, el límite de solicitudes de token y la política CORS nombrada `Spa`. La política permite el origen configurado para la SPA, `GET`/`POST`, los encabezados `Authorization`/`Content-Type` y expone `Location` para que el cliente pueda abrir la factura devuelta por una venta.
 
@@ -19,6 +19,7 @@ Los controladores y rutas son:
 | Ruta | Controlador | Responsabilidad |
 |---|---|---|
 | `POST /api/auth/token` | `AuthApiController` | Emitir token para un usuario autenticado. |
+| `POST /api/auth/intercambio` | `AuthApiController` | Canjear el código del login único y su verificador PKCE por un token: 200, 400 datos inválidos, 401 código vencido, usado, con otro verificador o de un usuario desactivado. Límite de 10 canjes por minuto por IP. |
 | `GET /api/clientes`, `GET /api/clientes/{id}` | `ClientesApiController` | Consultar clientes y crédito disponible. |
 | `GET /api/productos`, `GET /api/productos/{id}` | `ProductosApiController` | Consultar catálogo, existencia y filtros. |
 | `POST /api/clientes` | `ClientesApiController` | Registrar un cliente (permiso `Clientes.Crear`): 201, 400 datos inválidos, 409 documento o email repetido. |
@@ -79,7 +80,7 @@ Archivos de referencia: `src/NovaTech.Worker/Consumo/{ConsumidorVentasRabbitMq,M
 
 ## SPA React
 
-La SPA en `clients/novatech-spa` se sirve por HTTPS en `https://localhost:5173` y consulta la API configurada en `VITE_API_URL` (por defecto `https://localhost:7180`). `AuthContext` conserva el JWT sólo en memoria: no lo escribe en `localStorage` ni `sessionStorage`; al recargar, la persona vuelve al login. `RutaProtegida` y los permisos del menú guían la interfaz, mientras el servidor valida cada solicitud.
+La SPA en `clients/novatech-spa` se sirve por HTTPS en `https://localhost:5173` y consulta la API configurada en `VITE_API_URL` (por defecto `https://localhost:7180`). La SPA no tiene formulario de contraseña: entra por el login único de la Web (sección siguiente). `AuthContext` conserva el JWT sólo en memoria: no lo escribe en `localStorage` ni `sessionStorage`; al recargar, pide otro código a la Web, que lo emite sin volver a pedir la contraseña mientras su sesión siga abierta. `RutaProtegida` y los permisos del menú guían la interfaz, mientras el servidor valida cada solicitud.
 
 `Catalogo` lista/busca productos y administra el carrito. `NuevaVenta` envía `POST /api/ventas` con una clave de operación estable para poder reintentar sin duplicar una venta. `carrito.ts` calcula en centavos un total referencial; `CalculoVenta` del servidor decide el precio, descuento e impuesto oficiales. `Facturas` permite abrir por ID y `Factura` muestra el detalle, cobros/recibos, notas de crédito, estado DGII y descarga del PDF como Blob.
 
@@ -89,12 +90,43 @@ La SPA en `clients/novatech-spa` se sirve por HTTPS en `https://localhost:5173` 
 
 ### Decisiones y límites
 
-- El token en memoria reduce su exposición a scripts que lean almacenamiento del navegador, pero hace que una recarga cierre la sesión. La vigencia y el rol siguen gobernados por la API.
+- El token en memoria reduce su exposición a scripts que lean almacenamiento del navegador. Una recarga lo pierde, pero el login único lo recupera con un ida y vuelta a la Web. La vigencia y el rol siguen gobernados por la API.
 - El total local es informativo. El cliente vuelve a consultar precios/existencia y el servidor aplica crédito, permisos y límites; los valores enviados por el navegador no son autoridad contable.
-- La SPA cubre login, catálogo, producto, alta de clientes y productos, nueva venta, factura y PDF. **Límite:** no edita ni desactiva registros, ni incluye administración o reportes: eso sigue en la aplicación MVC.
+- La SPA cubre catálogo, producto, alta de clientes y productos, nueva venta, factura y PDF. **Límite:** no edita ni desactiva registros, ni incluye administración o reportes: eso sigue en la aplicación MVC.
 - La CORS nombrada permite el origen HTTPS configurado; en desarrollo se usa el certificado de .NET si existe en `clients/novatech-spa/certs`, o un certificado local de Vite. No se debe probar contra una URL HTTP externa.
 
-Archivos de referencia: `clients/novatech-spa/src/{App.tsx,auth/AuthContext.tsx,auth/RutaProtegida.tsx}`, `paginas/{Login,Catalogo,ProductoDetalle,NuevaVenta,Facturas,Factura}.tsx`, `api/{cliente,endpoints}.ts`, `ventas/{carrito,CarritoContext}.ts(x)`, `facturas/cobro.ts` y `vite.config.ts`.
+Archivos de referencia: `clients/novatech-spa/src/{App.tsx,auth/AuthContext.tsx,auth/inicioSesionUnico.ts,auth/RutaProtegida.tsx}`, `paginas/{Login,Sso,Catalogo,ProductoDetalle,NuevaVenta,Facturas,Factura}.tsx`, `api/{cliente,endpoints}.ts`, `ventas/{carrito,CarritoContext}.ts(x)`, `facturas/cobro.ts` y `vite.config.ts`.
+
+## Login único Web → SPA
+
+La Web y la SPA son dos aplicaciones (el Paso 6 pide un cliente independiente que consuma la API), pero la persona ve
+un solo sistema: la misma marca **N**, la misma paleta y un solo login, el de la Web.
+
+1. La SPA genera un `state` y un verificador PKCE aleatorios (32 bytes, base64url), los guarda en `sessionStorage`
+   solo hasta volver y abre `GET /Account/AutorizarSpa?state=…&desafio=…`, con el desafío = SHA-256 del verificador.
+2. `AccountController.AutorizarSpa` exige la cookie de la Web. Sin sesión, el usuario pasa por el login de la Web y
+   vuelve a la misma URL. Con sesión, `CodigosAccesoSpa` emite un código aleatorio de 32 bytes y responde
+   `302` a `https://localhost:5173/sso#codigo=…&state=…` con `Cache-Control: no-store`.
+3. `/sso` borra el fragmento de la barra de direcciones, comprueba que el `state` sea el que generó esa pestaña y canjea
+   el código con el verificador en `POST /api/auth/intercambio`. La respuesta es la misma de `POST /api/auth/token`.
+4. **Cerrar sesión** en la SPA descarta el token y abre `GET /Account/Logout`, que pide confirmar; el `POST` (con
+   antifalsificación) cierra la cookie de la Web.
+
+| Decisión | Motivo |
+|---|---|
+| El código viaja en el fragmento (`#`), no en la consulta | El fragmento no se envía al servidor de la SPA ni queda en sus registros o en el `Referer`. |
+| PKCE S256 y `state` | Un código interceptado no sirve sin el verificador, que nunca sale de la pestaña; el `state` impide inyectar en la SPA el código de otra persona. |
+| Código de un solo uso, 60 s, guardado como hash | `CodigosAccesoSpa` guarda el SHA-256 del código, lo retira al primer intento (aunque el verificador sea incorrecto) y compara en tiempo constante. Admite hasta 10 000 pendientes. |
+| `form-action` de la CSP admite el origen de la SPA | El `POST` del login termina en un `302` hacia `/sso` y el navegador aplica `form-action` también a esa redirección. Solo se agrega el origen de `Spa:Url`. |
+| `GET /Account/Logout` solo confirma | Un `GET` que cerrara sesión permitiría cerrarla desde cualquier página ajena (CSRF). |
+| `POST /api/auth/token` se mantiene | Swagger, Postman/Newman y otros clientes sin navegador siguen pidiendo token con credenciales. |
+
+**Límites.** Los códigos pendientes viven en memoria: con varias instancias de la Web haría falta un almacén compartido
+(por ejemplo Redis). Cerrar la sesión desde la Web no invalida un JWT ya emitido en otra pestaña de la SPA: sigue
+vigente hasta 30 minutos, aunque la API rechaza en cada solicitud a un usuario desactivado o con el rol cambiado.
+
+Pruebas: `CodigosAccesoSpaTests`, `InicioSesionUnicoTests` y `LayoutTests` (.NET); `App.test.tsx` y `e2e/smoke.spec.ts`
+(SPA); carpeta **6. Login único Web → SPA** de la colección Postman, evidencia `docs/evidencias/120_newman_login_unico.txt`.
 
 ## Decisiones de integración y evidencia
 
