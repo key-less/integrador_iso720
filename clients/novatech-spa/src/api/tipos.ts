@@ -77,6 +77,35 @@ export interface ClienteApi {
   tipoComprobante: TipoComprobante;
 }
 
+/** Categoría activa (`GET /api/categorias`). */
+export interface CategoriaApi {
+  id: number;
+  nombre: string;
+}
+
+/** Cuerpo de `POST /api/clientes`. */
+export interface ClienteSolicitud {
+  tipoDocumento: TipoDocumento;
+  numeroDocumento: string;
+  nombre: string;
+  razonSocial?: string;
+  email: string;
+  telefono: string;
+  direccion?: string;
+  limiteCredito: number;
+}
+
+/** Cuerpo de `POST /api/productos`. El producto nace con existencia 0. */
+export interface ProductoSolicitud {
+  categoriaId: number;
+  sku: string;
+  nombre: string;
+  descripcion?: string;
+  precio: number;
+  costo: number;
+  stockMinimo: number;
+}
+
 export interface LineaVentaSolicitud {
   productoId: number;
   cantidad: number;

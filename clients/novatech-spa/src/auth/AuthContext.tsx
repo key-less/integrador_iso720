@@ -109,7 +109,10 @@ export function useAuth(): ValorAuth {
 /** Nombres de los permisos que usa el cliente (los mismos de `Permisos` en el servidor). */
 export const PERMISOS = {
   productosVer: 'Productos.Ver',
+  productosCrear: 'Productos.Crear',
+  categoriasVer: 'Categorias.Ver',
   clientesVer: 'Clientes.Ver',
+  clientesCrear: 'Clientes.Crear',
   ventasCrear: 'Ventas.Crear',
   facturacionEmitir: 'Facturacion.Emitir',
   facturacionVer: 'Facturacion.Ver',

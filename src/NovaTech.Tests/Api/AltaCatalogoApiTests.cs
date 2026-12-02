@@ -217,4 +217,24 @@ public class AltaCatalogoApiTests : IClassFixture<NovaTechWebFactory>
         (await anonimo.PostAsJsonAsync("/api/clientes", Cliente("c5"))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await anonimo.PostAsJsonAsync("/api/productos", Producto(1, "ALTA-P4"))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
+
+    [Fact]
+    public async Task TC227_ListarCategorias_SoloActivasOrdenadas_YSinPermiso403()
+    {
+        var zeta = await CategoriaAsync("Zeta Alta cat");
+        var alfa = await CategoriaAsync("Alfa Alta cat");
+        var inactiva = await CategoriaAsync("Inactiva Alta cat", activa: false);
+        var vendedor = await _factory.ClienteApiAsync(NovaTechWebFactory.VendedorEmail);
+        var facturacion = await _factory.ClienteApiAsync(await _factory.UsuarioConRolAsync(ApiPrueba.RolFacturacion));
+
+        var respuesta = await vendedor.GetAsync("/api/categorias");
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+        var categorias = (await respuesta.JsonAsync()).AsArray()
+            .Select(c => (Id: c!["id"]!.GetValue<int>(), Nombre: c["nombre"]!.GetValue<string>()))
+            .ToList();
+        categorias.Select(c => c.Id).Should().Contain([zeta, alfa]).And.NotContain(inactiva);
+        categorias.Select(c => c.Nombre).Should().BeInAscendingOrder(StringComparer.CurrentCultureIgnoreCase);
+        (await facturacion.GetAsync("/api/categorias")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
 }

@@ -364,6 +364,11 @@ fieldset.tarjeta {
   margin: 0;
 }
 
+.campo__opcional {
+  font-weight: 400;
+  color: var(--texto-tenue);
+}
+
 .campo__error {
   font-size: 0.85rem;
   color: var(--peligro);
@@ -372,9 +377,12 @@ fieldset.tarjeta {
 
 input[type='text'],
 input[type='email'],
+input[type='tel'],
 input[type='password'],
 input[type='search'],
-input[type='number'] {
+input[type='number'],
+select,
+textarea {
   font: inherit;
   color: inherit;
   padding: 0.55rem 0.7rem;
@@ -384,13 +392,26 @@ input[type='number'] {
   width: 100%;
 }
 
-input:focus-visible {
+textarea {
+  resize: vertical;
+  min-height: 4.5rem;
+}
+
+select {
+  cursor: pointer;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
   outline: none;
   border-color: var(--nt-acento);
   box-shadow: var(--foco);
 }
 
-input[aria-invalid='true'] {
+input[aria-invalid='true'],
+select[aria-invalid='true'],
+textarea[aria-invalid='true'] {
   border-color: var(--peligro);
 }
 
@@ -1195,5 +1216,63 @@ input:disabled {
 
   .tabla-contenedor {
     overflow: visible;
+  }
+}
+
+/* ── Formularios de alta (clientes y productos) ───────────────────────── */
+
+.formulario-alta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 52rem;
+}
+
+.formulario-alta__grupo {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.formulario-alta__grupo + .formulario-alta__grupo {
+  border-top: 1px solid var(--borde);
+  padding-top: 1rem;
+}
+
+.formulario-alta__fila {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1rem;
+}
+
+.formulario-alta__fila--tres {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.formulario-alta__monto {
+  max-width: 14rem;
+  text-align: right;
+}
+
+.formulario-alta__acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+@media (max-width: 640px) {
+  .formulario-alta__fila,
+  .formulario-alta__fila--tres {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .formulario-alta__monto {
+    max-width: none;
+  }
+
+  .formulario-alta__acciones .boton {
+    width: 100%;
   }
 }

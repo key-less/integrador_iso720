@@ -64,6 +64,13 @@ const EXPLICACION_RECHAZO: Record<MotivoRechazoVenta, string> = {
   ErrorEmision: 'La factura no se pudo emitir. Inténtelo de nuevo en unos minutos o avise al administrador.',
 };
 
+/** Rechazos del alta de clientes y productos (`MotivoRechazoCreacion` en el servidor). */
+const EXPLICACION_ALTA: Record<string, string> = {
+  Duplicado: 'Ya existe un registro con esos datos. Revise el documento, el email o el SKU.',
+  CategoriaNoDisponible: 'La categoría elegida ya no está disponible. Elija otra.',
+  PrecioMenorQueCosto: 'El precio de venta no puede ser menor que el costo.',
+};
+
 export function explicarRechazo(codigo: string | null | undefined): string {
   if (codigo && codigo in EXPLICACION_RECHAZO) {
     return EXPLICACION_RECHAZO[codigo as MotivoRechazoVenta];
@@ -74,6 +81,8 @@ export function explicarRechazo(codigo: string | null | undefined): string {
 /** Explicación general según el código HTTP, cuando no es un rechazo de negocio. */
 export function explicarEstado(status: number, problema: ProblemDetails | null): string {
   // La API distingue por `codigo` incluso fuera del 422 (409 Concurrencia, 503 SecuenciaAgotada, 500 ErrorEmision).
+  const alta = problema?.codigo ? EXPLICACION_ALTA[problema.codigo] : undefined;
+  if (alta) return alta;
   const porCodigo = problema?.codigo && problema.codigo in EXPLICACION_RECHAZO && problema.codigo !== 'Ninguno';
   if (porCodigo && [409, 422, 500, 503].includes(status)) return explicarRechazo(problema?.codigo);
   switch (status) {
