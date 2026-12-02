@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using NovaTech.Application.Interfaces;
 using NovaTech.Application.Services;
@@ -23,6 +24,8 @@ public static class ConfiguracionApi
     public const string PoliticaCors = "Spa";
     public const string PoliticaLogin = "login";
     public const int IntentosLoginPorMinuto = 5;
+    public const string PoliticaIntercambio = "intercambio";
+    public const int CanjesPorMinuto = 10;
     public const string OrigenSpaPorDefecto = "https://localhost:5173";
 
     public static IServiceCollection AgregarApiRest(this IServiceCollection services, IConfiguration configuracion)
@@ -31,6 +34,8 @@ public static class ConfiguracionApi
         var jwt = JwtOpciones.Cargar(configuracion);
         services.Configure<JwtOpciones>(configuracion.GetSection(JwtOpciones.Seccion));
         services.AddSingleton<JwtEmisorTokens>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<CodigosAccesoSpa>();
         services.AddScoped<JwtEventosValidacion>();
         services.AddScoped<IConsultaApiService, ConsultaApiService>();
 
@@ -101,6 +106,9 @@ public static class ConfiguracionApi
             o.AddPolicy(PoliticaLogin, contexto => RateLimitPartition.GetFixedWindowLimiter(
                 contexto.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = IntentosLoginPorMinuto, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+            o.AddPolicy(PoliticaIntercambio, contexto => RateLimitPartition.GetFixedWindowLimiter(
+                contexto.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = CanjesPorMinuto, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
             o.OnRejected = async (contexto, _) =>
             {
                 if (contexto.Lease.TryGetMetadata(MetadataName.RetryAfter, out var espera))
@@ -108,8 +116,10 @@ public static class ConfiguracionApi
                     contexto.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(espera.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
                 }
 
-                await ProblemasApi.EscribirAsync(contexto.HttpContext, StatusCodes.Status429TooManyRequests,
-                    $"Se superó el límite de {IntentosLoginPorMinuto} solicitudes de token por minuto. Espere e intente de nuevo.");
+                var esCanje = contexto.HttpContext.Request.Path.StartsWithSegments("/api/auth/intercambio");
+                await ProblemasApi.EscribirAsync(contexto.HttpContext, StatusCodes.Status429TooManyRequests, esCanje
+                    ? $"Se superó el límite de {CanjesPorMinuto} canjes de código por minuto. Espere e intente de nuevo."
+                    : $"Se superó el límite de {IntentosLoginPorMinuto} solicitudes de token por minuto. Espere e intente de nuevo.");
             };
         });
 

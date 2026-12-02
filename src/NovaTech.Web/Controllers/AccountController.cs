@@ -14,11 +14,15 @@ public class AccountController : Controller
     public const string MensajeCredencialesInvalidas = "Email o contraseña incorrectos.";
 
     private readonly IUsuarioService _usuarioService;
+    private readonly CodigosAccesoSpa _codigosSpa;
+    private readonly IConfiguration _configuracion;
     private readonly ILogger<AccountController> _logger;
 
-    public AccountController(IUsuarioService usuarioService, ILogger<AccountController> logger)
+    public AccountController(IUsuarioService usuarioService, CodigosAccesoSpa codigosSpa, IConfiguration configuracion, ILogger<AccountController> logger)
     {
         _usuarioService = usuarioService;
+        _codigosSpa = codigosSpa;
+        _configuracion = configuracion;
         _logger = logger;
     }
 
@@ -58,9 +62,37 @@ public class AccountController : Controller
         return RedirectALocal(model.ReturnUrl);
     }
 
+    /// <summary>
+    /// Login único con la SPA: con la sesión de la Web ya iniciada (si no, la cookie lleva primero al login),
+    /// emite un código de un solo uso atado al desafío PKCE y vuelve a la SPA configurada en <c>Spa:Url</c>.
+    /// El código va en el fragmento (#) para que no llegue a ningún servidor ni quede en registros.
+    /// </summary>
+    [HttpGet]
+    public IActionResult AutorizarSpa(string? state, string? desafio)
+    {
+        if (ConfiguracionSpa.Url(_configuracion) is not { } urlSpa) return NotFound();
+        if (!CodigosAccesoSpa.EsEstadoValido(state) || !CodigosAccesoSpa.EsDesafioValido(desafio)) return BadRequest();
+        if (SesionUsuario.ObtenerId(User) is not { } id) return Challenge();
+
+        if (_codigosSpa.Emitir(id, desafio!) is not { } codigo)
+        {
+            _logger.LogWarning("No se emitió el código de acceso a la SPA para el usuario {UsuarioId}: demasiados pendientes.", id);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        _logger.LogInformation("Código de acceso a la SPA emitido para el usuario {UsuarioId} desde {Ip}.", id, IpCliente());
+        Response.Headers.CacheControl = "no-store";
+        return Redirect($"{urlSpa}sso#codigo={codigo}&state={state}");
+    }
+
+    /// <summary>Confirmación del cierre de sesión. La SPA llega aquí: un GET nunca cierra la sesión (CSRF).</summary>
+    [HttpGet]
+    public IActionResult Logout() => View();
+
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Logout()
+    [ActionName(nameof(Logout))]
+    public async Task<IActionResult> LogoutConfirmado()
     {
         var id = SesionUsuario.ObtenerId(User);
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);

@@ -31,7 +31,7 @@ export interface UsuarioApi {
   permisos: string[];
 }
 
-/** Respuesta de `POST /api/auth/token`. */
+/** Respuesta de `POST /api/auth/intercambio` (y de `POST /api/auth/token`). */
 export interface TokenRespuesta {
   accessToken: string;
   tokenType: 'Bearer';

@@ -1,55 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { ApiError } from '../api/errores';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { destinoSeguro } from '../auth/inicioSesionUnico';
 import { Aviso } from '../componentes/Estados';
 import { Marca } from '../componentes/Layout';
 
-function mensajeLogin(error: unknown): { titulo: string; detalle?: string } {
-  if (error instanceof ApiError) {
-    if (error.status === 401) return { titulo: 'Correo o contraseña incorrectos.', detalle: error.detalle ?? undefined };
-    if (error.status === 429) return { titulo: error.explicacion };
-    if (error.status === 400) return { titulo: 'Escriba un correo y una contraseña válidos.', detalle: error.mensajesValidacion.join(' ') };
-    return { titulo: error.explicacion, detalle: error.detalle ?? undefined };
-  }
-  return { titulo: 'No se pudo iniciar sesión.', detalle: error instanceof Error ? error.message : undefined };
-}
-
-export function Login() {
-  const { autenticado, iniciarSesion, aviso } = useAuth();
-  const navegar = useNavigate();
-  const ubicacion = useLocation();
-  const destino = (ubicacion.state as { desde?: string } | null)?.desde ?? '/catalogo';
-
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const avisoRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (error) avisoRef.current?.focus();
-  }, [error]);
-
-  if (autenticado) return <Navigate to={destino} replace />;
-
-  async function enviar(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setEnviando(true);
-    try {
-      await iniciarSesion(email.trim(), password);
-      navegar(destino, { replace: true });
-    } catch (err) {
-      setError(err);
-      setPassword('');
-    } finally {
-      setEnviando(false);
-    }
-  }
-
-  const m = error ? mensajeLogin(error) : null;
-
+/** Estructura de las pantallas de acceso: el mismo panel de marca que el login de la Web. */
+export function PantallaAcceso({ children }: { children: ReactNode }) {
   return (
     <div className="login">
       <aside className="login__marca">
@@ -62,45 +19,59 @@ export function Login() {
         </ul>
       </aside>
       <main className="login__panel" id="contenido">
-        <form className="tarjeta login__formulario" onSubmit={enviar} noValidate aria-describedby="login-ayuda">
-          <h1>Iniciar sesión</h1>
-          <p id="login-ayuda" className="texto-tenue">
-            Use su cuenta de NovaTech. La sesión dura 30 minutos y se cierra al recargar la página.
-          </p>
-          {aviso && !m && <Aviso tipo="advertencia" titulo={aviso} />}
-          {m && (
-            <Aviso ref={avisoRef} tipo="error" titulo={m.titulo}>
-              {m.detalle && m.detalle !== m.titulo && <p>{m.detalle}</p>}
-            </Aviso>
-          )}
-          <div className="campo">
-            <label htmlFor="email">Correo electrónico</label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="username"
-              required
-              autoFocus
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-          <div className="campo">
-            <label htmlFor="password">Contraseña</label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-          <button type="submit" className="boton boton--primario boton--bloque" disabled={enviando || !email.trim() || !password}>
-            {enviando ? 'Verificando…' : 'Entrar'}
-          </button>
-        </form>
+        <div className="tarjeta login__formulario">{children}</div>
       </main>
     </div>
+  );
+}
+
+/**
+ * La SPA no tiene formulario de contraseña: el login es único y vive en la Web de NovaTech.
+ * Sin aviso pendiente, redirige de inmediato; tras un vencimiento o un 401 explica qué pasó y espera la acción.
+ */
+export function Login() {
+  const { autenticado, iniciarSesion, aviso, saliendo } = useAuth();
+  const ubicacion = useLocation();
+  const destino = destinoSeguro((ubicacion.state as { desde?: string } | null)?.desde);
+  const [redirigiendo, setRedirigiendo] = useState(false);
+  const iniciado = useRef(false);
+
+  useEffect(() => {
+    if (autenticado || aviso || saliendo || iniciado.current) return;
+    iniciado.current = true;
+    setRedirigiendo(true);
+    void iniciarSesion(destino);
+  }, [autenticado, aviso, saliendo, iniciarSesion, destino]);
+
+  if (autenticado) return <Navigate to={destino} replace />;
+
+  if (saliendo)
+    return (
+      <PantallaAcceso>
+        <h1>Cerrando sesión</h1>
+        <p className="cargando" role="status">
+          <span className="cargando__giro" aria-hidden="true" />
+          Abriendo NovaTech para confirmar el cierre…
+        </p>
+      </PantallaAcceso>
+    );
+
+  return (
+    <PantallaAcceso>
+      <h1>Iniciar sesión</h1>
+      {aviso && <Aviso tipo="advertencia" titulo={aviso} />}
+      <p className="texto-tenue">El acceso es el mismo de NovaTech: se usa la sesión abierta en la gestión o se piden sus credenciales allí.</p>
+      <button
+        type="button"
+        className="boton boton--primario boton--bloque"
+        disabled={redirigiendo}
+        onClick={() => {
+          setRedirigiendo(true);
+          void iniciarSesion(destino);
+        }}
+      >
+        {redirigiendo ? 'Abriendo NovaTech…' : 'Continuar con NovaTech'}
+      </button>
+    </PantallaAcceso>
   );
 }

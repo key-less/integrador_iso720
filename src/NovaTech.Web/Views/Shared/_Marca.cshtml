@@ -1,0 +1,14 @@
+@model string?
+@* Misma marca que la SPA (clients/novatech-spa/src/componentes/Layout.tsx): logo N, nombre y producto. *@
+<span class="marca marca--clara">
+    <svg class="marca__logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <rect width="32" height="32" rx="7" fill="currentColor" />
+        <path d="M9 23V9h2.6l7.2 9.6V9H21v14h-2.6l-7.2-9.6V23z" fill="var(--marca-letra)" />
+        <circle cx="24.5" cy="8" r="2.5" fill="var(--nt-acento)" />
+    </svg>
+    <span class="marca__nombre">NovaTech</span>
+    @if (!string.IsNullOrEmpty(Model))
+    {
+        <span class="marca__producto">@Model</span>
+    }
+</span>

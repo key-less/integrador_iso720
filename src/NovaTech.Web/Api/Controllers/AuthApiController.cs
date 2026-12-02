@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using NovaTech.Application.DTOs;
 using NovaTech.Application.Interfaces;
 using NovaTech.Web.Api.Contratos;
 using NovaTech.Web.Security;
@@ -13,15 +14,18 @@ namespace NovaTech.Web.Api.Controllers;
 public sealed class AuthApiController : ApiControllerBase
 {
     public const string MensajeCredencialesInvalidas = "Email o contraseña incorrectos.";
+    public const string MensajeCodigoInvalido = "El código de acceso no es válido, venció o ya se usó. Inicie sesión de nuevo.";
 
     private readonly IUsuarioService _usuarios;
     private readonly JwtEmisorTokens _emisor;
+    private readonly CodigosAccesoSpa _codigos;
     private readonly ILogger<AuthApiController> _logger;
 
-    public AuthApiController(IUsuarioService usuarios, JwtEmisorTokens emisor, ILogger<AuthApiController> logger)
+    public AuthApiController(IUsuarioService usuarios, JwtEmisorTokens emisor, CodigosAccesoSpa codigos, ILogger<AuthApiController> logger)
     {
         _usuarios = usuarios;
         _emisor = emisor;
+        _codigos = codigos;
         _logger = logger;
     }
 
@@ -59,6 +63,48 @@ public sealed class AuthApiController : ApiControllerBase
             return Problema(StatusCodes.Status401Unauthorized, MensajeCredencialesInvalidas);
         }
 
+        return RespuestaConToken(usuario);
+    }
+
+    /// <summary>Canjea el código del login único por un token de acceso (JWT).</summary>
+    /// <remarks>
+    /// La SPA no tiene formulario propio: la persona inicia sesión en la Web, que emite un código de un solo uso en
+    /// <c>GET /Account/AutorizarSpa</c> atado a un desafío PKCE (S256). Aquí la SPA envía ese código con su verificador.
+    /// El código vence a los 60 segundos y se invalida en el primer intento, sea correcto o no.
+    ///
+    ///     POST /api/auth/intercambio
+    ///     { "codigo": "Jx3bW0yq8Zt1mY2kQ7rN4vP6sH9cL5aE0fD8gT2uB1o", "verificador": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk" }
+    /// </remarks>
+    /// <response code="200">Token emitido. Envíelo como <c>Authorization: Bearer &lt;accessToken&gt;</c>.</response>
+    /// <response code="400">Faltan el código o el verificador, o el verificador no tiene el formato de PKCE.</response>
+    /// <response code="401">Código inexistente, vencido o ya usado, verificador incorrecto o usuario inactivo.</response>
+    /// <response code="429">Se superaron las solicitudes de canje por minuto desde esta IP.</response>
+    [HttpPost("intercambio")]
+    [AllowAnonymous]
+    [EnableRateLimiting(ConfiguracionApi.PoliticaIntercambio)]
+    [Consumes("application/json")]
+    [ProducesResponseType<RespuestaToken>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, ProblemasApi.TipoContenido)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, ProblemasApi.TipoContenido)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, ProblemasApi.TipoContenido)]
+    public async Task<IActionResult> Intercambio([FromBody] SolicitudIntercambio solicitud)
+    {
+        var usuario = _codigos.Canjear(solicitud.Codigo, solicitud.Verificador) is { } id
+            ? await _usuarios.ObtenerSesionActivaAsync(id)
+            : null;
+
+        if (usuario is null)
+        {
+            _logger.LogWarning("Canje de código de acceso rechazado desde {Ip}.", HttpContext.Connection.RemoteIpAddress);
+            Response.Headers.WWWAuthenticate = "Bearer";
+            return Problema(StatusCodes.Status401Unauthorized, MensajeCodigoInvalido);
+        }
+
+        return RespuestaConToken(usuario);
+    }
+
+    private OkObjectResult RespuestaConToken(UsuarioAutenticadoDto usuario)
+    {
         var token = _emisor.Emitir(usuario);
         _logger.LogInformation("Token de API emitido para el usuario {UsuarioId} desde {Ip}.", usuario.Id, HttpContext.Connection.RemoteIpAddress);
 

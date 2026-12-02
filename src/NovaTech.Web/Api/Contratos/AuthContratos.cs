@@ -19,6 +19,23 @@ public sealed class SolicitudToken
     public string Password { get; set; } = string.Empty;
 }
 
+/// <summary>Código de un solo uso emitido por la Web (login único) y su verificador PKCE.</summary>
+public sealed class SolicitudIntercambio
+{
+    /// <summary>Código recibido en el fragmento de <c>/sso</c>. Sirve una sola vez y vence en 60 segundos.</summary>
+    /// <example>Jx3bW0yq8Zt1mY2kQ7rN4vP6sH9cL5aE0fD8gT2uB1o</example>
+    [Required(ErrorMessage = "El código es obligatorio.")]
+    [StringLength(64, ErrorMessage = "El código no puede exceder los 64 caracteres.")]
+    public string Codigo { get; set; } = string.Empty;
+
+    /// <summary>Verificador PKCE (RFC 7636): su SHA-256 en base64url debe ser el desafío enviado al autorizar.</summary>
+    /// <example>dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk</example>
+    [Required(ErrorMessage = "El verificador es obligatorio.")]
+    [StringLength(128, MinimumLength = 43, ErrorMessage = "El verificador debe tener entre 43 y 128 caracteres.")]
+    [RegularExpression("^[A-Za-z0-9._~-]+$", ErrorMessage = "El verificador solo admite letras, dígitos y - . _ ~.")]
+    public string Verificador { get; set; } = string.Empty;
+}
+
 /// <summary>Token de acceso emitido.</summary>
 public sealed record RespuestaToken
 {
