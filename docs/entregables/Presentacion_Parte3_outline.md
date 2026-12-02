@@ -69,10 +69,10 @@
 
 ## Diapositiva 8 — Evidencia y cierre
 
-- Las suites completas registraron 828 aprobadas y cero omitidas/fallidas en net8.0 y net10.0 con RabbitMQ real (01/12/2026).
-- La matriz enumera 157 IDs TC70–TC226; ocho dependen del broker real.
+- Las suites completas registraron 829 aprobadas y cero omitidas/fallidas en net8.0 y net10.0 con RabbitMQ real (02/12/2026).
+- La matriz enumera 158 IDs TC70–TC227; ocho dependen del broker real.
 - Newman ejecutó 31 solicitudes y 40 aserciones, sin fallas.
-- La SPA pasó 65 pruebas Vitest y 2 de Playwright; Edge descargó un PDF cuya firma `%PDF` se verificó.
+- La SPA pasó 87 pruebas Vitest y 2 de Playwright, e incluye el alta de clientes y productos; Edge descargó un PDF cuya firma `%PDF` se verificó.
 - El informe `.docx` y la presentación `.pptx` se generan con `docs/entregables/_generador/`. La exploración manual por una persona sigue marcada NO EJECUTADA.
 
 **Nota del orador:** Cerrar mostrando `docs/evidencias/LEEME_ejecucion.md` y la matriz. No afirmar que hubo una exploración manual por una persona. Fuentes numéricas: `docs/11_MATRIZ_PRUEBAS_PARTE3.md` y `docs/evidencias/110_newman_alta_api.txt`.

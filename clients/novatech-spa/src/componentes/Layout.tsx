@@ -48,6 +48,7 @@ export function Layout() {
               </NavLink>
             )}
             {tienePermiso(PERMISOS.facturacionVer) && <NavLink to="/facturas">Facturas</NavLink>}
+            {tienePermiso(PERMISOS.clientesCrear) && <NavLink to="/clientes/nuevo">Nuevo cliente</NavLink>}
           </nav>
           {usuario && (
             <div className="cabecera__usuario">

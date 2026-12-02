@@ -80,6 +80,71 @@
         }
       }
     },
+    "/api/categorias": {
+      "get": {
+        "tags": [
+          "Categorías"
+        ],
+        "summary": "Lista las categorías activas, ordenadas por nombre.",
+        "description": "Son las únicas que acepta `POST /api/productos`; la lista es corta y no se pagina.\n\nRequiere el permiso `Categorias.Ver`.",
+        "responses": {
+          "200": {
+            "description": "Categorías activas.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CategoriaApi"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CategoriaApi"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CategoriaApi"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin token, o el token está vencido, alterado o pertenece a un usuario desactivado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El token es válido, pero el rol del usuario no tiene el permiso requerido.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/clientes": {
       "get": {
         "tags": [
@@ -932,6 +997,25 @@
   },
   "components": {
     "schemas": {
+      "CategoriaApi": {
+        "required": [
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "example": 3
+          },
+          "nombre": {
+            "type": "string",
+            "example": "Componentes"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Categoría activa, para elegirla al registrar un producto."
+      },
       "ClienteApi": {
         "required": [
           "email",
@@ -1914,6 +1998,10 @@
     {
       "name": "Autenticación",
       "description": "Emisión de tokens de acceso."
+    },
+    {
+      "name": "Categorías",
+      "description": "Categorías del catálogo."
     },
     {
       "name": "Clientes",

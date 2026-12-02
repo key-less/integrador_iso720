@@ -15,9 +15,9 @@ Reparto según las notas de `Presentacion_Parte3_NovaTech_ISO720.pptx` (13 diapo
 - **Yessel:** La Parte 2 dejó la operación segura dentro de la Web; la Parte 3 la abre a otros sistemas con una API REST, eventos por RabbitMQ, un Worker que los procesa y una SPA que vende contra la API.
 - **Saul:** La API usa su propio esquema JWT por HTTPS, cada ruta exige su permiso en el servidor y los errores salen siempre como ProblemDetails; vender, registrar clientes o productos pasa por los mismos servicios que las pantallas.
 - **Jose:** La venta y su evento se guardan en la misma transacción local (outbox); así no hace falta una transacción distribuida entre SQL Server y RabbitMQ.
-- **Emmanuel:** La SPA guarda el token solo en memoria, y el total del carrito es una referencia: el servidor vuelve a calcular precio, crédito y existencia.
+- **Emmanuel:** La SPA guarda el token solo en memoria, y el total del carrito es una referencia: el servidor vuelve a calcular precio, crédito y existencia. Las altas de clientes y productos validan en pantalla, pero los duplicados y el dígito verificador los decide la API.
 - **Railinzon:** Ningún formulario pide escribir números fiscales: cada prefijo tiene su contador, y una venta se anula con una nota de crédito E34 que conserva la factura original.
-- **Kevin:** 828 pruebas en .NET 8 y otras 828 en .NET 10 con RabbitMQ real, 65 + 2 en la SPA y 40 aserciones de Newman, todas en verde; la matriz enlaza cada caso, del TC70 al TC226, con su prueba.
+- **Kevin:** 829 pruebas en .NET 8 y otras 829 en .NET 10 con RabbitMQ real, 87 + 2 en la SPA y 40 aserciones de Newman, todas en verde; la matriz enlaza cada caso, del TC70 al TC227, con su prueba.
 
 ## Preguntas probables
 - **¿Por qué JWT y no la misma cookie del sitio web?** (Saul) La API la usan clientes que no son el navegador del sitio. Con un esquema aparte, una cookie robada no sirve para llamar la API y no hace falta antiforgery.

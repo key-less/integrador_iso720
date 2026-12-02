@@ -23,6 +23,7 @@ Los controladores y rutas son:
 | `GET /api/productos`, `GET /api/productos/{id}` | `ProductosApiController` | Consultar catálogo, existencia y filtros. |
 | `POST /api/clientes` | `ClientesApiController` | Registrar un cliente (permiso `Clientes.Crear`): 201, 400 datos inválidos, 409 documento o email repetido. |
 | `POST /api/productos` | `ProductosApiController` | Registrar un producto con existencia 0 (permiso `Productos.Crear`): 201, 400, 409 SKU repetido, 422 categoría no disponible o precio menor que costo. |
+| `GET /api/categorias` | `CategoriasApiController` | Listar las categorías activas, ordenadas por nombre (permiso `Categorias.Ver`); alimenta el formulario de alta de productos. |
 | `POST /api/ventas` | `VentasApiController` | Registrar la venta y emitir la factura en la misma transacción. |
 | `GET /api/facturas/{id}`, `GET /api/facturas/{id}/pdf` | `FacturasApiController` | Consultar detalle y descargar su PDF. |
 
@@ -82,13 +83,15 @@ La SPA en `clients/novatech-spa` se sirve por HTTPS en `https://localhost:5173` 
 
 `Catalogo` lista/busca productos y administra el carrito. `NuevaVenta` envía `POST /api/ventas` con una clave de operación estable para poder reintentar sin duplicar una venta. `carrito.ts` calcula en centavos un total referencial; `CalculoVenta` del servidor decide el precio, descuento e impuesto oficiales. `Facturas` permite abrir por ID y `Factura` muestra el detalle, cobros/recibos, notas de crédito, estado DGII y descarga del PDF como Blob.
 
+`NuevoCliente` (`/clientes/nuevo`) y `NuevoProducto` (`/productos/nuevo`) registran clientes y productos con `POST /api/clientes` y `POST /api/productos`. Solo aparecen para los roles con `Clientes.Crear` o con `Productos.Crear` y `Categorias.Ver`. `altas/validacion.ts` repite en el navegador las reglas de forma de la API (obligatorios, largos, RNC de 9 dígitos, cédula de 11, precio no menor que el costo); el dígito verificador y los duplicados los decide el servidor. Un 400 se muestra junto a cada campo, un 409 `Duplicado` o un 422 se explica en lenguaje de negocio y, si no hubo respuesta, se avisa que reintentar es seguro porque la API rechaza el registro repetido. Capturas `111` a `114`.
+
 `resumenCobro` reconoce que una venta de contado puede estar pagada y tener saldo cero aunque no tenga pagos de CxC; la venta de contado se contabiliza en la venta, mientras `pagos` representa cobros aplicados a cuentas por cobrar. Una nota de crédito posterior se presenta aparte y no reduce el efectivo bruto de la venta.
 
 ### Decisiones y límites
 
 - El token en memoria reduce su exposición a scripts que lean almacenamiento del navegador, pero hace que una recarga cierre la sesión. La vigencia y el rol siguen gobernados por la API.
 - El total local es informativo. El cliente vuelve a consultar precios/existencia y el servidor aplica crédito, permisos y límites; los valores enviados por el navegador no son autoridad contable.
-- La SPA cubre login, catálogo, producto, nueva venta, factura y PDF. **Límite:** no incluye las pantallas completas de administración, reportes ni los CRUD MVC.
+- La SPA cubre login, catálogo, producto, alta de clientes y productos, nueva venta, factura y PDF. **Límite:** no edita ni desactiva registros, ni incluye administración o reportes: eso sigue en la aplicación MVC.
 - La CORS nombrada permite el origen HTTPS configurado; en desarrollo se usa el certificado de .NET si existe en `clients/novatech-spa/certs`, o un certificado local de Vite. No se debe probar contra una URL HTTP externa.
 
 Archivos de referencia: `clients/novatech-spa/src/{App.tsx,auth/AuthContext.tsx,auth/RutaProtegida.tsx}`, `paginas/{Login,Catalogo,ProductoDetalle,NuevaVenta,Facturas,Factura}.tsx`, `api/{cliente,endpoints}.ts`, `ventas/{carrito,CarritoContext}.ts(x)`, `facturas/cobro.ts` y `vite.config.ts`.

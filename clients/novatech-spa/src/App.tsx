@@ -7,6 +7,8 @@ import { Factura } from './paginas/Factura';
 import { Facturas } from './paginas/Facturas';
 import { Login } from './paginas/Login';
 import { NuevaVenta } from './paginas/NuevaVenta';
+import { NuevoCliente } from './paginas/NuevoCliente';
+import { NuevoProducto } from './paginas/NuevoProducto';
 import { ProductoDetalle } from './paginas/ProductoDetalle';
 import { CarritoProvider } from './ventas/CarritoContext';
 
@@ -41,6 +43,22 @@ export function App() {
               element={
                 <RutaProtegida permisos={[PERMISOS.productosVer]}>
                   <Catalogo />
+                </RutaProtegida>
+              }
+            />
+            <Route
+              path="/productos/nuevo"
+              element={
+                <RutaProtegida permisos={[PERMISOS.productosCrear, PERMISOS.categoriasVer]}>
+                  <NuevoProducto />
+                </RutaProtegida>
+              }
+            />
+            <Route
+              path="/clientes/nuevo"
+              element={
+                <RutaProtegida permisos={[PERMISOS.clientesCrear]}>
+                  <NuevoCliente />
                 </RutaProtegida>
               }
             />

@@ -102,3 +102,13 @@ public sealed record ClienteApi
     /// <example>CreditoFiscal</example>
     public TipoEcf TipoComprobante { get; init; }
 }
+
+/// <summary>Categoría activa, para elegirla al registrar un producto.</summary>
+public sealed record CategoriaApi
+{
+    /// <example>3</example>
+    public int Id { get; init; }
+
+    /// <example>Componentes</example>
+    public required string Nombre { get; init; }
+}

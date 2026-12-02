@@ -43,6 +43,11 @@ export function Catalogo() {
           <h1 id="titulo-catalogo">Catálogo de productos</h1>
           <p className="texto-tenue">Precios en pesos dominicanos, sin ITBIS.</p>
         </div>
+        {tienePermiso(PERMISOS.productosCrear, PERMISOS.categoriasVer) && (
+          <Link className="boton boton--primario" to="/productos/nuevo">
+            Nuevo producto
+          </Link>
+        )}
       </header>
 
       <div className="tarjeta">

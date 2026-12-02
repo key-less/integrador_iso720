@@ -163,6 +163,7 @@ La suite completa aprobó 817 pruebas en net8.0 y 817 en net10.0, con cero omiti
 | TC224 | `TC224_CrearProducto_Supervisor_201SinCostoYConStockCero` | POST /api/productos — 201, no expone el costo y nace con existencia 0 (`src\NovaTech.Tests\Api\AltaCatalogoApiTests.cs:142`) | Aprobada en net8.0 y net10.0 |
 | TC225 | `TC225_CrearProducto_SkuRepetido409_CategoriaInactiva422_PrecioBajoCosto422` | SKU repetido 409; categoría inactiva o inexistente y precio menor que costo 422 (`src\NovaTech.Tests\Api\AltaCatalogoApiTests.cs:167`) | Aprobada en net8.0 y net10.0 |
 | TC226 | `TC226_CrearProducto_VendedorSinPermiso403_YCamposFaltantes400` y `TC226_CrearSinToken_401` | Vendedor sin `Productos.Crear` 403, campos faltantes 400 y sin token 401 (`src\NovaTech.Tests\Api\AltaCatalogoApiTests.cs:188`) | Aprobada en net8.0 y net10.0 |
+| TC227 | `TC227_ListarCategorias_SoloActivasOrdenadas_YSinPermiso403` | GET /api/categorias — solo activas, ordenadas por nombre; rol sin `Categorias.Ver` 403 (`src\NovaTech.Tests\Api\AltaCatalogoApiTests.cs:222`) | Aprobada en net8.0 y net10.0 |
 
 Comandos de referencia:
 

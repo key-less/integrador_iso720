@@ -1,9 +1,12 @@
 import type { ClienteHttp } from './cliente';
 import type {
+  CategoriaApi,
   ClienteApi,
+  ClienteSolicitud,
   FacturaApi,
   Paginado,
   ProductoApi,
+  ProductoSolicitud,
   TokenRespuesta,
   VentaRespuesta,
   VentaSolicitud,
@@ -53,6 +56,20 @@ export function buscarClientes(http: ClienteHttp, q: string, pagina = 1, signal?
 
 export function obtenerCliente(http: ClienteHttp, id: number, signal?: AbortSignal) {
   return http.get<ClienteApi>(`/api/clientes/${id}`, undefined, signal);
+}
+
+export function listarCategorias(http: ClienteHttp, signal?: AbortSignal) {
+  return http.get<CategoriaApi[]>('/api/categorias', undefined, signal);
+}
+
+/** 201 con el cliente creado. 409 si el documento o el email ya existen; 400 si un campo no es válido. */
+export async function crearCliente(http: ClienteHttp, solicitud: ClienteSolicitud) {
+  return (await http.post<ClienteApi>('/api/clientes', solicitud)).datos;
+}
+
+/** 201 con el producto creado. 409 si el SKU ya existe; 422 si la categoría no sirve o el precio es menor que el costo. */
+export async function crearProducto(http: ClienteHttp, solicitud: ProductoSolicitud) {
+  return (await http.post<ProductoApi>('/api/productos', solicitud)).datos;
 }
 
 /** 201 = venta nueva; 200 = reintento con la misma claveOperacion (devuelve la venta original). */
