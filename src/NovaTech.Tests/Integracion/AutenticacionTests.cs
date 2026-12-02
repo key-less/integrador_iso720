@@ -241,7 +241,7 @@ public class AutenticacionTests : IClassFixture<NovaTechWebFactory>
 
         var html = await cliente.GetStringAsync("/Home/Error");
 
-        html.Should().NotContain("sidebar-wrapper");
+        html.Should().NotContain("cabecera-app");
         html.Should().NotContain("href=\"/Clientes\"");
         html.Should().Contain("Ha ocurrido un error");
     }
@@ -254,6 +254,6 @@ public class AutenticacionTests : IClassFixture<NovaTechWebFactory>
 
         var html = await cliente.GetStringAsync("/Home/Error");
 
-        html.Should().Contain("sidebar-wrapper");
+        html.Should().Contain("id=\"cabecera-app\"");
     }
 }

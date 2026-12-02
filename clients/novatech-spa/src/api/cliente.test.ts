@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { API, crearApiFalsa, json, problema } from '../test/apiFalsa';
 import { construirUrl, crearClienteApi } from './cliente';
-import { crearVenta, solicitarToken } from './endpoints';
+import { crearVenta, canjearCodigo } from './endpoints';
 import { ApiError, ErrorRed, explicarRechazo } from './errores';
 
 function cliente(fetch: typeof globalThis.fetch, token: string | null = 'abc', alNoAutorizado = vi.fn()) {
@@ -41,18 +41,18 @@ describe('cliente HTTP', () => {
     expect(api.solicitudes.map((s) => s.encabezados.get('Authorization'))).toEqual(['Bearer uno', 'Bearer dos']);
   });
 
-  it('el login es anónimo: no envía Bearer y su 401 no cierra la sesión', async () => {
+  it('el canje del código es anónimo: no envía Bearer y su 401 no cierra la sesión', async () => {
     const api = crearApiFalsa({
-      'POST /api/auth/token': () => problema(401, { title: 'No autorizado', detail: 'Credenciales inválidas.' }),
+      'POST /api/auth/intercambio': () => problema(401, { title: 'No autenticado', detail: 'El código de acceso no es válido.' }),
     });
     const { http, alNoAutorizado } = cliente(api.fetch, 'token-viejo');
 
-    const error = await solicitarToken(http, 'a@b.com', 'x').catch((e: unknown) => e);
+    const error = await canjearCodigo(http, 'codigo', 'verificador').catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).status).toBe(401);
     expect(api.solicitudes[0]!.encabezados.has('Authorization')).toBe(false);
-    expect(api.solicitudes[0]!.cuerpo).toEqual({ email: 'a@b.com', password: 'x' });
+    expect(api.solicitudes[0]!.cuerpo).toEqual({ codigo: 'codigo', verificador: 'verificador' });
     expect(alNoAutorizado).not.toHaveBeenCalled();
   });
 

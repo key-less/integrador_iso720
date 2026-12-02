@@ -1,6 +1,6 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet } from 'react-router-dom';
 import { PERMISOS, useAuth } from '../auth/AuthContext';
-import { API_URL } from '../config';
+import { API_URL, URL_SISTEMA_COMPLETO } from '../config';
 import { useCarrito } from '../ventas/CarritoContext';
 
 export function Marca({ claro = false }: { claro?: boolean }) {
@@ -19,9 +19,8 @@ export function Marca({ claro = false }: { claro?: boolean }) {
 
 /** Estructura común: cabecera con la marca y la navegación, contenido y pie. */
 export function Layout() {
-  const { usuario, cerrarSesion, tienePermiso } = useAuth();
+  const { usuario, salir, tienePermiso } = useAuth();
   const { carrito } = useCarrito();
-  const navegar = useNavigate();
   const articulos = carrito.lineas.reduce((n, l) => n + l.cantidad, 0);
   const puedeVender = tienePermiso(PERMISOS.ventasCrear, PERMISOS.facturacionEmitir);
 
@@ -49,6 +48,12 @@ export function Layout() {
             )}
             {tienePermiso(PERMISOS.facturacionVer) && <NavLink to="/facturas">Facturas</NavLink>}
             {tienePermiso(PERMISOS.clientesCrear) && <NavLink to="/clientes/nuevo">Nuevo cliente</NavLink>}
+            <a className="navegacion__externo" href={URL_SISTEMA_COMPLETO}>
+              Sistema completo
+              <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
+                <path d="M9 2h5v5M14 2 7 9M12 10v4H2V4h4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </a>
           </nav>
           {usuario && (
             <div className="cabecera__usuario">
@@ -56,14 +61,7 @@ export function Layout() {
                 {usuario.nombre}
                 <span className="cabecera__rol">{usuario.rol}</span>
               </span>
-              <button
-                type="button"
-                className="boton boton--fantasma"
-                onClick={() => {
-                  cerrarSesion();
-                  navegar('/login', { replace: true });
-                }}
-              >
+              <button type="button" className="boton boton--fantasma" onClick={salir}>
                 Cerrar sesión
               </button>
             </div>

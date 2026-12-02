@@ -1,0 +1,204 @@
+Ejecución Newman — NovaTech API Parte 3 con login único Web → SPA (01/12/2026)
+Web en Development (net8.0) contra SQL Server LocalDB; contraseña del administrador leída de user-secrets.
+Comando: newman run docs/api/NovaTech.postman_collection.json -e <entorno con la contraseña> --insecure
+Resultado: 38 solicitudes, 56 aserciones, 0 fallidas.
+
+newman
+
+NovaTech API - Parte 3
+
+Folder 1. Autenticación
+Sub-folder Token administrador
+  POST https://localhost:7180/api/auth/token [200 OK, 1.82kB, 368ms]
+  Pass  200 OK
+  Pass  token Bearer de 30 minutos
+  Pass  permisos del administrador
+
+Sub-folder Token vendedor
+  POST https://localhost:7180/api/auth/token [200 OK, 1.51kB, 106ms]
+  Pass  200 OK
+  Pass  rol Vendedor
+
+Sub-folder Token almacén
+  POST https://localhost:7180/api/auth/token [200 OK, 1.35kB, 99ms]
+  Pass  200 OK
+
+Sub-folder Login con clave incorrecta (401)
+  POST https://localhost:7180/api/auth/token [401 Unauthorized, 980B, 109ms]
+  Pass  401 ProblemDetails
+
+Sub-folder Login sin datos (400)
+  POST https://localhost:7180/api/auth/token [400 Bad Request, 1.14kB, 9ms]
+  Pass  400 con errores en español
+
+Folder 2. Catálogo
+Sub-folder Listar categorías
+  GET https://localhost:7180/api/categorias [200 OK, 977B, 65ms]
+  Pass  200 con la lista de categorías activas
+  Pass  hay categorías con id y nombre
+
+Sub-folder Listar productos
+  GET https://localhost:7180/api/productos?pagina=1&tamanoPagina=5 [200 OK, 1.89kB, 48ms]
+  Pass  200 paginado
+  Pass  sin costo interno
+  Pass  hay productos
+
+Sub-folder Producto por id
+  GET https://localhost:7180/api/productos/6 [200 OK, 954B, 20ms]
+  Pass  200 con id y stock
+
+Sub-folder Listar clientes
+  GET https://localhost:7180/api/clientes?pagina=1&tamanoPagina=5 [200 OK, 2.68kB, 69ms]
+  Pass  200 paginado
+  Pass  hay clientes
+
+Sub-folder Cliente por id
+  GET https://localhost:7180/api/clientes/9 [200 OK, 1.08kB, 24ms]
+  Pass  200 con crédito disponible
+
+Sub-folder Crear cliente (201)
+  POST https://localhost:7180/api/clientes [201 Created, 1.1kB, 107ms]
+  Pass  201 Created con Location
+  Pass  crédito disponible = límite
+
+Sub-folder Crear cliente duplicado (409)
+  POST https://localhost:7180/api/clientes [409 Conflict, 1.02kB, 13ms]
+  Pass  409 Duplicado
+
+Sub-folder Crear producto (201)
+  POST https://localhost:7180/api/productos [201 Created, 950B, 94ms]
+  Pass  201 Created con Location
+  Pass  sin costo y con stock 0
+
+Sub-folder Crear producto rol vendedor (403)
+  POST https://localhost:7180/api/productos [403 Forbidden, 987B, 11ms]
+  Pass  403 por permiso
+
+Folder 3. Ventas
+Sub-folder Venta válida (201)
+  POST https://localhost:7180/api/ventas [201 Created, 1.02kB, 702ms]
+  Pass  201 Created con Location
+  Pass  respuesta completa
+
+Sub-folder Reintento misma clave (200)
+  POST https://localhost:7180/api/ventas [200 OK, 972B, 76ms]
+  Pass  200 idempotente
+
+Sub-folder Clave ajena (409)
+  POST https://localhost:7180/api/ventas [409 Conflict, 1.1kB, 67ms]
+  Pass  409 sin revelar la venta ajena
+
+Sub-folder Sin stock (422)
+  POST https://localhost:7180/api/ventas [422 Unprocessable Entity, 1.1kB, 42ms]
+  Pass  422 StockInsuficiente
+
+Sub-folder Solicitud incompleta (400)
+  POST https://localhost:7180/api/ventas [400 Bad Request, 1.24kB, 10ms]
+  Pass  400 con errores
+
+Sub-folder Cliente inexistente (422)
+  POST https://localhost:7180/api/ventas [422 Unprocessable Entity, 1.04kB, 26ms]
+  Pass  422 ClienteNoDisponible
+
+Sub-folder Sin token (401)
+  POST https://localhost:7180/api/ventas [401 Unauthorized, 1.1kB, 4ms]
+  Pass  401 JSON sin redirección
+
+Sub-folder Rol almacén (403)
+  POST https://localhost:7180/api/ventas [403 Forbidden, 984B, 10ms]
+  Pass  403 por permiso
+
+Folder 4. Facturas
+Sub-folder Factura por id (200)
+  GET https://localhost:7180/api/facturas/49 [200 OK, 1.64kB, 97ms]
+  Pass  200 con detalle y comprobante
+
+Sub-folder Factura ajena para vendedor (404)
+  GET https://localhost:7180/api/facturas/49 [404 Not Found, 1.01kB, 27ms]
+  Pass  404 sin revelar que existe
+
+Sub-folder PDF de factura (200)
+  GET https://localhost:7180/api/facturas/49/pdf [200 OK, 74.45kB, 404ms]
+  Pass  200 application/pdf
+
+Sub-folder PDF de factura ajena (404)
+  GET https://localhost:7180/api/facturas/49/pdf [404 Not Found, 1.02kB, 62ms]
+  Pass  404 ProblemDetails
+
+Sub-folder Factura inexistente (404)
+  GET https://localhost:7180/api/facturas/999999 [404 Not Found, 1.02kB, 34ms]
+  Pass  404 ProblemDetails
+
+Folder 5. Documentación y seguridad
+Sub-folder Swagger JSON
+  GET https://localhost:7180/swagger/v1/swagger.json [200 OK, 67.89kB, 143ms]
+  Pass  OpenAPI 3 con endpoints
+
+Sub-folder CORS preflight permitido
+  OPTIONS https://localhost:7180/api/productos [204 No Content, 809B, 3ms]
+  Pass  204 con cabeceras CORS
+
+Sub-folder CORS origen ajeno
+  OPTIONS https://localhost:7180/api/productos [204 No Content, 629B, 3ms]
+  Pass  sin Access-Control-Allow-Origin
+
+Sub-folder Ruta inexistente (404 JSON)
+  GET https://localhost:7180/api/no-existe [404 Not Found, 1.02kB, 2ms]
+  Pass  404 ProblemDetails, no HTML
+
+Sub-folder HTTP sin TLS (400)
+  GET http://localhost:5180/api/productos [400 Bad Request, 1.05kB, 4ms]
+  Pass  400 sin redirección
+
+Folder 6. Login único Web → SPA
+Sub-folder Formulario de login de la Web
+  GET https://localhost:7180/Account/Login [200 OK, 4.9kB, 86ms]
+  Pass  200 con el formulario
+  Pass  incluye el token antifalsificación
+
+Sub-folder Login en la Web (cookie de sesión)
+  POST https://localhost:7180/Account/Login [302 Found, 1.51kB, 93ms]
+  Pass  302: la Web abre la sesión por cookie
+  Pass  vuelve al inicio de la Web
+
+Sub-folder Autorizar la SPA con PKCE (302 a /sso)
+  GET https://localhost:7180/Account/AutorizarSpa?state=LCt9inDmc_BnWrOwrS8DMqNTUilOYGpYvzBR68Is14M&desafio=etPCcWTYCQ7Lthk7c4VcPiOL76b7xutHoNoYwGAIimg [302 Found, 807B, 10ms]
+  Pass  302 hacia la SPA
+  Pass  el código viaja en el fragmento, nunca en la consulta
+  Pass  devuelve el mismo state
+  Pass  no se guarda en caché
+
+Sub-folder Canje del código por JWT (200)
+  POST https://localhost:7180/api/auth/intercambio [200 OK, 1.82kB, 10ms]
+  Pass  200 con token
+  Pass  JWT Bearer del usuario que inició sesión en la Web
+  Pass  no se guarda en caché
+
+Sub-folder Código reutilizado (401)
+  POST https://localhost:7180/api/auth/intercambio [401 Unauthorized, 1.04kB, 8ms]
+  Pass  401: el código es de un solo uso
+  Pass  ProblemDetails
+
+Sub-folder Canje sin datos (400)
+  POST https://localhost:7180/api/auth/intercambio [400 Bad Request, 1.17kB, 11ms]
+  Pass  400 de validación
+
+-------------------------------------------------------------------
+|                         |          executed |            failed |
+--------------------------+-------------------+--------------------
+|              iterations |                 1 |                 0 |
+--------------------------+-------------------+--------------------
+|                requests |                38 |                 0 |
+--------------------------+-------------------+--------------------
+|            test-scripts |                38 |                 0 |
+--------------------------+-------------------+--------------------
+|      prerequest-scripts |                 4 |                 0 |
+--------------------------+-------------------+--------------------
+|              assertions |                56 |                 0 |
+-------------------------------------------------------------------
+| total run duration: 6.2s                                        |
+-------------------------------------------------------------------
+| total data received: 159.88kB (approx)                          |
+-------------------------------------------------------------------
+| average response time: 80ms [min: 2ms, max: 702ms, s.d.: 133ms] |
+-------------------------------------------------------------------

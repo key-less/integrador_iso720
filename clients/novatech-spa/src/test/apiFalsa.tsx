@@ -1,7 +1,7 @@
-import { render } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
-import { vi } from 'vitest';
+import { MemoryRouter, useNavigate, type NavigateFunction } from 'react-router-dom';
+import { expect, vi } from 'vitest';
 import { App } from '../App';
 import type { ClienteApi, FacturaApi, ProductoApi, TokenRespuesta } from '../api/tipos';
 import { AuthProvider } from '../auth/AuthContext';
@@ -131,22 +131,55 @@ export const FACTURA: FacturaApi = {
   notasCredito: [],
 };
 
-/** Monta la aplicación completa (rutas reales) en una URL inicial, con la API falsa. */
+/** Web de NovaTech simulada: login único (`/Account/AutorizarSpa`) y confirmación de cierre de sesión. */
+export const SISTEMA = 'https://web.prueba/';
+export const CODIGO = 'codigo-de-prueba';
+
+interface Montaje {
+  externas: string[];
+  navegar: { actual: NavigateFunction | null };
+}
+
+let montaje: Montaje = { externas: [], navegar: { actual: null } };
+
+function CapturarNavegacion({ destino }: { destino: Montaje['navegar'] }) {
+  destino.actual = useNavigate();
+  return null;
+}
+
+/** Monta la aplicación completa (rutas reales) en una URL inicial, con la API falsa y la Web simulada. */
 export function renderizarApp(ruta: string, fetch: typeof globalThis.fetch) {
   const usuario = userEvent.setup();
+  montaje = { externas: [], navegar: { actual: null } };
+  const actual = montaje;
   const resultado = render(
-    <AuthProvider fetch={fetch} apiUrl={API}>
+    <AuthProvider fetch={fetch} apiUrl={API} urlSistema={SISTEMA} navegarExterno={(url) => actual.externas.push(url)}>
       <MemoryRouter initialEntries={[ruta]}>
+        <CapturarNavegacion destino={actual.navegar} />
         <App />
       </MemoryRouter>
     </AuthProvider>,
   );
-  return { ...resultado, usuario };
+  return { ...resultado, usuario, externas: actual.externas };
 }
 
-/** Completa el formulario de login (la única manera de tener sesión: el token vive solo en memoria). */
-export async function iniciarSesion(usuario: ReturnType<typeof userEvent.setup>, pantalla: typeof import('@testing-library/react').screen) {
-  await usuario.type(await pantalla.findByLabelText('Correo electrónico'), 'vendedor@test.com');
-  await usuario.type(pantalla.getByLabelText('Contraseña'), 'NovaPass2026*');
-  await usuario.click(pantalla.getByRole('button', { name: 'Entrar' }));
+/** Última redirección de la SPA hacia la Web (por ejemplo el login único o el cierre de sesión). */
+export async function esperarRedireccion(prefijo: string): Promise<URL> {
+  await waitFor(() => expect(montaje.externas.some((u) => u.startsWith(SISTEMA + prefijo))).toBe(true));
+  return new URL(montaje.externas.filter((u) => u.startsWith(SISTEMA + prefijo)).at(-1)!);
+}
+
+/** Simula que la Web devuelve a la SPA con un código para el `state` que pidió. */
+export async function volverDeLaWeb(codigo = CODIGO, state?: string) {
+  const autorizar = await esperarRedireccion('Account/AutorizarSpa');
+  const estado = state ?? autorizar.searchParams.get('state')!;
+  act(() => montaje.navegar.actual!(`/sso#codigo=${codigo}&state=${estado}`));
+}
+
+/**
+ * Login único completo: la SPA redirige a la Web, la Web vuelve con un código y la SPA lo canjea en
+ * `POST /api/auth/intercambio` (la única manera de tener sesión: el token vive solo en memoria).
+ */
+export async function iniciarSesion(_usuario: ReturnType<typeof userEvent.setup>, _pantalla: typeof import('@testing-library/react').screen) {
+  await volverDeLaWeb();
 }

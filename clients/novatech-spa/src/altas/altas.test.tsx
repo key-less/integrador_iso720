@@ -18,7 +18,7 @@ const paginado = <T,>(items: T[]) => ({ items, pagina: 1, tamanoPagina: 20, tota
 
 function base(permisos = PERMISOS_SUPERVISOR) {
   return {
-    'POST /api/auth/token': () => json(tokenDe(permisos, 'Supervisor')),
+    'POST /api/auth/intercambio': () => json(tokenDe(permisos, 'Supervisor')),
     'GET /api/productos': () => json(paginado([PRODUCTO])),
     'GET /api/categorias': () => json([{ id: 3, nombre: 'Componentes' }, { id: 4, nombre: 'Redes' }]),
   };

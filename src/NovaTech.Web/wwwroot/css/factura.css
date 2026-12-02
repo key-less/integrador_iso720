@@ -216,9 +216,9 @@
 @media print {
     @page { size: letter; margin: 0.5in; }
 
-    body, #page-content-wrapper { background: #fff !important; }
-    #sidebar-wrapper, .navbar, .footer, .alert, .d-print-none { display: none !important; }
-    .container-fluid { padding: 0 !important; min-height: 0 !important; }
+    body { background: #fff !important; }
+    .cabecera, .pie, .saltar, .alert, .d-print-none { display: none !important; }
+    .contenido { padding: 0 !important; max-width: none !important; }
 
     .documento-fiscal {
         max-width: none;

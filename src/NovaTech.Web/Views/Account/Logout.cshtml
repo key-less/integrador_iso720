@@ -1,0 +1,14 @@
+@{
+    ViewData["Title"] = "Cerrar sesión";
+    Layout = "_LayoutCuenta";
+}
+
+<div class="tarjeta login__formulario">
+    <h1>Cerrar sesión</h1>
+    <p class="texto-tenue">Se cerrará la sesión de NovaTech en la gestión y en el punto de venta.</p>
+
+    <form asp-controller="Account" asp-action="Logout" method="post">
+        <button type="submit" class="btn btn-primary w-100 mb-2">Cerrar sesión</button>
+    </form>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary w-100">Seguir en NovaTech</a>
+</div>

@@ -1,5 +1,67 @@
 # Project Handoff — NovaTech (ISO720 Integrador)
 
+## Estado actual — 2026-12-01 (login único Web → SPA, Newman y .NET 10)
+
+### Estado actual del proyecto
+
+- **Un solo login, el de la Web.** La SPA ya no tiene formulario de contraseña. Sin sesión, `Login.tsx` redirige a `GET /Account/AutorizarSpa?state=…&desafio=…` (PKCE S256, `auth/inicioSesionUnico.ts`). La Web usa su cookie (o su login) y responde `302` a `{Spa:Url}sso#codigo=…&state=…`. `Sso.tsx` borra el fragmento, valida el `state` y canjea en `POST /api/auth/intercambio` (`AuthApiController`, límite «intercambio» de 10 por minuto). `CodigosAccesoSpa` guarda el SHA-256 del código: un solo uso, 60 s, máximo 10 000 pendientes, comparación en tiempo constante.
+- **Cerrar sesión** en la SPA descarta el token y abre `GET /Account/Logout`, que solo confirma; el `POST` con antifalsificación cierra la cookie. El estado `saliendo` evita que `/login` dispare otro inicio mientras el navegador sale.
+- La CSP (`EncabezadosSeguridadMiddleware`) agrega el origen de `Spa:Url` a `form-action`: el `POST` del login termina en el `302` hacia `/sso` y el navegador aplica esa directiva a la redirección.
+- `POST /api/auth/token` se mantiene para Swagger, Postman y clientes sin navegador (Paso 4).
+- **Newman:** colección con `GET /api/categorias` (también fija `categoriaId`) y la carpeta «6. Login único Web → SPA» (login de la Web con antifalsificación, `AutorizarSpa` con PKCE, canje 200, reuso 401 y canje vacío 400). Resultado contra la Web real: **38 solicitudes, 56 aserciones, 0 fallidas** (`docs/evidencias/120_newman_login_unico.txt`).
+- `DocumentacionApiTests` normaliza los saltos `\r\n` de los comentarios XML al exportar `docs/api/openapi.json`: el archivo sale igual en Windows y Linux.
+- **.NET 10 verificado en esta máquina:** con `global.json` apuntando temporalmente a 10.0.300, compilación de la solución con 0 advertencias y 0 errores, y pruebas 849/857 en net10.0 y en net8.0 (8 omitidas por RabbitMQ). MSBuild de Visual Studio 2026 (18.12) con el `global.json` del repositorio compila sin NETSDK1045. `global.json` quedó sin cambios.
+- Pruebas nuevas TC228–TC238 (`InicioSesionUnicoTests`, `CodigosAccesoSpaTests`, `LayoutTests`) en `docs/11`. SPA: Vitest 89/89 y Playwright 2/2. Recorrido real en Edge contra la Web y la SPA: SPA sin sesión → login de la Web → catálogo; «Sistema completo» y «Punto de venta» sin volver a pedir clave; recargar la SPA recupera la sesión; cerrar sesión en la SPA → confirmación → la SPA vuelve a pedir el login de la Web.
+- Documentación actualizada: `README.md`, `docs/10` (sección «Login único Web → SPA»), `docs/11`, `docs/INSTRUCCIONES_APERTURA.md` y `clients/novatech-spa/README.md`.
+
+### En qué falló
+
+- El primer recorrido real se quedó en el login: la CSP `form-action 'self'` bloqueaba la redirección del `POST` del login hacia la SPA. Ninguna prueba de integración lo detectaba, porque `HttpClient` no aplica CSP.
+- Cerrar sesión desde la SPA volvía a entrar sola: `salir()` limpiaba la sesión, `RutaProtegida` llevaba a `/login` y este iniciaba otro login único, cuya redirección pisaba la de `/Account/Logout`.
+- Newman: el sandbox de Postman ya declara `CryptoJS` (redeclararlo da `SyntaxError`) y no tiene `URL`. Además, las corridas fallidas seguidas agotaron el límite de 5 tokens por minuto (429 en cascada).
+- Prettier sin configuración en el repositorio reformateó archivos ajenos al cambio. Se revirtieron y se reaplicaron solo los cambios propios.
+
+### En qué podemos mejorar
+
+- Los códigos pendientes viven en memoria: con varias instancias de la Web hace falta un almacén compartido (Redis o la base).
+- Cerrar sesión en la Web no revoca un JWT ya emitido en otra pestaña de la SPA (dura hasta 30 min; la API sí rechaza usuarios desactivados o con rol cambiado). Se podría agregar una lista de revocación por `jti`.
+- La SPA no tiene ESLint ni configuración de Prettier; conviene fijar una (ancho 140, comillas simples) y aplicarla en un commit aparte.
+- `probar-todo.ps1` no corre Newman: se ejecuta aparte con `scripts/demo-flujo-integral.ps1`.
+
+### Qué hicimos para resolverlo
+
+- `form-action 'self' {origen de Spa:Url}` y la prueba TC235.
+- Estado `saliendo` en `AuthContext`; la prueba de cierre de sesión comprueba que la última redirección sea `/Account/Logout` y que no haya un segundo `AutorizarSpa`.
+- Scripts de Postman con `require('crypto-js')` y lectura manual del `Location`; Newman se volvió a correr con la Web recién iniciada.
+
+## Estado actual — 2026-12-01 (identidad visual única entre la Web y la SPA)
+
+### Estado actual del proyecto
+
+- La Web MVC adopta la estética de la SPA: cabecera oscura con degradado, marca «N» (`Views/Shared/_Marca.cshtml`, mismo SVG que `Layout.tsx`), menú horizontal con desplegables de Bootstrap, pie común y login dividido (panel de marca + tarjeta). `wwwroot/css/site.css` define los mismos tokens que `estilos.css` y ajusta Bootstrap (tarjetas, botones, tablas, formularios) a ellos. Favicon común.
+- Las dos apps se enlazan: la Web muestra «Punto de venta» (configuración `Spa:Url`, solo URL https absoluta y solo con `Ventas.Crear` o `Facturacion.Emitir`); la SPA muestra «Sistema completo» (`URL_SISTEMA_COMPLETO`, raíz de `VITE_API_URL`). La insignia de la marca distingue «Gestión» (Web) de «Ventas» (SPA). Ambas usan 1400 px de ancho máximo.
+- Siguen siendo dos aplicaciones (el Paso 6 exige un cliente consumidor independiente de la API). El login quedó unificado en la entrada siguiente.
+- `src/Directory.Build.props`: `net10.0` solo se agrega si MSBuild es 18+ **y** el SDK resuelto es 10+. Antes, VS 2026 con el SDK 8 instalado (lo elige `global.json`) fallaba con NETSDK1045.
+- Verificación: .NET 824/824 en net8.0 (8 omitidas, 3 nuevas en `LayoutTests`); Vitest 88/88 (1 nueva); Playwright del repositorio 2/2; revisión en navegador a 1366 px y 390 px (Web) y 1366 px (SPA, contra la API real).
+
+### En qué falló
+
+- Con la cabecera horizontal, los ocho menús de la Web no cabían a 1366 px: «Punto de venta» se partía y aparecía desplazamiento horizontal.
+- Bootstrap usa `--bs-body-bg` como fondo de campos y tablas; al cambiar el fondo de página quedaron grises.
+- La condición inicial con `$(NETCoreSdkVersion)` no evalúa: esa propiedad no existe aún cuando se importa `Directory.Build.props`.
+
+### En qué podemos mejorar
+
+- Las vistas internas de la Web siguen usando clases de Bootstrap; el tema las acerca a la SPA, pero no son los mismos componentes.
+- La versión del SDK se toma de la ruta en `CustomAfterDirectoryBuildProps` (detalle interno del SDK). Si cambia, se vuelve al criterio anterior (solo versión de MSBuild).
+- La compilación `net10.0` quedó verificada en la entrada del login único.
+
+### Qué hicimos para resolverlo
+
+- Se quitó «Inicio» (lo cubre la marca), «Cerrar sesión» pasó al menú del usuario, el nombre se trunca y la insignia se oculta entre 1200 y 1399 px.
+- Se fijó `--bs-table-bg` y el fondo de `.form-control`/`.form-select` al color de superficie.
+- Se leyó el SDK desde `CustomAfterDirectoryBuildProps`, que `Sdk.props` define antes de importar `Directory.Build.props`.
+
 ## Estado actual — 2026-12-02 (alta de clientes y productos en la SPA)
 
 ### Estado actual del proyecto
@@ -18,7 +80,7 @@
 ### En qué podemos mejorar
 
 - La SPA solo registra: editar y desactivar clientes o productos sigue en la aplicación MVC. Si se quiere en la SPA, la API necesitaría `PUT` con control de concurrencia (`RowVersion`).
-- Newman no cubre `GET /api/categorias`; se podría agregar una solicitud a la colección.
+- Newman no cubría `GET /api/categorias` (resuelto en la entrada del login único).
 
 ### Qué hicimos para resolverlo
 

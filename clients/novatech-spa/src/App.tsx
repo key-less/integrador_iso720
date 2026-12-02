@@ -10,6 +10,7 @@ import { NuevaVenta } from './paginas/NuevaVenta';
 import { NuevoCliente } from './paginas/NuevoCliente';
 import { NuevoProducto } from './paginas/NuevoProducto';
 import { ProductoDetalle } from './paginas/ProductoDetalle';
+import { Sso } from './paginas/Sso';
 import { CarritoProvider } from './ventas/CarritoContext';
 
 function NoEncontrada() {
@@ -35,6 +36,8 @@ export function App() {
     <CarritoProvider key={usuario?.id ?? 'anonimo'}>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/entrar" element={<Login />} />
+        <Route path="/sso" element={<Sso />} />
         <Route element={<RutaProtegida />}>
           <Route element={<Layout />}>
             <Route index element={<Navigate to="/catalogo" replace />} />

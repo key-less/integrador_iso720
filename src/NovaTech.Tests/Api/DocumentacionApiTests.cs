@@ -40,7 +40,8 @@ public class DocumentacionApiTests : IClassFixture<NovaTechWebFactory>
 
         var destino = Path.Combine(RaizRepo(), "docs", "api", "openapi.json");
         Directory.CreateDirectory(Path.GetDirectoryName(destino)!);
-        await File.WriteAllTextAsync(destino, texto);
+        // Los comentarios XML traen los saltos de línea del sistema operativo: así el archivo sale igual en Windows y Linux.
+        await File.WriteAllTextAsync(destino, texto.Replace("\\r\\n", "\\n"));
         File.Exists(destino).Should().BeTrue("el contrato exige exportar el openapi.json a docs/api");
     }
 

@@ -17,9 +17,10 @@ import type {
  * así el día que cambie una ruta se corrige aquí y en ningún otro lugar.
  */
 
-export function solicitarToken(http: ClienteHttp, email: string, password: string) {
+/** Canjea el código del login único (emitido por la Web) y su verificador PKCE por un token de acceso. */
+export function canjearCodigo(http: ClienteHttp, codigo: string, verificador: string) {
   return http
-    .solicitar<TokenRespuesta>('/api/auth/token', { metodo: 'POST', cuerpo: { email, password }, anonima: true })
+    .solicitar<TokenRespuesta>('/api/auth/intercambio', { metodo: 'POST', cuerpo: { codigo, verificador }, anonima: true })
     .then((r) => r.datos);
 }
 

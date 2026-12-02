@@ -2,12 +2,17 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VentaSolicitud } from './api/tipos';
 import { AVISO_SESION_EXPIRADA } from './auth/AuthContext';
+import { desafioDe } from './auth/inicioSesionUnico';
 import {
   CLIENTE,
+  CODIGO,
   FACTURA,
   PRODUCTO,
+  SISTEMA,
   crearApiFalsa,
+  esperarRedireccion,
   iniciarSesion,
+  volverDeLaWeb,
   json,
   problema,
   renderizarApp,
@@ -22,7 +27,7 @@ const paginado = <T,>(items: T[]) => ({ items, pagina: 1, tamanoPagina: 20, tota
 /** Manejadores comunes: login, catálogo, clientes y la factura 42. */
 function manejadoresBase(permisos?: string[]) {
   return {
-    'POST /api/auth/token': () => json(tokenDe(permisos)),
+    'POST /api/auth/intercambio': () => json(tokenDe(permisos)),
     'GET /api/productos': () => json(paginado([PRODUCTO])),
     'GET /api/productos/:id': () => json(PRODUCTO),
     'GET /api/clientes': () => json(paginado([CLIENTE])),
@@ -34,15 +39,33 @@ const ventasEnviadas = (solicitudes: SolicitudRegistrada[]) =>
   solicitudes.filter((s) => s.metodo === 'POST' && s.ruta === '/api/ventas').map((s) => s.cuerpo as VentaSolicitud);
 
 describe('ruta protegida y sesión', () => {
-  it('sin sesión manda al login y, al entrar, vuelve a la pantalla que se pidió', async () => {
+  it('sin sesión va al login único de NovaTech con PKCE y, al volver, abre la pantalla que se pidió', async () => {
     const api = crearApiFalsa(manejadoresBase());
     const { usuario } = renderizarApp('/ventas/nueva', api.fetch);
 
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument();
+    const autorizar = await esperarRedireccion('Account/AutorizarSpa');
+    expect(autorizar.searchParams.get('state')).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(autorizar.searchParams.get('desafio')).toMatch(/^[A-Za-z0-9_-]{43}$/);
     await iniciarSesion(usuario, screen);
 
     expect(await screen.findByRole('heading', { name: 'Nueva venta' })).toBeInTheDocument();
-    expect(api.solicitudes[0]).toMatchObject({ metodo: 'POST', ruta: '/api/auth/token' });
+    const canje = api.solicitudes[0]!;
+    expect(canje).toMatchObject({ metodo: 'POST', ruta: '/api/auth/intercambio' });
+    const { codigo, verificador } = canje.cuerpo as { codigo: string; verificador: string };
+    expect(codigo).toBe(CODIGO);
+    expect(await desafioDe(verificador)).toBe(autorizar.searchParams.get('desafio'));
+  });
+
+  it('una respuesta con otro state no se canjea (protege contra códigos ajenos)', async () => {
+    const api = crearApiFalsa(manejadoresBase());
+    renderizarApp('/catalogo', api.fetch);
+
+    await volverDeLaWeb(CODIGO, 'state-de-otra-pestana-0000000000000000000');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('no corresponde a esta pestaña');
+    expect(api.solicitudes).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeInTheDocument();
   });
 
   it('con sesión pero sin el permiso, muestra "Acceso restringido" en lugar de la pantalla', async () => {
@@ -57,16 +80,17 @@ describe('ruta protegida y sesión', () => {
     expect(api.solicitudes.some((s) => s.ruta === '/api/clientes')).toBe(false);
   });
 
-  it('las credenciales incorrectas se explican sin salir del login', async () => {
+  it('un código rechazado (vencido o usado) se explica y permite volver a intentarlo', async () => {
     const api = crearApiFalsa({
-      'POST /api/auth/token': () => problema(401, { title: 'No autorizado', detail: 'Credenciales inválidas.' }),
+      'POST /api/auth/intercambio': () => problema(401, { title: 'No autenticado', detail: 'El código de acceso no es válido, venció o ya se usó.' }),
     });
-    const { usuario } = renderizarApp('/catalogo', api.fetch);
+    const { usuario, externas } = renderizarApp('/catalogo', api.fetch);
 
     await iniciarSesion(usuario, screen);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Correo o contraseña incorrectos.');
-    expect(screen.getByLabelText('Contraseña')).toHaveValue('');
+    expect(await screen.findByRole('alert')).toHaveTextContent('El código de acceso no es válido, venció o ya se usó.');
+    await usuario.click(screen.getByRole('button', { name: 'Intentar de nuevo' }));
+    await waitFor(() => expect(externas.filter((u) => u.includes('AutorizarSpa'))).toHaveLength(2));
   });
 
   it('un 401 durante la sesión (token vencido o revocado) cierra la sesión y lo explica', async () => {
@@ -77,17 +101,32 @@ describe('ruta protegida y sesión', () => {
 
     expect(await screen.findByText(AVISO_SESION_EXPIRADA)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuar con NovaTech' })).toBeEnabled();
   });
 
-  it('cerrar sesión descarta el token: las pantallas vuelven a pedir login', async () => {
+  it('el menú enlaza al sistema completo (web MVC) en el servidor de la API', async () => {
     const api = crearApiFalsa(manejadoresBase());
     const { usuario } = renderizarApp('/catalogo', api.fetch);
     await iniciarSesion(usuario, screen);
     await screen.findByRole('heading', { name: 'Catálogo de productos' });
 
+    const enlace = within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', { name: /Sistema completo/ });
+    expect(enlace).toHaveAttribute('href', 'https://localhost:7180/');
+  });
+
+  it('cerrar sesión descarta el token y confirma el cierre de la sesión de NovaTech en la Web', async () => {
+    const api = crearApiFalsa(manejadoresBase());
+    const { usuario, externas } = renderizarApp('/catalogo', api.fetch);
+    await iniciarSesion(usuario, screen);
+    await screen.findByRole('heading', { name: 'Catálogo de productos' });
+
     await usuario.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
 
-    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument();
+    expect((await esperarRedireccion('Account/Logout')).href).toBe(`${SISTEMA}Account/Logout`);
+    expect(screen.queryByRole('heading', { name: 'Catálogo de productos' })).not.toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(externas.at(-1)).toBe(`${SISTEMA}Account/Logout`);
+    expect(externas.filter((u) => u.includes('AutorizarSpa'))).toHaveLength(1);
   });
 });
 

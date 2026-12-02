@@ -1,15 +1,23 @@
 @using System.Security.Claims
 @using NovaTech.Domain.Constants
 @using NovaTech.Web.Security
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuracion
 @{
     var controladorActual = ViewContext.RouteData.Values["controller"]?.ToString();
+    string? Activo(params string[] controladores) => controladores.Contains(controladorActual) ? "active" : null;
+    string? Actual(params string[] controladores) => controladores.Contains(controladorActual) ? "page" : null;
+
+    // El punto de venta es la SPA (cliente consumidor de la API, Parte 3); /entrar inicia el login único.
+    var urlPuntoDeVenta = ConfiguracionSpa.Url(Configuracion) is { } urlSpa ? $"{urlSpa}entrar" : null;
+    var puedeVender = User.TienePermiso(Permisos.VentasCrear) || User.TienePermiso(Permisos.FacturacionEmitir);
 }
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - NovaTech Solutions</title>
+    <meta name="theme-color" content="#1e293b" />
+    <title>@ViewData["Title"] - NovaTech</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous" referrerpolicy="no-referrer" />
@@ -17,165 +25,137 @@
     <link rel="stylesheet" href="~/css/factura.css" asp-append-version="true" />
 </head>
 <body>
-    <div class="d-flex" id="wrapper">
-        <div class="sidebar text-white" id="sidebar-wrapper">
-            <div class="sidebar-heading p-3 border-bottom d-flex align-items-center">
-                <i class="bi bi-rocket-takeoff fs-4 me-2"></i>
-                <h5 class="m-0 fw-bold">NovaTech</h5>
-            </div>
-            <nav class="list-group list-group-flush my-3" aria-label="Menú principal">
-                <a asp-controller="Home" asp-action="Index" class="list-group-item list-group-item-action bg-transparent text-white @(controladorActual == "Home" ? "active-menu" : null)">
-                    <i class="bi bi-house-door me-2"></i>Inicio
+    <div class="app">
+        <a class="saltar" href="#contenido">Saltar al contenido</a>
+        <header class="cabecera" id="cabecera-app">
+            <nav class="navbar navbar-expand-xl cabecera__interior" data-bs-theme="dark" aria-label="Menú principal">
+                <a class="cabecera__marca" asp-controller="Home" asp-action="Index" aria-label="NovaTech Gestión, ir al inicio">
+                    <partial name="_Marca" model="@("Gestión")" />
                 </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu-principal" aria-controls="menu-principal" aria-expanded="false" aria-label="Mostrar menú">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
 
-                @if (User.TienePermiso(Permisos.ClientesVer))
-                {
-                    var clientesAbierto = controladorActual == "Clientes";
-                    <a href="#clientesSubmenu" data-bs-toggle="collapse" aria-expanded="@(clientesAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(clientesAbierto ? "active-menu" : null)">
-                        <span><i class="bi bi-people me-2"></i>Clientes</span>
-                        <i class="bi bi-chevron-down small"></i>
-                    </a>
-                    <div class="collapse @(clientesAbierto ? "show" : null)" id="clientesSubmenu">
-                        <ul class="nav flex-column ms-3">
-                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Clientes" asp-action="Index">Listado y Consulta General</a></li>
-                            @if (User.TienePermiso(Permisos.ClientesCrear)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Clientes" asp-action="Create">Registrar Nuevo Cliente</a></li> }
-                            @if (User.TienePermiso(Permisos.FacturacionVer)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="EstadoCuenta">Historial de créditos</a></li> }
-                        </ul>
-                    </div>
-                }
+                <div class="collapse navbar-collapse" id="menu-principal">
+                    <ul class="navbar-nav navegacion me-auto">
+                        @if (User.TienePermiso(Permisos.ClientesVer))
+                        {
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle @Activo("Clientes")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Clientes</a>
+                                <ul class="dropdown-menu" data-bs-theme="light">
+                                    <li><a class="dropdown-item" asp-controller="Clientes" asp-action="Index">Listado y consulta</a></li>
+                                    @if (User.TienePermiso(Permisos.ClientesCrear)) { <li><a class="dropdown-item" asp-controller="Clientes" asp-action="Create">Registrar cliente</a></li> }
+                                    @if (User.TienePermiso(Permisos.FacturacionVer)) { <li><a class="dropdown-item" asp-controller="Facturacion" asp-action="EstadoCuenta">Historial de créditos</a></li> }
+                                </ul>
+                            </li>
+                        }
 
-                @if (User.TienePermiso(Permisos.ProductosVer) || User.TienePermiso(Permisos.CategoriasVer))
-                {
-                    var productosAbierto = controladorActual is "Productos" or "Categorias";
-                    <a href="#productosSubmenu" data-bs-toggle="collapse" aria-expanded="@(productosAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(productosAbierto ? "active-menu" : null)">
-                        <span><i class="bi bi-box-seam me-2"></i>Productos</span>
-                        <i class="bi bi-chevron-down small"></i>
-                    </a>
-                    <div class="collapse @(productosAbierto ? "show" : null)" id="productosSubmenu">
-                        <ul class="nav flex-column ms-3">
-                            @if (User.TienePermiso(Permisos.ProductosVer)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Productos" asp-action="Index">Catálogo y Búsqueda Avanzada</a></li> }
-                            @if (User.TienePermiso(Permisos.ProductosCrear)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Productos" asp-action="Create">Alta de Producto</a></li> }
-                            @if (User.TienePermiso(Permisos.CategoriasVer)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Categorias" asp-action="Index">Categorías de Productos</a></li> }
-                        </ul>
-                    </div>
-                }
+                        @if (User.TienePermiso(Permisos.ProductosVer) || User.TienePermiso(Permisos.CategoriasVer))
+                        {
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle @Activo("Productos", "Categorias")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Productos</a>
+                                <ul class="dropdown-menu" data-bs-theme="light">
+                                    @if (User.TienePermiso(Permisos.ProductosVer)) { <li><a class="dropdown-item" asp-controller="Productos" asp-action="Index">Catálogo y búsqueda</a></li> }
+                                    @if (User.TienePermiso(Permisos.ProductosCrear)) { <li><a class="dropdown-item" asp-controller="Productos" asp-action="Create">Alta de producto</a></li> }
+                                    @if (User.TienePermiso(Permisos.CategoriasVer)) { <li><a class="dropdown-item" asp-controller="Categorias" asp-action="Index">Categorías</a></li> }
+                                </ul>
+                            </li>
+                        }
 
-                @if (User.TienePermiso(Permisos.InventarioVer))
-                {
-                    var invAbierto = controladorActual == "Inventario";
-                    <a href="#inventarioSubmenu" data-bs-toggle="collapse" aria-expanded="@(invAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(invAbierto ? "active-menu" : null)">
-                        <span><i class="bi bi-clipboard-data me-2"></i>Inventario</span><i class="bi bi-chevron-down small"></i>
-                    </a>
-                    <div class="collapse @(invAbierto ? "show" : null)" id="inventarioSubmenu">
-                        <ul class="nav flex-column ms-3">
-                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Inventario" asp-action="Index">Control de Existencias</a></li>
-                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Inventario" asp-action="Index" asp-route-Estado="Bajo">Alertas de Stock Mínimo</a></li>
-                            @if (User.TienePermiso(Permisos.InventarioGestionar)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Inventario" asp-action="Movimientos">Movimientos de Bodega</a></li> }
-                        </ul>
-                    </div>
-                }
+                        @if (User.TienePermiso(Permisos.InventarioVer))
+                        {
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle @Activo("Inventario")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Inventario</a>
+                                <ul class="dropdown-menu" data-bs-theme="light">
+                                    <li><a class="dropdown-item" asp-controller="Inventario" asp-action="Index">Control de existencias</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Inventario" asp-action="Index" asp-route-Estado="Bajo">Alertas de stock mínimo</a></li>
+                                    @if (User.TienePermiso(Permisos.InventarioGestionar)) { <li><a class="dropdown-item" asp-controller="Inventario" asp-action="Movimientos">Movimientos de bodega</a></li> }
+                                </ul>
+                            </li>
+                        }
 
-                @if (User.TienePermiso(Permisos.FacturacionVer))
-                {
-                    var factAbierto = controladorActual == "Facturacion";
-                    <a href="#facturacionSubmenu" data-bs-toggle="collapse" aria-expanded="@(factAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(factAbierto ? "active-menu" : null)">
-                        <span><i class="bi bi-receipt me-2"></i>Facturación</span><i class="bi bi-chevron-down small"></i>
-                    </a>
-                    <div class="collapse @(factAbierto ? "show" : null)" id="facturacionSubmenu">
-                        <ul class="nav flex-column ms-3">
-                            @if (User.TienePermiso(Permisos.VentasCrear)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="Nueva">Nueva Factura</a></li> }
-                            @if (User.TienePermiso(Permisos.VentasVerPropias)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="Prefacturas">Prefacturas</a></li> }
-                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="Index">Facturas Emitidas</a></li>
-                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="NotasCredito">Notas de Crédito</a></li>
-                            @if (User.TienePermiso(Permisos.FacturacionCobrar)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="CuentasPorCobrar">Cuentas por Cobrar</a></li> }
-                                    @if (User.TienePermiso(Permisos.ClientesVer)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="EstadoCuenta">Estado de Cuenta</a></li> }
-                                    @if (User.TienePermiso(Permisos.FacturacionCobrar)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Facturacion" asp-action="CuadreCaja">Cuadre de Caja</a></li> }
-                        </ul>
-                    </div>
-                }
+                        @if (User.TienePermiso(Permisos.FacturacionVer))
+                        {
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle @Activo("Facturacion")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Facturación</a>
+                                <ul class="dropdown-menu" data-bs-theme="light">
+                                    @if (User.TienePermiso(Permisos.VentasCrear)) { <li><a class="dropdown-item" asp-controller="Facturacion" asp-action="Nueva">Nueva factura</a></li> }
+                                    @if (User.TienePermiso(Permisos.VentasVerPropias)) { <li><a class="dropdown-item" asp-controller="Facturacion" asp-action="Prefacturas">Prefacturas</a></li> }
+                                    <li><a class="dropdown-item" asp-controller="Facturacion" asp-action="Index">Facturas emitidas</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Facturacion" asp-action="NotasCredito">Notas de crédito</a></li>
+                                    @if (User.TienePermiso(Permisos.FacturacionCobrar)) { <li><a class="dropdown-item" asp-controller="Facturacion" asp-action="CuentasPorCobrar">Cuentas por cobrar</a></li> }
+                                    @if (User.TienePermiso(Permisos.ClientesVer)) { <li><a class="dropdown-item" asp-controller="Facturacion" asp-action="EstadoCuenta">Estado de cuenta</a></li> }
+                                    @if (User.TienePermiso(Permisos.FacturacionCobrar)) { <li><a class="dropdown-item" asp-controller="Facturacion" asp-action="CuadreCaja">Cuadre de caja</a></li> }
+                                </ul>
+                            </li>
+                        }
 
-                <a asp-controller="Reportes" asp-action="Index" class="list-group-item list-group-item-action bg-transparent text-white @(controladorActual == "Reportes" ? "active-menu" : null)">
-                    <i class="bi bi-graph-up me-2"></i>Reportes
-                </a>
+                        <li class="nav-item">
+                            <a class="nav-link @Activo("Reportes")" aria-current="@Actual("Reportes")" asp-controller="Reportes" asp-action="Index">Reportes</a>
+                        </li>
 
-                @* Mensajería (Parte 3): mismo criterio que el controlador, política AdminOnly (rol Administrador). *@
-                @if (User.IsInRole(RolesSistema.Administrador))
-                {
-                    <a asp-controller="Mensajeria" asp-action="Index" class="list-group-item list-group-item-action bg-transparent text-white @(controladorActual == "Mensajeria" ? "active-menu" : null)">
-                        <i class="bi bi-broadcast me-2"></i>Mensajería
-                    </a>
-                }
+                        @* Mensajería (Parte 3): mismo criterio que el controlador, política AdminOnly (rol Administrador). *@
+                        @if (User.IsInRole(RolesSistema.Administrador))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link @Activo("Mensajeria")" aria-current="@Actual("Mensajeria")" asp-controller="Mensajeria" asp-action="Index">Mensajería</a>
+                            </li>
+                        }
 
-                @if (User.TienePermiso(Permisos.UsuariosGestionar))
-                {
-                    var adminAbierto = controladorActual is "Usuarios" or "Permisos" or "ParametrosSistema";
-                    <a href="#adminSubmenu" data-bs-toggle="collapse" aria-expanded="@(adminAbierto ? "true" : "false")" class="list-group-item list-group-item-action bg-transparent text-white d-flex justify-content-between align-items-center @(adminAbierto ? "active-menu" : null)">
-                        <span><i class="bi bi-gear me-2"></i>Administración</span>
-                        <i class="bi bi-chevron-down small"></i>
-                    </a>
-                    <div class="collapse @(adminAbierto ? "show" : null)" id="adminSubmenu">
-                        <ul class="nav flex-column ms-3">
-                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Usuarios" asp-action="Index">Gestión de Usuarios</a></li>
-                            <li class="nav-item"><a class="nav-link text-white-50" asp-controller="Permisos" asp-action="Index">Roles y Permisos</a></li>
-                            @if (User.IsInRole(RolesSistema.Administrador)) { <li class="nav-item"><a class="nav-link text-white-50" asp-controller="ParametrosSistema" asp-action="Index">Parámetros del sistema</a></li> }
-                        </ul>
-                    </div>
-                }
-            </nav>
-        </div>
+                        @if (User.TienePermiso(Permisos.UsuariosGestionar))
+                        {
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle @Activo("Usuarios", "Permisos", "ParametrosSistema")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Administración</a>
+                                <ul class="dropdown-menu" data-bs-theme="light">
+                                    <li><a class="dropdown-item" asp-controller="Usuarios" asp-action="Index">Usuarios</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Permisos" asp-action="Index">Roles y permisos</a></li>
+                                    @if (User.IsInRole(RolesSistema.Administrador)) { <li><a class="dropdown-item" asp-controller="ParametrosSistema" asp-action="Index">Parámetros del sistema</a></li> }
+                                </ul>
+                            </li>
+                        }
 
-        <div id="page-content-wrapper" class="w-100 bg-light">
-            <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-4 py-3">
-                <div class="d-flex align-items-center">
-                    <button class="btn btn-outline-secondary btn-sm d-md-none me-3" id="menu-toggle"><i class="bi bi-list"></i></button>
-                    <nav aria-label="breadcrumb" class="d-none d-md-block">
-                        <ol class="breadcrumb mb-0">
-                            <li class="breadcrumb-item"><a href="#">NovaTech</a></li>
-                            <li class="breadcrumb-item active" aria-current="page">@ViewData["Title"]</li>
-                        </ol>
-                    </nav>
-                </div>
+                        @if (urlPuntoDeVenta is not null && puedeVender)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link navegacion__externo" href="@urlPuntoDeVenta">Punto de venta <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                            </li>
+                        }
+                    </ul>
 
-                @if (User.Identity?.IsAuthenticated == true)
-                {
-                    var nombreUsuario = User.Identity.Name ?? string.Empty;
-                    <div class="ms-auto d-flex align-items-center">
-                        <div class="dropdown">
-                            <a href="#" class="d-flex align-items-center text-decoration-none dropdown-toggle text-dark" id="userDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-                                <div class="user-avatar bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-2">
-                                    @(nombreUsuario.Length > 0 ? char.ToUpperInvariant(nombreUsuario[0]) : '?')
-                                </div>
-                                <span class="d-none d-md-inline">@nombreUsuario</span>
-                            </a>
-                            <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="userDropdown">
-                                <li class="px-3 py-2 small text-muted">
-                                    <div>@User.FindFirstValue(ClaimTypes.Email)</div>
-                                    <div><i class="bi bi-shield-check me-1"></i>@User.FindFirstValue(ClaimTypes.Role)</div>
-                                </li>
-                                <li><hr class="dropdown-divider"></li>
-                                <li><a class="dropdown-item" asp-controller="Account" asp-action="CambiarPassword"><i class="bi bi-key me-2"></i>Cambiar Contraseña</a></li>
-                                <li>
-                                    <form asp-controller="Account" asp-action="Logout" method="post">
-                                        <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2"></i>Cerrar Sesión</button>
-                                    </form>
-                                </li>
-                            </ul>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <div class="cabecera__usuario">
+                            <div class="dropdown">
+                                <a href="#" class="cabecera__nombre dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false" title="@User.Identity.Name">
+                                    <span class="cabecera__texto">@User.Identity.Name</span>
+                                    <span class="cabecera__rol">@User.FindFirstValue(ClaimTypes.Role)</span>
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-end" data-bs-theme="light">
+                                    <li><span class="dropdown-item-text small text-muted">@User.FindFirstValue(ClaimTypes.Email)</span></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item" asp-controller="Account" asp-action="CambiarPassword"><i class="bi bi-key me-2" aria-hidden="true"></i>Cambiar contraseña</a></li>
+                                    <li>
+                                        <form asp-controller="Account" asp-action="Logout" method="post">
+                                            <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Cerrar sesión</button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
                         </div>
-                    </div>
-                }
-            </nav>
-
-            <div class="container-fluid p-4" style="min-height: calc(100vh - 140px);">
-                <partial name="_Notifications" />
-                @RenderBody()
-            </div>
-            
-            <footer class="footer mt-auto py-3 bg-white border-top text-center text-muted">
-                <div class="container-fluid">
-                    <span>NovaTech Solutions &copy; 2026 - Todos los derechos reservados</span>
+                    }
                 </div>
-            </footer>
-        </div>
+            </nav>
+        </header>
+
+        <main id="contenido" class="contenido" tabindex="-1">
+            <partial name="_Notifications" />
+            @RenderBody()
+        </main>
+
+        <footer class="pie">
+            <span>NovaTech · Gestión, ventas y facturación electrónica</span>
+            <span>&copy; 2026 NovaTech Solutions</span>
+        </footer>
     </div>
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous" referrerpolicy="no-referrer"></script>

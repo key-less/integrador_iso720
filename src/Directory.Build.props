@@ -1,10 +1,16 @@
 ﻿<Project>
   <PropertyGroup>
     <!-- Multi-target: net8.0 abre y compila en Visual Studio 2022 (17.8+);
-         net10.0 en Visual Studio 2026 (18.0+). Ver docs/INSTRUCCIONES_APERTURA.md -->
+         net10.0 en Visual Studio 2026 (18.0+) cuando el SDK resuelto por global.json es 10+.
+         Con VS 2026 y el SDK 8 seleccionado, net10.0 provocaria NETSDK1045. Ver docs/INSTRUCCIONES_APERTURA.md -->
     <TargetFrameworks>net8.0</TargetFrameworks>
+    <!-- NETCoreSdkVersion aun no existe al evaluar este archivo; Sdk.props ya fijo CustomAfterDirectoryBuildProps
+         con la ruta del SDK resuelto (...\sdk\<version>\Sdks\...), de la que se toma la version mayor. -->
+    <_NovaTechSdkMajor>$([System.Text.RegularExpressions.Regex]::Replace('$(CustomAfterDirectoryBuildProps)', '^.*?[\\/]sdk[\\/](\d+)\.\d+\.\d+[^\\/]*[\\/].*$', '$1'))</_NovaTechSdkMajor>
+    <_NovaTechSdkSoportaNet10>true</_NovaTechSdkSoportaNet10>
+    <_NovaTechSdkSoportaNet10 Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(_NovaTechSdkMajor)', '^\d+$')) And $(_NovaTechSdkMajor) &lt; 10">false</_NovaTechSdkSoportaNet10>
     <!-- net10.0 primero: Visual Studio ejecuta el primer target, y en VS 2026 puede faltar el runtime de .NET 8. -->
-    <TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals($(MSBuildVersion), 18.0))">net10.0;net8.0</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals($(MSBuildVersion), 18.0)) And '$(_NovaTechSdkSoportaNet10)' == 'true'">net10.0;net8.0</TargetFrameworks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Fijado para que ambos targets compilen el mismo C#; net8.0 no admite C# 13. -->

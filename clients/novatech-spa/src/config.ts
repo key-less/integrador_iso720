@@ -4,6 +4,9 @@
  */
 export const API_URL: string = import.meta.env.VITE_API_URL?.trim() || 'https://localhost:7180';
 
+/** La web MVC (sistema completo) se sirve desde el mismo servidor que la API. */
+export const URL_SISTEMA_COMPLETO: string = new URL('/', API_URL).href;
+
 /**
  * Tasa de ITBIS que se usa SOLO para mostrar un total de referencia en el carrito.
  * El total oficial lo calcula el servidor con su configuración (`Facturacion:TasaItbis`).

@@ -1,141 +1,464 @@
-/* Variables y Reset */
+/*
+ * Estilos de la web MVC. Comparte tokens, cabecera, marca, login y componentes con la SPA
+ * (clients/novatech-spa/src/estilos.css) para que ambas se vean como un solo sistema.
+ * Bootstrap se conserva y se ajusta aquí a esos tokens.
+ */
+
 :root {
-    --sidebar-bg: #1e293b;
-    --primary-color: #0d6efd;
+    --nt-oscuro: #1e293b;
+    --nt-oscuro-2: #334155;
+    --nt-acento: #0d6efd;
+    --nt-acento-hover: #0b5ed7;
+    --marca-letra: #ffffff;
+
+    --fondo: #f4f6f9;
+    --superficie: #ffffff;
+    --borde: #dfe3ea;
+    --borde-fuerte: #c5ccd6;
+    --texto: #1f2933;
+    --texto-tenue: #5b6675;
+
+    --radio: 10px;
+    --radio-chico: 6px;
+    --sombra: 0 1px 2px rgb(15 23 42 / 6%), 0 2px 8px rgb(15 23 42 / 5%);
+    --foco: 0 0 0 3px rgb(13 110 253 / 35%);
+    --fuente: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+    --bs-body-font-family: var(--fuente);
+    --bs-body-bg: var(--fondo);
+    --bs-body-color: var(--texto);
+    --bs-secondary-color: var(--texto-tenue);
+    --bs-border-color: var(--borde);
+    --bs-border-radius: var(--radio-chico);
+    --bs-border-radius-lg: var(--radio);
+    --bs-heading-color: var(--nt-oscuro);
+    --bs-focus-ring-color: rgb(13 110 253 / 35%);
 }
 
 body {
-    background-color: #f8f9fa;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    min-width: 320px;
+    background: var(--fondo);
+    -webkit-font-smoothing: antialiased;
 }
 
-/* Layout Wrapper */
-#wrapper {
-    overflow-x: hidden;
+h1, .h1, h2, .h2, h3, .h3 {
+    color: var(--nt-oscuro);
 }
 
-/* Sidebar */
-.sidebar {
-    width: 260px;
-    background-color: var(--sidebar-bg);
-    min-height: 100vh;
-    transition: margin 0.25s ease-out;
+h1, .h1 {
+    font-size: 1.6rem;
+    font-weight: 650;
 }
 
-.sidebar .list-group-item {
-    border: none;
-    padding: 0.75rem 1.25rem;
-    font-size: 0.95rem;
+.texto-tenue {
+    color: var(--texto-tenue);
 }
 
-.sidebar .list-group-item:hover {
-    background-color: rgba(255, 255, 255, 0.1) !important;
-    color: white;
+.saltar {
+    position: absolute;
+    left: 1rem;
+    top: -3rem;
+    z-index: 1100;
+    padding: 0.5rem 1rem;
+    background: var(--superficie);
+    border-radius: var(--radio-chico);
+    box-shadow: var(--sombra);
 }
 
-.sidebar .active-menu {
-    border-left: 4px solid var(--primary-color);
-    background-color: rgba(255, 255, 255, 0.1) !important;
-    color: white !important;
+.saltar:focus {
+    top: 0.75rem;
 }
 
-.sidebar .nav-link:hover {
-    color: white !important;
-}
+/* ── Estructura ─────────────────────────────────────────────────────────── */
 
-/* Content Area */
-#page-content-wrapper {
-    min-width: 0;
-    width: 100%;
-}
-
-/* Componentes */
-.card {
-    border: none;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-    border-radius: 0.5rem;
-}
-
-.table-responsive {
-    border-radius: 0.5rem;
-    box-shadow: 0 0 10px rgba(0,0,0,0.02);
-}
-
-.table thead th {
-    background-color: #f8f9fa;
-    border-bottom: 2px solid #dee2e6;
-    color: #495057;
-    font-weight: 600;
-}
-
-.table tbody tr:hover {
-    background-color: rgba(0,0,0,0.02);
-}
-
-/* Responsive */
-@media (max-width: 768px) {
-    #sidebar-wrapper {
-        margin-left: -260px;
-        position: absolute;
-        z-index: 1000;
-    }
-    #wrapper.toggled #sidebar-wrapper {
-        margin-left: 0;
-    }
-}
-
-/* Autenticación */
-.auth-body {
-    background: linear-gradient(135deg, var(--sidebar-bg) 0%, #334155 100%);
-}
-
-.auth-wrapper {
+.app {
     min-height: 100vh;
     display: flex;
+    flex-direction: column;
+}
+
+.cabecera {
+    background: linear-gradient(135deg, var(--nt-oscuro) 0%, var(--nt-oscuro-2) 100%);
+    color: #fff;
+}
+
+.cabecera__interior {
+    --bs-navbar-padding-y: 0.75rem;
+    --bs-navbar-padding-x: 1rem;
+    --bs-navbar-color: rgb(255 255 255 / 80%);
+    --bs-navbar-hover-color: #fff;
+    --bs-navbar-active-color: #fff;
+    --bs-navbar-toggler-border-color: rgb(255 255 255 / 35%);
+    max-width: 1400px;
+    margin: 0 auto;
+    gap: 0.5rem 1rem;
+}
+
+.cabecera__marca {
+    text-decoration: none;
+    color: inherit;
+}
+
+.cabecera__marca:hover {
+    color: inherit;
+}
+
+.marca {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    padding: 1.5rem;
+    gap: 0.55rem;
+    color: var(--nt-oscuro);
 }
 
-.auth-card {
-    width: 100%;
-    max-width: 420px;
-    overflow: hidden;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+.marca--clara {
+    color: #fff;
+    --marca-letra: var(--nt-oscuro);
 }
 
-.auth-brand {
-    display: flex;
-    align-items: center;
-    padding: 1.25rem 1.5rem;
-    background-color: var(--sidebar-bg);
-    border-bottom: 4px solid var(--primary-color);
-}
-
-.user-avatar {
+.marca__logo {
     width: 32px;
     height: 32px;
 }
+
+.marca__nombre {
+    font-weight: 700;
+    font-size: 1.15rem;
+    letter-spacing: 0.01em;
+}
+
+.marca__producto {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 0.1rem 0.45rem;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    opacity: 0.8;
+}
+
+.navegacion {
+    gap: 0.25rem;
+}
+
+.navegacion .nav-link {
+    padding: 0.45rem 0.6rem !important;
+    border-radius: var(--radio-chico);
+    white-space: nowrap;
+}
+
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+    .cabecera .marca__producto {
+        display: none;
+    }
+}
+
+.navegacion .nav-link:hover {
+    background: rgb(255 255 255 / 8%);
+}
+
+.navegacion .nav-link.active {
+    background: rgb(255 255 255 / 14%);
+    font-weight: 600;
+}
+
+.navegacion__externo .bi {
+    font-size: 0.75rem;
+    margin-left: 0.2rem;
+}
+
+.cabecera .dropdown-menu {
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-chico);
+    box-shadow: var(--sombra);
+}
+
+.cabecera__usuario {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.cabecera__nombre {
+    display: inline-flex;
+    flex-direction: column;
+    line-height: 1.2;
+    font-weight: 600;
+    text-align: right;
+    color: #fff;
+    text-decoration: none;
+}
+
+.cabecera__nombre:hover {
+    color: #fff;
+}
+
+.cabecera__nombre.dropdown-toggle::after {
+    display: none;
+}
+
+.cabecera__texto {
+    max-width: 11rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cabecera__rol {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: rgb(255 255 255 / 70%);
+}
+
+@media (max-width: 1199.98px) {
+    .cabecera__usuario {
+        justify-content: space-between;
+        padding: 0.75rem 0.8rem 0.25rem;
+        margin-top: 0.5rem;
+        border-top: 1px solid rgb(255 255 255 / 12%);
+    }
+
+    .cabecera__nombre {
+        text-align: left;
+    }
+}
+
+.contenido {
+    flex: 1;
+    width: 100%;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 2.5rem;
+}
+
+.contenido:focus {
+    outline: none;
+}
+
+.pie {
+    border-top: 1px solid var(--borde);
+    background: var(--superficie);
+    padding: 0.85rem 1rem;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--texto-tenue);
+}
+
+/* ── Botones propios (cabecera) ────────────────────────────────────────── */
+
+.boton {
+    font: inherit;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.55rem 1rem;
+    border-radius: var(--radio-chico);
+    border: 1px solid transparent;
+    cursor: pointer;
+    line-height: 1.2;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.boton:focus-visible {
+    outline: none;
+    box-shadow: var(--foco);
+}
+
+.boton--fantasma {
+    background: transparent;
+    color: #fff;
+    border-color: rgb(255 255 255 / 35%);
+}
+
+.boton--fantasma:hover {
+    background: rgb(255 255 255 / 10%);
+}
+
+/* ── Bootstrap ajustado a los tokens de NovaTech ───────────────────────── */
+
+.btn {
+    font-weight: 600;
+    border-radius: var(--radio-chico);
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--nt-acento);
+    --bs-btn-border-color: var(--nt-acento);
+    --bs-btn-hover-bg: var(--nt-acento-hover);
+    --bs-btn-hover-border-color: var(--nt-acento-hover);
+}
+
+.btn-outline-secondary {
+    --bs-btn-color: var(--nt-oscuro);
+    --bs-btn-border-color: var(--borde-fuerte);
+    --bs-btn-hover-color: var(--nt-oscuro);
+    --bs-btn-hover-bg: #f1f4f8;
+    --bs-btn-hover-border-color: var(--borde-fuerte);
+}
+
+.card {
+    border: 1px solid var(--borde);
+    border-radius: var(--radio);
+    box-shadow: var(--sombra);
+}
+
+.card-header {
+    background: var(--superficie);
+    border-bottom-color: var(--borde);
+    font-weight: 600;
+    color: var(--nt-oscuro);
+}
+
+.form-label {
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.form-control,
+.form-select {
+    background-color: var(--superficie);
+    border-color: var(--borde-fuerte);
+    padding: 0.55rem 0.7rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--nt-acento);
+    box-shadow: var(--foco);
+}
+
+.table-responsive {
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-chico);
+}
+
+.table {
+    --bs-table-bg: var(--superficie);
+    --bs-table-hover-bg: #fafbfd;
+    font-size: 0.94rem;
+}
+
+.table > :not(caption) > * > * {
+    padding: 0.6rem 0.75rem;
+    border-bottom-color: var(--borde);
+}
+
+.table thead th {
+    background: #f6f8fb;
+    color: var(--texto-tenue);
+    font-size: 0.78rem;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--borde);
+}
+
+.table-responsive > .table {
+    margin-bottom: 0;
+}
+
+.alert {
+    border-left-width: 4px;
+    border-radius: var(--radio-chico);
+}
+
+.badge {
+    font-weight: 600;
+    border-radius: 999px;
+}
+
+/* ── Login (misma estructura que la SPA) ───────────────────────────────── */
+
+.login {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.login__marca {
+    background: linear-gradient(150deg, var(--nt-oscuro) 0%, var(--nt-oscuro-2) 70%, #1d4ed8 140%);
+    color: #fff;
+    padding: 3rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.25rem;
+}
+
+.login__lema {
+    font-size: 1.35rem;
+    font-weight: 600;
+    max-width: 26rem;
+    margin: 0;
+}
+
+.login__puntos {
+    margin: 0;
+    padding-left: 1.1rem;
+    color: rgb(255 255 255 / 80%);
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.login__panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+}
+
+.tarjeta {
+    background: var(--superficie);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio);
+    box-shadow: var(--sombra);
+    padding: 1.25rem;
+    min-width: 0;
+}
+
+.login__formulario {
+    width: 100%;
+    max-width: 24rem;
+}
+
+@media (max-width: 720px) {
+    .login {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .login__marca {
+        padding: 2rem 1.25rem;
+    }
+}
+
+/* ── Formularios ───────────────────────────────────────────────────────── */
 
 .validation-summary-valid {
     display: none;
 }
 
-/* Formularios */
 .campo-obligatorio {
     color: #dc3545;
     font-weight: 700;
     margin-left: 0.2rem;
 }
 
-/* Estado vacío: 404 */
+/* ── Estado vacío: 404 ─────────────────────────────────────────────────── */
+
 .estado-vacio {
     max-width: 34rem;
     margin-top: 3rem;
     padding: 3rem 2rem;
-    background: #fff;
-    border-radius: 0.75rem;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    background: var(--superficie);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio);
+    box-shadow: var(--sombra);
 }
 
 .estado-vacio__codigo {
@@ -143,15 +466,16 @@ body {
     font-weight: 800;
     line-height: 1;
     letter-spacing: -0.04em;
-    color: var(--sidebar-bg);
+    color: var(--nt-oscuro);
     margin-bottom: 1rem;
 }
 
-/* Fichas de detalle */
+/* ── Fichas de detalle ─────────────────────────────────────────────────── */
+
 .ficha dt,
 .ficha dd {
     padding-block: 0.6rem;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+    border-bottom: 1px solid var(--borde);
     margin-bottom: 0;
 }
 
@@ -160,7 +484,8 @@ body {
     border-bottom: none;
 }
 
-/* Pasos de la facturación: prefactura → vista previa → factura electrónica */
+/* ── Pasos de la facturación: prefactura → vista previa → factura electrónica ── */
+
 .pasos-factura {
     display: flex;
     flex-wrap: wrap;
@@ -173,7 +498,7 @@ body {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    color: #6c757d;
+    color: var(--texto-tenue);
 }
 
 .pasos-factura__paso span {
@@ -190,12 +515,12 @@ body {
 }
 
 .pasos-factura__paso--actual {
-    color: #212529;
+    color: var(--texto);
     font-weight: 600;
 }
 
 .pasos-factura__paso--actual span {
-    background: var(--primary-color);
+    background: var(--nt-acento);
     color: #fff;
 }
 

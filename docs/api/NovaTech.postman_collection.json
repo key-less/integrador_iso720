@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "a7f3c1d2-6b4e-4f8a-9c1d-2e3f4a5b6c7d",
     "name": "NovaTech API - Parte 3",
-    "description": "Colección de la API REST de NovaTech (Parte 3). Cubre autenticación JWT, catálogo, ventas con idempotencia, facturas/PDF, errores ProblemDetails, CORS y Swagger. Ejecutar con el entorno 'NovaTech API - Local' y la Web levantada en https://localhost:7180.",
+    "description": "Colección de la API REST de NovaTech (Parte 3). Cubre autenticación JWT, el login único Web → SPA (código de un solo uso + PKCE), catálogo y categorías, ventas con idempotencia, facturas/PDF, errores ProblemDetails, CORS y Swagger. Ejecutar con el entorno 'NovaTech API - Local' y la Web levantada en https://localhost:7180.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -170,6 +170,31 @@
     {
       "name": "2. Catálogo",
       "item": [
+        {
+          "name": "Listar categorías",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 con la lista de categorías activas', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('hay categorías con id y nombre', () => {",
+                  "  pm.expect(j).to.be.an('array').that.is.not.empty;",
+                  "  j.forEach((c) => pm.expect(c).to.have.all.keys('id', 'nombre'));",
+                  "});",
+                  "pm.collectionVariables.set('categoriaId', j[0].id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/categorias", "host": ["{{baseUrl}}"], "path": ["api", "categorias"] }
+          }
+        },
         {
           "name": "Listar productos",
           "event": [
@@ -1062,6 +1087,196 @@
           }
         }
       ]
+    },
+    {
+      "name": "6. Login único Web → SPA",
+      "description": "La SPA no tiene formulario de contraseña: la Web (sesión por cookie) emite un código de un solo uso atado a un desafío PKCE y la SPA lo canjea en POST /api/auth/intercambio. Esta carpeta reproduce ese recorrido sin navegador.",
+      "item": [
+        {
+          "name": "Formulario de login de la Web",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 con el formulario', () => pm.response.to.have.status(200));",
+                  "const m = pm.response.text().match(/name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"/);",
+                  "pm.test('incluye el token antifalsificación', () => pm.expect(m).to.not.be.null);",
+                  "pm.collectionVariables.set('antiforgery', m[1]);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/Account/Login", "host": ["{{baseUrl}}"], "path": ["Account", "Login"] }
+          }
+        },
+        {
+          "name": "Login en la Web (cookie de sesión)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('302: la Web abre la sesión por cookie', () => pm.response.to.have.status(302));",
+                  "pm.test('vuelve al inicio de la Web', () => pm.expect(pm.response.headers.get('Location')).to.eql('/'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "protocolProfileBehavior": { "followRedirects": false },
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "Email", "value": "{{adminEmail}}" },
+                { "key": "Password", "value": "{{adminPassword}}" },
+                { "key": "__RequestVerificationToken", "value": "{{antiforgery}}" }
+              ]
+            },
+            "url": { "raw": "{{baseUrl}}/Account/Login", "host": ["{{baseUrl}}"], "path": ["Account", "Login"] }
+          }
+        },
+        {
+          "name": "Autorizar la SPA con PKCE (302 a /sso)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const cripto = require('crypto-js');",
+                  "const base64Url = (palabras) => cripto.enc.Base64.stringify(palabras).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                  "const verificador = base64Url(cripto.lib.WordArray.random(32));",
+                  "pm.collectionVariables.set('ssoVerificador', verificador);",
+                  "pm.collectionVariables.set('ssoDesafio', base64Url(cripto.SHA256(verificador)));",
+                  "pm.collectionVariables.set('ssoState', base64Url(cripto.lib.WordArray.random(32)));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('302 hacia la SPA', () => pm.response.to.have.status(302));",
+                  "const [ruta, hash = ''] = (pm.response.headers.get('Location') || '').split('#');",
+                  "const fragmento = Object.fromEntries(hash.split('&').map((par) => par.split('=').map(decodeURIComponent)));",
+                  "pm.test('el código viaja en el fragmento, nunca en la consulta', () => {",
+                  "  pm.expect(ruta).to.match(/^https:\\/\\/[^/?]+\\/sso$/);",
+                                    "  pm.expect(fragmento.codigo).to.have.lengthOf(43);",
+                  "});",
+                  "pm.test('devuelve el mismo state', () => pm.expect(fragmento.state).to.eql(pm.collectionVariables.get('ssoState')));",
+                  "pm.test('no se guarda en caché', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "pm.collectionVariables.set('ssoCodigo', fragmento.codigo);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "protocolProfileBehavior": { "followRedirects": false },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/Account/AutorizarSpa?state={{ssoState}}&desafio={{ssoDesafio}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["Account", "AutorizarSpa"],
+              "query": [{ "key": "state", "value": "{{ssoState}}" }, { "key": "desafio", "value": "{{ssoDesafio}}" }]
+            }
+          }
+        },
+        {
+          "name": "Canje del código por JWT (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 con token', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('JWT Bearer del usuario que inició sesión en la Web', () => {",
+                  "  pm.expect(j.tokenType).to.eql('Bearer');",
+                  "  pm.expect(j.usuario.email).to.eql(pm.environment.get('adminEmail'));",
+                  "});",
+                  "pm.test('no se guarda en caché', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"{{ssoCodigo}}\",\n  \"verificador\": \"{{ssoVerificador}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/intercambio",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "intercambio"]
+            }
+          }
+        },
+        {
+          "name": "Código reutilizado (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('401: el código es de un solo uso', () => pm.response.to.have.status(401));",
+                  "pm.test('ProblemDetails', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"{{ssoCodigo}}\",\n  \"verificador\": \"{{ssoVerificador}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/intercambio",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "intercambio"]
+            }
+          }
+        },
+        {
+          "name": "Canje sin datos (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('400 de validación', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/intercambio",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "intercambio"]
+            }
+          }
+        }
+      ]
     }
   ],
   "variable": [
@@ -1076,6 +1291,11 @@
     { "key": "docNuevo", "value": "" },
     { "key": "skuNuevo", "value": "" },
     { "key": "clienteNuevoId", "value": "" },
-    { "key": "productoNuevoId", "value": "" }
+    { "key": "productoNuevoId", "value": "" },
+    { "key": "antiforgery", "value": "" },
+    { "key": "ssoState", "value": "" },
+    { "key": "ssoVerificador", "value": "" },
+    { "key": "ssoDesafio", "value": "" },
+    { "key": "ssoCodigo", "value": "" }
   ]
 }
