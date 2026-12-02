@@ -102,7 +102,7 @@ NovaTech.sln
 ├── NovaTech.Mensajeria       (eventos y publicador RabbitMQ, Parte 3)
 ├── NovaTech.Web              (MVC y API REST)  ← proyecto de arranque
 ├── NovaTech.Worker           (consumidor de RabbitMQ, Parte 3)
-└── NovaTech.Tests            (828 pruebas automatizadas)
+└── NovaTech.Tests            (829 pruebas automatizadas)
 ```
 
 La SPA de React (`clients/novatech-spa`) no forma parte de la solución: se abre y ejecuta con npm (sección 8).
@@ -258,7 +258,7 @@ El script `scripts\demo-flujo-integral.ps1` hace lo mismo leyendo la contraseña
 dotnet test --framework net8.0
 ```
 
-Deben pasar **828**. Sin RabbitMQ corriendo, ocho pruebas de mensajería real aparecen como **omitidas**; con
+Deben pasar **829**. Sin RabbitMQ corriendo, ocho pruebas de mensajería real aparecen como **omitidas**; con
 `docker compose up -d` pasan todas. Dentro de Visual Studio: menú **Prueba** → **Explorador de pruebas** →
 **Ejecutar todas**.
 

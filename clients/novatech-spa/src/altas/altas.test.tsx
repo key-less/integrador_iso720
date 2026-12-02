@@ -42,7 +42,7 @@ describe('alta de clientes', () => {
     await usuario.type(screen.getByLabelText('Límite de crédito (RD$)'), '25000');
     await usuario.click(screen.getByRole('button', { name: 'Registrar cliente' }));
 
-    expect(await screen.findByText('Cliente Distribuidora Caribe registrado.')).toBeInTheDocument();
+    expect(await screen.findByText('Cliente «Distribuidora Caribe» registrado.')).toBeInTheDocument();
     const enviado = api.solicitudes.find((s) => s.metodo === 'POST' && s.ruta === '/api/clientes');
     expect(enviado?.cuerpo).toEqual({
       tipoDocumento: 'RNC',
@@ -148,7 +148,7 @@ describe('alta de productos', () => {
     expect(screen.getByText('Margen por unidad: RD$2,300.00.')).toBeInTheDocument();
     await usuario.click(screen.getByRole('button', { name: 'Registrar producto' }));
 
-    expect(await screen.findByText('Producto Memoria RAM DDR5 32 GB registrado.')).toBeInTheDocument();
+    expect(await screen.findByText('Producto «Memoria RAM DDR5 32 GB» registrado.')).toBeInTheDocument();
     expect(api.solicitudes.find((s) => s.metodo === 'POST' && s.ruta === '/api/productos')?.cuerpo).toEqual({
       categoriaId: 3,
       sku: 'RAM-DDR5-32',

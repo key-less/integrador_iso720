@@ -28,7 +28,7 @@
 | 2:15–4:00 | Ejecutar `scripts/demo-flujo-integral.ps1` y leer el resumen Newman. | «La colección probó autenticación, catálogo, alta de clientes y productos, venta, reintento idempotente, factura, PDF, CORS y errores. El resultado registrado fue 31 solicitudes y 40 aserciones, sin fallas.» |
 | 4:00–6:15 | Entrar a la SPA; enseñar catálogo, búsqueda, carrito, producto y la pantalla de nueva venta (`100`–`105`). | «El token vive sólo en memoria. El total del carrito es una referencia: el servidor vuelve a validar precio y reglas de negocio. Para un reintento de red, la clave de operación evita duplicar la venta.» |
 | 6:15–7:30 | Mostrar Facturas y una factura de contado (`106`–`107`); pulsar Descargar PDF. | «El detalle muestra el e-CF, el estado DGII y el saldo. Una venta pagada de contado no tiene que aparecer como pago de CxC; por eso el resumen no marca un descuadre falso. La descarga PDF se verificó por HTTPS y se comprobó que el archivo comienza con `%PDF`.» |
-| 7:30–9:00 | Mostrar `docker compose ps`, explicar el outbox/Worker y cerrar con los resultados. | «La venta y su evento se guardan en una transacción local. RabbitMQ entrega al menos una vez; el Worker confirma después de procesar y usa el ID del evento para tolerar duplicados. La batería completa pasó 828/828 en net8 y net10 con el broker real.» |
+| 7:30–9:00 | Mostrar `docker compose ps`, explicar el outbox/Worker y cerrar con los resultados. | «La venta y su evento se guardan en una transacción local. RabbitMQ entrega al menos una vez; el Worker confirma después de procesar y usa el ID del evento para tolerar duplicados. La batería completa pasó 829/829 en net8 y net10 con el broker real.» |
 
 ## Cierre y límites que deben explicarse
 

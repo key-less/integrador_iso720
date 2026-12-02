@@ -41,7 +41,7 @@ acumulativas, y las tres están terminadas:
 | `src/NovaTech.Mensajeria` | Eventos (`VentaRealizada`, `PagoRegistrado`), topología y publicador RabbitMQ |
 | `src/NovaTech.Worker` | Consumidor con ACK/NACK manual, reintentos con TTL, DLQ e idempotencia |
 | `src/NovaTech.Tests` | Pruebas unitarias, de integración (WebApplicationFactory) y con RabbitMQ real |
-| `clients/novatech-spa` | Cliente React 18 + Vite + TypeScript que consume la API |
+| `clients/novatech-spa` | Cliente React 18 + Vite + TypeScript que consume la API: catálogo, alta de clientes y productos, venta y factura |
 
 ### API REST
 
@@ -50,6 +50,7 @@ acumulativas, y las tres están terminadas:
 | `POST /api/auth/token` | Iniciar sesión y obtener el JWT |
 | `GET /api/clientes`, `GET /api/clientes/{id}`, `POST /api/clientes` | Consultar y registrar clientes |
 | `GET /api/productos`, `GET /api/productos/{id}`, `POST /api/productos` | Consultar y registrar productos |
+| `GET /api/categorias` | Categorías activas (para el alta de productos) |
 | `POST /api/ventas` | Registrar una venta y emitir su factura electrónica (idempotente) |
 | `GET /api/facturas/{id}`, `GET /api/facturas/{id}/pdf` | Consultar la factura y descargar su PDF |
 
@@ -84,13 +85,13 @@ problemas frecuentes están en [`docs/INSTRUCCIONES_APERTURA.md`](docs/INSTRUCCI
 ./scripts/probar-todo.ps1 -ConRabbitMq   # .NET 8, .NET 10, SPA (build, Vitest, Playwright) con RabbitMQ real
 ```
 
-| Suite | Resultado (2026-12-01) |
+| Suite | Resultado (2026-12-02) |
 |---|---|
-| .NET net8.0 y net10.0 | 828/828 en cada una, 0 omitidas |
-| SPA: Vitest y Playwright | 65/65 y 2/2 |
+| .NET net8.0 y net10.0 | 829/829 en cada una, 0 omitidas |
+| SPA: Vitest y Playwright | 87/87 y 2/2 |
 | Newman (colección Postman contra la API) | 31 solicitudes, 40 aserciones, 0 fallidas |
 
-Cada caso (TC-01 a TC226) está enlazado con su prueba en las matrices [`docs/07`](docs/07_MATRIZ_PRUEBAS_Y_ENTREGABLES.md),
+Cada caso (TC-01 a TC227) está enlazado con su prueba en las matrices [`docs/07`](docs/07_MATRIZ_PRUEBAS_Y_ENTREGABLES.md),
 [`docs/09`](docs/09_MATRIZ_PRUEBAS_PARTE2.md) y [`docs/11`](docs/11_MATRIZ_PRUEBAS_PARTE3.md).
 
 ---

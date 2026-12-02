@@ -1,5 +1,5 @@
 // Informe técnico de la Parte 3 (API REST, mensajería, Worker y SPA). Mismo estilo que build_doc_parte2.js;
-// convierte docs/10 y docs/11 y agrega las capturas 100-108 de docs/evidencias.
+// convierte docs/10 y docs/11 y agrega las capturas 100-108 y 111-114 de docs/evidencias.
 const fs = require('fs');
 const path = require('path');
 const {
@@ -313,12 +313,16 @@ const EVIDENCIAS_PARTE3 = [
     ['106_facturas', 'Consulta de facturas por identificador'],
     ['107_factura_detalle', 'Detalle de la factura: e-CF, estado DGII simulado, saldo y descarga del PDF'],
     ['108_factura_movil_playwright', 'Factura de la SPA a 390 px de ancho, sin desbordamiento horizontal (Playwright en Edge)'],
+    ['111_spa_producto_creado', 'Alta de producto en la SPA: POST /api/productos respondió 201 y el formulario queda listo para el siguiente'],
+    ['112_spa_cliente_error_campo', 'Alta de cliente con un RNC de dígito verificador inválido: el 400 de la API se muestra junto al campo'],
+    ['113_spa_cliente_creado', 'Cliente registrado desde la SPA, con su crédito disponible y el tipo de comprobante que recibirá'],
+    ['114_spa_producto_movil', 'Formulario de alta de producto a 390 px de ancho, sin desbordamiento horizontal'],
   ]],
 ];
 
 function anexoEvidencias() {
   const out = [h(HeadingLevel.HEADING_1, 'Anexo A. Evidencias de ejecución', true),
-    body('Capturas de la corrida real del 26/11/2026 con Web, Worker, SPA y RabbitMQ en loopback (`https://localhost:7180` y `https://localhost:5173`), más la exploración con Playwright del 27/11/2026. La navegación se ejercitó con Edge automatizado; el registro detallado y sus comandos están en `docs/evidencias/LEEME_ejecucion.md` y `docs/evidencias/109_exploracion_playwright.md`. El resumen de Newman está en `docs/evidencias/100_newman_parte3.txt`.')];
+    body('Capturas de la corrida real del 26/11/2026 con Web, Worker, SPA y RabbitMQ en loopback (`https://localhost:7180` y `https://localhost:5173`), más la exploración con Playwright del 27/11/2026. La navegación se ejercitó con Edge automatizado; el registro detallado y sus comandos están en `docs/evidencias/LEEME_ejecucion.md` y `docs/evidencias/109_exploracion_playwright.md`. El resumen de Newman está en `docs/evidencias/100_newman_parte3.txt`. Las capturas 111 a 114 (alta de clientes y productos) son del 02/12/2026, con Chromium contra la API y SQL Server 2022 en Docker.')];
   for (const [grupo, items] of EVIDENCIAS_PARTE3) {
     out.push(h(HeadingLevel.HEADING_2, grupo));
     for (const [f, cap] of items) {
@@ -332,11 +336,11 @@ function conclusiones() {
   const bullet = (t) => new Paragraph({ spacing: { after: 80, line: 276 }, numbering: { reference: 'bul', level: 0 }, children: inline(t, { size: 22 }) });
   return [
     h(HeadingLevel.HEADING_1, 'Resultados y verificación', true),
-    body('Pruebas automatizadas ejecutadas el 01/12/2026, equivalentes a `scripts/probar-todo.ps1 -ConRabbitMq`, con RabbitMQ real en Docker.'),
+    body('Pruebas automatizadas ejecutadas el 02/12/2026 (Newman, el 01/12), equivalentes a `scripts/probar-todo.ps1 -ConRabbitMq`, con RabbitMQ real en Docker.'),
     ...[
-      '**Pruebas .NET:** 828 aprobadas, 0 omitidas y 0 fallidas en net8.0 y otras 828 en net10.0, con RabbitMQ real; ocho casos dependen del broker.',
-      '**Matriz de la Parte 3:** 157 identificadores consecutivos, TC70–TC226, cada uno asociado al método de prueba del mismo ID (`docs/11_MATRIZ_PRUEBAS_PARTE3.md`).',
-      '**SPA:** compilación y verificación de tipos correctas; Vitest 65/65 en 5 archivos; Playwright 2/2 (login y catálogo en escritorio y móvil). La corrida del 29/11 usó Edge y la del 01/12, Chromium.',
+      '**Pruebas .NET:** 829 aprobadas, 0 omitidas y 0 fallidas en net8.0 y otras 829 en net10.0, con RabbitMQ real; ocho casos dependen del broker.',
+      '**Matriz de la Parte 3:** 158 identificadores consecutivos, TC70–TC227, cada uno asociado al método de prueba del mismo ID (`docs/11_MATRIZ_PRUEBAS_PARTE3.md`).',
+      '**SPA:** compilación y verificación de tipos correctas; Vitest 87/87 en 7 archivos (incluye el alta de clientes y productos); Playwright 2/2 (login y catálogo en escritorio y móvil). La corrida del 29/11 usó Edge y las del 01 y 02/12, Chromium.',
       '**Contrato HTTP:** Newman ejecutó 31 solicitudes y 40 aserciones, sin fallas (autenticación, catálogo, alta de clientes y productos, venta, reintento idempotente, factura, PDF, CORS y errores). Salida en `docs/evidencias/110_newman_alta_api.txt`.',
     ].map(bullet),
     body('La ejecución del 26/11/2026 quedó registrada en `docs/evidencias/LEEME_ejecucion.md`.'),

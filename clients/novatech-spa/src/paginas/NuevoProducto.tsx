@@ -91,7 +91,7 @@ export function NuevoProducto() {
         <Aviso
           ref={avisoRef}
           tipo="exito"
-          titulo={`Producto ${creado.nombre} registrado.`}
+          titulo={`Producto «${creado.nombre}» registrado.`}
           acciones={
             <Link className="boton boton--secundario" to={`/productos/${creado.id}`}>
               Ver producto

@@ -1,5 +1,29 @@
 # Project Handoff — NovaTech (ISO720 Integrador)
 
+## Estado actual — 2026-12-02 (alta de clientes y productos en la SPA)
+
+### Estado actual del proyecto
+
+- La SPA tiene `/clientes/nuevo` (enlace «Nuevo cliente» en el menú) y `/productos/nuevo` (botón «Nuevo producto» en el catálogo). Solo aparecen con `Clientes.Crear`, o con `Productos.Crear` y `Categorias.Ver`.
+- Código nuevo en `clients/novatech-spa/src/altas/`: `validacion.ts` (reglas de forma en el navegador y conversión de los errores 400 de la API a su campo), `Campo.tsx` (campo accesible) y `AvisoErrorAlta.tsx`. `errores.ts` explica `Duplicado`, `CategoriaNoDisponible` y `PrecioMenorQueCosto`.
+- API: `GET /api/categorias` (`CategoriasApiController`, categorías activas ordenadas, permiso `Categorias.Ver`), cubierto por TC227.
+- Verificación: .NET 829/829 en net8.0 y en net10.0 con RabbitMQ real; Vitest 87/87 (22 nuevas); Playwright del repositorio 2/2; `dotnet format` con el SDK 10 sin avisos. Prueba en navegador real (Chromium) contra la API con SQL Server 2022: 201, 400 por campo (RNC con dígito verificador inválido), 409 de cliente y de SKU repetidos, sin desborde a 390 px. Capturas `docs/evidencias/111` a `114`.
+
+### En qué falló
+
+- El primer arranque de la Web fue antes de que SQL Server aceptara conexiones. Hubo que relanzarla.
+- El título de éxito repetía la palabra cuando el nombre empezaba igual («Producto Producto…»). Ahora el nombre va entre comillas.
+- El script de captura móvil navegaba recargando la URL, y eso pierde la sesión, que vive en memoria. Se cambió para entrar por el enlace del catálogo.
+
+### En qué podemos mejorar
+
+- La SPA solo registra: editar y desactivar clientes o productos sigue en la aplicación MVC. Si se quiere en la SPA, la API necesitaría `PUT` con control de concurrencia (`RowVersion`).
+- Newman no cubre `GET /api/categorias`; se podría agregar una solicitud a la colección.
+
+### Qué hicimos para resolverlo
+
+- Se esperó a SQL Server antes de iniciar la Web, se ajustó el título y se rehízo la captura móvil por el enlace.
+
 ## Estado actual — 2026-12-01 (cierre de documentación final)
 
 ### Estado actual del proyecto

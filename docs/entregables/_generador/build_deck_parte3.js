@@ -70,7 +70,7 @@ title(s, 'Cuatro piezas conectadas');
   ['API REST + JWT', 'NovaTech.Web/Api: token, clientes, productos, ventas y facturas. Los servicios de Application siguen siendo la autoridad.'],
   ['Outbox', 'La venta o el cobro y su evento se guardan en la misma transacción local; un publicador los envía a RabbitMQ.'],
   ['Worker', 'Consume VentaRealizada y PagoRegistrado con ACK manual, reintentos y DLQ; genera resumen, auditoría y recibos .eml.'],
-  ['SPA React', 'clients/novatech-spa: login, catálogo, carrito, nueva venta, factura y PDF, todo por HTTPS contra la API.'],
+  ['SPA React', 'clients/novatech-spa: login, catálogo, alta de clientes y productos, carrito, nueva venta, factura y PDF, por HTTPS contra la API.'],
 ].forEach((t, i) => card(s, 0.5 + i * 2.3, 1.25, 2.15, 2.9, t[0], t[1], i + 1));
 who(s, 'Presenta: Yessel Encarnacion (líder)');
 s.addNotes('Presenta: Yessel. Recorrido: el navegador pide un token, registra la venta por la API, la base guarda venta, factura y evento juntos; el publicador lo entrega a RabbitMQ y el Worker lo procesa. Detalle en docs/10_PARTE3_API_MENSAJERIA_SPA.md.');
@@ -161,10 +161,11 @@ bullets(s, [
   ['Token en memoria:', 'nada en localStorage; recargar vuelve al login.'],
   ['Carrito:', 'total referencial en centavos; el servidor decide precio, descuento e ITBIS.'],
   ['Nueva venta:', 'clave de operación estable para reintentar sin duplicar.'],
+  ['Altas:', 'clientes y productos con validación en pantalla; la API decide duplicados y reglas.'],
   ['Permisos:', 'el menú guía; la API valida cada solicitud.'],
 ], 5.9, 1.2, 3.7, 3.8, 13);
 who(s, 'Presenta: Emmanuel Tejeda (Front-End)');
-s.addNotes('Presenta: Emmanuel. React + Vite + TypeScript, por HTTPS en https://localhost:5173. Capturas 100 a 105. 65 pruebas Vitest y 2 de Playwright en Edge.');
+s.addNotes('Presenta: Emmanuel. React + Vite + TypeScript, por HTTPS en https://localhost:5173. Capturas 100 a 105, y 111 a 114 para el alta de clientes y productos (TC227 cubre GET /api/categorias). 87 pruebas Vitest y 2 de Playwright.');
 
 // ---------- 8. Factura ----------
 s = pres.addSlide(); s.background = { color: C.light };
@@ -215,16 +216,16 @@ s.addNotes('Presenta: Jose. Cada decisión salió de una revisión adversarial y
 // ---------- 11. Calidad ----------
 s = pres.addSlide(); s.background = { color: C.navy };
 title(s, 'Calidad verificada', true);
-const stats = [['828', 'pruebas por versión\nde .NET (8 y 10)'], ['157', 'casos de la matriz\n(TC70 a TC226)'], ['65 + 2', 'pruebas de la SPA\n(Vitest + Playwright)'], ['40', 'aserciones Newman\nen 31 solicitudes']];
+const stats = [['829', 'pruebas por versión\nde .NET (8 y 10)'], ['158', 'casos de la matriz\n(TC70 a TC227)'], ['87 + 2', 'pruebas de la SPA\n(Vitest + Playwright)'], ['40', 'aserciones Newman\nen 31 solicitudes']];
 stats.forEach((t, i) => {
   const x = 0.5 + i * 2.28;
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 1.35, w: 2.1, h: 2.4, fill: { color: '2E3D63' }, line: { color: '2E3D63' }, rectRadius: 0.1 });
   s.addText(t[0], { x, y: 1.6, w: 2.1, h: 0.95, fontFace: FH, fontSize: 36, bold: true, color: '7FE0B0', align: 'center', valign: 'middle', margin: 0, isTextBox: true });
   s.addText(t[1], { x: x + 0.1, y: 2.65, w: 1.9, h: 0.9, fontFace: F, fontSize: 12, color: C.white, align: 'center', valign: 'top', margin: 0, isTextBox: true });
 });
-s.addText('.NET, SPA y Newman verificados el 01/12 con RabbitMQ real (equivalente a scripts/probar-todo.ps1 -ConRabbitMq).', { x: 0.5, y: 4.05, w: 9, h: 0.8, fontFace: F, fontSize: 13, color: 'CADCFC', margin: 0, valign: 'top', isTextBox: true });
+s.addText('.NET y SPA verificados el 02/12 y Newman el 01/12, con RabbitMQ real (equivalente a scripts/probar-todo.ps1 -ConRabbitMq).', { x: 0.5, y: 4.05, w: 9, h: 0.8, fontFace: F, fontSize: 13, color: 'CADCFC', margin: 0, valign: 'top', isTextBox: true });
 who(s, 'Presenta: Kevin De Los Santos (Testing)', true);
-s.addNotes('Presenta: Kevin. Matriz completa en docs/11_MATRIZ_PRUEBAS_PARTE3.md. Las pruebas con RabbitMQ real se corren con Web y Worker detenidos porque recrean las colas. Corrida del 01/12/2026.');
+s.addNotes('Presenta: Kevin. Matriz completa en docs/11_MATRIZ_PRUEBAS_PARTE3.md. Las pruebas con RabbitMQ real se corren con Web y Worker detenidos porque recrean las colas. Corrida del 02/12/2026.');
 
 // ---------- 12. Demo ----------
 s = pres.addSlide(); s.background = { color: C.white };

@@ -85,7 +85,7 @@ export function NuevoCliente() {
         <Aviso
           ref={avisoRef}
           tipo="exito"
-          titulo={`Cliente ${creado.nombre} registrado.`}
+          titulo={`Cliente «${creado.nombre}» registrado.`}
           acciones={
             puedeVender ? (
               <Link className="boton boton--secundario" to="/ventas/nueva">
