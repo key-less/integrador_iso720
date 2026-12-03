@@ -1,5 +1,26 @@
 # Project Handoff — NovaTech (ISO720 Integrador)
 
+## Estado actual — 2026-12-03 (guía de pruebas de la API en Postman)
+
+### Estado actual del proyecto
+
+- Nueva guía `docs/12_PRUEBAS_API_POSTMAN.md`: preparar Postman (SSL de localhost, importar colección y entorno, contraseña en *Current value*), cadena de variables entre carpetas, Collection Runner, ejecución manual, tabla de los 38 casos con código esperado y qué valida cada uno, Newman, capturas sugeridas (`121_` a `126_`) y problemas frecuentes.
+- Enlazada desde `README.md` y `docs/INSTRUCCIONES_APERTURA.md` (sección 8). La colección y el entorno no cambiaron.
+
+### En qué falló
+
+- Nada que corregir en código. La guía no se ejecutó desde la app de Postman: la sesión corre en la nube, sin acceso a la PC del usuario.
+
+### En qué podemos mejorar
+
+- Tomar las capturas `121_` a `126_` en Postman e incluir una sección «Pruebas de la API con Postman» en el Informe Técnico Parte 3.
+- El informe, el guion y la presentación de la Parte 3 aún citan 31 solicitudes / 40 aserciones; el resultado vigente es 38 / 56.
+- `NovaTech.postman_environment.json` guarda contraseñas de desarrollo en *Initial value*; conviene dejarlas vacías y documentar que se ponen en *Current value*.
+
+### Qué hicimos para resolverlo
+
+- Se documentó el límite de 5 tokens por minuto (429 al repetir la corrida) y el ajuste *follow redirects* de la carpeta 6.
+
 ## Estado actual — 2026-12-01 (login único Web → SPA, Newman y .NET 10)
 
 ### Estado actual del proyecto
