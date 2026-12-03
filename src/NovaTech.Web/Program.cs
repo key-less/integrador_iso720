@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.FileProviders;
 using NovaTech.Application.Ecf;
 using NovaTech.Application.Interfaces;
 using NovaTech.Application.Mensajeria;
@@ -148,6 +149,21 @@ app.UsarProteccionApi();
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
+
+var directorioPuntoVenta = Path.Combine(AppContext.BaseDirectory, "punto-de-venta");
+if (Directory.Exists(directorioPuntoVenta))
+{
+    var archivosPuntoVenta = new PhysicalFileProvider(directorioPuntoVenta);
+    app.Lifetime.ApplicationStopped.Register(archivosPuntoVenta.Dispose);
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = archivosPuntoVenta,
+        RequestPath = ConfiguracionSpa.RutaIntegrada.TrimEnd('/')
+    });
+    app.MapFallbackToFile($"{ConfiguracionSpa.RutaIntegrada}{{*ruta:nonfile}}", "index.html",
+        new StaticFileOptions { FileProvider = archivosPuntoVenta }).AllowAnonymous();
+    app.MapFallback($"{ConfiguracionSpa.RutaIntegrada}{{*ruta}}", () => Results.NotFound()).AllowAnonymous();
+}
 
 // ── API REST (Parte 3) ── Swagger UI solo en Development y Testing; va antes de la autorización para ser público.
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing")) app.UsarDocumentacionApi();

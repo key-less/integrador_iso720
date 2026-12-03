@@ -8,7 +8,7 @@
     string? Actual(params string[] controladores) => controladores.Contains(controladorActual) ? "page" : null;
 
     // El punto de venta es la SPA (cliente consumidor de la API, Parte 3); /entrar inicia el login único.
-    var urlPuntoDeVenta = ConfiguracionSpa.Url(Configuracion) is { } urlSpa ? $"{urlSpa}entrar" : null;
+    var urlPuntoDeVenta = ConfiguracionSpa.UrlPublica(Configuracion) is { } urlSpa ? $"{urlSpa}entrar" : null;
     var puedeVender = User.TienePermiso(Permisos.VentasCrear) || User.TienePermiso(Permisos.FacturacionEmitir);
 }
 <!DOCTYPE html>

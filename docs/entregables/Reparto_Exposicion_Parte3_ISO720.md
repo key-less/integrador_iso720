@@ -32,7 +32,7 @@ Reparto según las notas de `Presentacion_Parte3_NovaTech_ISO720.pptx` (13 diapo
 
 ## Antes de entrar al salón (15 min)
 1. Abrir Docker Desktop y correr `docker compose up -d` hasta que `docker compose ps` muestre `novatech-rabbitmq` como `healthy`.
-2. Arrancar la Web (`dotnet run --project src/NovaTech.Web --framework net8.0 --launch-profile https`), el Worker (`dotnet run --project src/NovaTech.Worker --framework net8.0`) y la SPA (`npm run dev --prefix clients/novatech-spa`).
-3. Abrir una vez `https://localhost:7180/swagger` y `https://localhost:5173` para aceptar los certificados.
+2. Arrancar la Web (`dotnet run --project src/NovaTech.Web --framework net8.0 --launch-profile https`) y el Worker (`dotnet run --project src/NovaTech.Worker --framework net8.0`). La Web incluye el Punto de venta.
+3. Abrir `https://localhost:7180/swagger` con el certificado de desarrollo de la Web confiable.
 4. No reinicializar la base (`NovaTechDb`): tiene los datos de demostración. No mostrar la contraseña del administrador en pantalla.
 5. Seguir el guion de `Guion_Demostracion_Parte3.md`. Zoom del navegador al 110–125 %.
