@@ -80,8 +80,7 @@ descargar el `.zip` y descomprimirlo en una carpeta **sin acentos ni espacios** 
 
 No hace falta correr ningún script. La primera vez que arrancas la aplicación en Desarrollo,
 ella misma crea la base de datos `NovaTechDb`, aplica las migraciones y siembra el
-administrador, un usuario por rol y el historial de ventas de demostración. Ese primer
-arranque tarda unos segundos más.
+administrador, un usuario por rol y el historial de ventas de demostración. La primera compilación instala las dependencias del Punto de venta con npm y puede tardar más.
 
 ---
 
@@ -105,7 +104,7 @@ NovaTech.sln
 └── NovaTech.Tests            (829 pruebas automatizadas)
 ```
 
-Visual Studio inicia `NovaTech.Web`. Para habilitar **Punto de venta**, inicia también la SPA como se indica en la sección 8.
+Visual Studio inicia `NovaTech.Web` con el **Punto de venta** disponible en el mismo sitio. La compilación prepara el cliente con Node.js y npm.
 
 ### Proyecto de arranque
 
@@ -204,7 +203,7 @@ La aplicación web (secciones 5 y 6) funciona sola. Esta sección es para demost
 | Componente | Para qué sirve | Cómo instalarlo |
 | :--- | :--- | :--- |
 | **Docker Desktop** | Levantar RabbitMQ | [docker.com/products/docker-desktop](https://www.docker.com/products/docker-desktop/) |
-| **Node.js 22 LTS** (incluye npm) | Ejecutar la SPA | `winget install OpenJS.NodeJS.LTS` |
+| **Node.js 22 LTS** (incluye npm) | Compilar el Punto de venta con NovaTech.Web | `winget install OpenJS.NodeJS.LTS` |
 | **Newman** (opcional) | Correr la colección Postman desde la consola | `npm install -g newman` |
 
 ### API REST y Swagger
@@ -232,18 +231,14 @@ Para demostrar reintentos, DLQ y duplicados, sigue `src/NovaTech.Worker/README.m
 > Si RabbitMQ no está corriendo, la Web sigue funcionando: los eventos esperan en el outbox y se publican cuando el
 > broker vuelve.
 
-### SPA (cliente React)
+### Punto de venta (cliente React)
 
-Con `NovaTech.Web` corriendo con el perfil `https`, abre otra consola PowerShell en la raíz del repositorio:
+Con Node.js y npm en el PATH, arranca `NovaTech.Web` con **F5** y el perfil `https`. El primer build instala las dependencias
+del cliente y lo compila. Selecciona **Punto de venta** en el menú de Gestión o abre `https://localhost:7180/punto-de-venta/entrar`.
+El cliente usa el login de Gestión y su misma dirección HTTPS.
 
-```powershell
-.\scripts\iniciar-punto-de-venta.ps1
-```
-
-El script instala las dependencias fijadas en `package-lock.json`, prepara el certificado local y arranca el cliente
-en `https://localhost:5173`. Si te indica que falta confiar en el certificado, ejecuta `dotnet dev-certs https --trust`
-y vuelve a intentar. Mantén la consola abierta y selecciona **Punto de venta** en el menú de Gestión. Puedes abrir
-también `https://localhost:5173/entrar` para iniciar sesión desde el cliente.
+Para desarrollar el cliente con recarga en caliente, consulta el
+[modo independiente](../clients/novatech-spa/README.md#desarrollo-independiente).
 
 ### Colección Postman
 
@@ -278,8 +273,7 @@ Para correr todo lo de la defensa (.NET 8, .NET 10 si lo tienes, y las pruebas d
 | Visual Studio no muestra ningún proyecto | Abriste la carpeta, no el `.sln` | Cierra y haz doble clic en `NovaTech.sln` |
 | `El SDK 'Microsoft.NET.Sdk.Web' no se encontró` | Falta la carga de trabajo de ASP.NET | Paso 1, componente 1 |
 | `NETSDK1045: La versión actual del SDK no admite net10.0` | Visual Studio 2026 con `global.json` resolviendo el SDK 8, o Visual Studio 2022 forzando net10.0 | Actualiza el repositorio: `src/Directory.Build.props` solo agrega net10.0 si el SDK que se usa es 10 o superior. En la consola, usa `--framework net8.0` |
-| La SPA vuelve al login de la Web en bucle | El navegador bloquea cookies de `localhost:7180` o la Web corre con otra `Spa:Url` | Permite cookies para localhost y revisa `Spa:Url` en `appsettings.json` (`https://localhost:5173/`) |
-| Punto de venta muestra *ERR_CONNECTION_REFUSED* | El cliente local no está escuchando en `localhost:5173` | Corre `.\scripts\iniciar-punto-de-venta.ps1` desde la raíz y mantén la consola abierta |
+| El Punto de venta abre una dirección en el puerto 5173 | La Web conserva una configuración para el modo independiente | Retira el valor de `Spa:Url` de la configuración local y reinicia `NovaTech.Web` |
 | `No se puede abrir la conexión con SQL Server` | LocalDB no está corriendo | `sqllocaldb start MSSQLLocalDB` |
 | El navegador dice *La conexión no es privada* | No confiaste en el certificado de desarrollo | `dotnet dev-certs https --trust` y acepta |
 | Login rechaza la contraseña correcta | El administrador se creó antes con otra clave | Sigue *Para reiniciar la base de datos* en la sección 7 |

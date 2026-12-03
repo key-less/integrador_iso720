@@ -1168,7 +1168,7 @@
                   "const [ruta, hash = ''] = (pm.response.headers.get('Location') || '').split('#');",
                   "const fragmento = Object.fromEntries(hash.split('&').map((par) => par.split('=').map(decodeURIComponent)));",
                   "pm.test('el código viaja en el fragmento, nunca en la consulta', () => {",
-                  "  pm.expect(ruta).to.match(/^https:\\/\\/[^/?]+\\/sso$/);",
+                  "  if (ruta !== '/punto-de-venta/sso') pm.expect(ruta).to.match(/^https:\\/\\/[^?#]+\\/sso$/);",
                                     "  pm.expect(fragmento.codigo).to.have.lengthOf(43);",
                   "});",
                   "pm.test('devuelve el mismo state', () => pm.expect(fragmento.state).to.eql(pm.collectionVariables.get('ssoState')));",

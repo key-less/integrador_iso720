@@ -79,10 +79,11 @@ dotnet run --project src\NovaTech.Web --framework net8.0 --launch-profile https 
 # 2. Mensajería (opcional, Parte 3): RabbitMQ y el Worker
 docker compose up -d
 dotnet run --project src\NovaTech.Worker --framework net8.0
-
-# 3. Punto de venta (otra terminal, con la Web corriendo)
-.\scripts\iniciar-punto-de-venta.ps1                                           # https://localhost:5173
 ```
+
+Abre **Punto de venta** desde el menú de NovaTech. La compilación de `NovaTech.Web` prepara el cliente
+automáticamente y la Web lo sirve en `/punto-de-venta/`. Para compilar el código fuente se necesita Node.js
+compatible y npm disponibles en el PATH. La aplicación publicada ya incluye el cliente.
 
 Usuario administrador de desarrollo: `admin@novatech.com` / `NovaTech#2026`. Si definiste `Seed:AdminPassword` en
 user-secrets (lo hace `scripts/setup-dev.ps1`), la contraseña es ese valor: `dotnet user-secrets list --project

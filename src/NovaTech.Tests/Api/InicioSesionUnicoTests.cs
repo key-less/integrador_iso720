@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Configuration;
 using NovaTech.Tests.Integracion;
 
 namespace NovaTech.Tests.Api;
@@ -35,7 +37,7 @@ public class InicioSesionUnicoTests : IClassFixture<NovaTechWebFactory>
         var cliente = await _factory.CrearClienteAutenticadoAsync(email);
         var respuesta = await cliente.GetAsync(RutaAutorizar(desafio));
         respuesta.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        var fragmento = QueryHelpers.ParseQuery(respuesta.Headers.Location!.Fragment.TrimStart('#'));
+        var fragmento = QueryHelpers.ParseQuery(new Uri(cliente.BaseAddress!, respuesta.Headers.Location!).Fragment.TrimStart('#'));
         return fragmento["codigo"].ToString();
     }
 
@@ -62,8 +64,8 @@ public class InicioSesionUnicoTests : IClassFixture<NovaTechWebFactory>
 
         respuesta.StatusCode.Should().Be(HttpStatusCode.Redirect);
         respuesta.Headers.CacheControl!.NoStore.Should().BeTrue();
-        var destino = respuesta.Headers.Location!;
-        destino.GetLeftPart(UriPartial.Path).Should().Be("https://localhost:5173/sso");
+        var destino = new Uri(cliente.BaseAddress!, respuesta.Headers.Location!);
+        destino.GetLeftPart(UriPartial.Path).Should().Be("https://localhost/punto-de-venta/sso");
         destino.Query.Should().BeEmpty("el código no debe viajar al servidor de la SPA ni quedar en sus registros");
         var fragmento = QueryHelpers.ParseQuery(destino.Fragment.TrimStart('#'));
         fragmento["state"].ToString().Should().Be(Estado);
@@ -127,15 +129,26 @@ public class InicioSesionUnicoTests : IClassFixture<NovaTechWebFactory>
         await respuesta.DebeSerProblemaAsync(HttpStatusCode.Unauthorized);
     }
 
-    [Fact]
-    public async Task TC235_Csp_PermiteQueElLoginTermineEnLaSpaYNadaMas()
+    [Theory]
+    [InlineData("", "form-action 'self';", "/punto-de-venta/sso")]
+    [InlineData("https://localhost:5173/", "form-action 'self' https://localhost:5173;", "https://localhost:5173/sso")]
+    public async Task TC235_ConfiguracionSpa_AlineaCspYDestinoDelCodigo(string urlSpa, string directiva, string callback)
     {
-        var respuesta = await _factory.CrearCliente().GetAsync("/Account/Login");
-
+        using var servidor = _factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["Spa:Url"] = urlSpa })));
+        using var cliente = servidor.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false
+        });
+        var respuesta = await cliente.GetAsync("/Account/Login");
         var csp = respuesta.Headers.GetValues("Content-Security-Policy").Single();
-        csp.Should().Contain("form-action 'self' https://localhost:5173;",
-            "el POST del login redirige a /sso de la SPA y el navegador aplica form-action a esa redirección");
-        csp.Should().Contain("default-src 'self';");
+        csp.Should().Contain(directiva).And.Contain("default-src 'self';");
+
+        await NovaTechWebFactory.IniciarSesionAsync(cliente, NovaTechWebFactory.VendedorEmail, NovaTechWebFactory.Password);
+        var destino = await cliente.GetAsync(RutaAutorizar(Pkce().Desafio));
+        destino.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        destino.Headers.Location!.OriginalString.Should().StartWith(callback + "#");
     }
 
     [Fact]

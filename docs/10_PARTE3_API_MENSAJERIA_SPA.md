@@ -80,7 +80,7 @@ Archivos de referencia: `src/NovaTech.Worker/Consumo/{ConsumidorVentasRabbitMq,M
 
 ## SPA React
 
-La SPA en `clients/novatech-spa` se sirve por HTTPS en `https://localhost:5173` y consulta la API configurada en `VITE_API_URL` (por defecto `https://localhost:7180`). La SPA no tiene formulario de contraseña: entra por el login único de la Web (sección siguiente). `AuthContext` conserva el JWT sólo en memoria: no lo escribe en `localStorage` ni `sessionStorage`; al recargar, pide otro código a la Web, que lo emite sin volver a pedir la contraseña mientras su sesión siga abierta. `RutaProtegida` y los permisos del menú guían la interfaz, mientras el servidor valida cada solicitud.
+NovaTech.Web compila la SPA en `clients/novatech-spa` y la sirve en `/punto-de-venta/` con la API en el mismo origen. En desarrollo independiente, Vite escucha en `https://localhost:5173` y consulta la API configurada en `VITE_API_URL` (por defecto `https://localhost:7180`). La SPA no tiene formulario de contraseña: entra por el login único de la Web (sección siguiente). `AuthContext` conserva el JWT sólo en memoria: no lo escribe en `localStorage` ni `sessionStorage`; al recargar, pide otro código a la Web, que lo emite sin volver a pedir la contraseña mientras su sesión siga abierta. `RutaProtegida` y los permisos del menú guían la interfaz, mientras el servidor valida cada solicitud.
 
 `Catalogo` lista/busca productos y administra el carrito. `NuevaVenta` envía `POST /api/ventas` con una clave de operación estable para poder reintentar sin duplicar una venta. `carrito.ts` calcula en centavos un total referencial; `CalculoVenta` del servidor decide el precio, descuento e impuesto oficiales. `Facturas` permite abrir por ID y `Factura` muestra el detalle, cobros/recibos, notas de crédito, estado DGII y descarga del PDF como Blob.
 
@@ -106,7 +106,7 @@ un solo sistema: la misma marca **N**, la misma paleta y un solo login, el de la
    solo hasta volver y abre `GET /Account/AutorizarSpa?state=…&desafio=…`, con el desafío = SHA-256 del verificador.
 2. `AccountController.AutorizarSpa` exige la cookie de la Web. Sin sesión, el usuario pasa por el login de la Web y
    vuelve a la misma URL. Con sesión, `CodigosAccesoSpa` emite un código aleatorio de 32 bytes y responde
-   `302` a `https://localhost:5173/sso#codigo=…&state=…` con `Cache-Control: no-store`.
+   `302` a `/punto-de-venta/sso#codigo=…&state=…` con `Cache-Control: no-store`. En modo independiente, el destino usa la URL HTTPS de `Spa:Url`.
 3. `/sso` borra el fragmento de la barra de direcciones, comprueba que el `state` sea el que generó esa pestaña y canjea
    el código con el verificador en `POST /api/auth/intercambio`. La respuesta es la misma de `POST /api/auth/token`.
 4. **Cerrar sesión** en la SPA descarta el token y abre `GET /Account/Logout`, que pide confirmar; el `POST` (con
