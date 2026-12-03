@@ -80,9 +80,8 @@ dotnet run --project src\NovaTech.Web --framework net8.0 --launch-profile https 
 docker compose up -d
 dotnet run --project src\NovaTech.Worker --framework net8.0
 
-# 3. SPA (opcional, Parte 3)
-npm install --prefix clients\novatech-spa
-npm run dev --prefix clients\novatech-spa                                        # https://localhost:5173
+# 3. Punto de venta (otra terminal, con la Web corriendo)
+.\scripts\iniciar-punto-de-venta.ps1                                           # https://localhost:5173
 ```
 
 Usuario administrador de desarrollo: `admin@novatech.com` / `NovaTech#2026`. Si definiste `Seed:AdminPassword` en

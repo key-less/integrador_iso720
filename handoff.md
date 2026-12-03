@@ -1,5 +1,25 @@
 # Project Handoff — NovaTech (ISO720 Integrador)
 
+## Estado actual — 2026-12-03 (arranque del Punto de venta)
+
+### Estado actual del proyecto
+
+- Con `NovaTech.Web` activa en el perfil `https`, ejecutar `.\scripts\iniciar-punto-de-venta.ps1` desde la raíz. Mantener esa consola abierta y seleccionar **Punto de venta** en el menú de Gestión.
+
+### En qué falló
+
+- Gestión respondía en `https://localhost:7180`. El enlace a `https://localhost:5173/entrar` devolvía conexión rechazada porque Vite no estaba iniciado y faltaban las dependencias locales de la SPA. Visual Studio arranca la Web y la SPA tiene su propio proceso.
+
+### En qué podemos mejorar
+
+- Si se quiere un solo arranque desde el IDE, se puede evaluar un perfil de desarrollo que orqueste los dos procesos.
+
+### Qué hicimos para resolverlo
+
+- El script verifica que Gestión responda en HTTPS y que el puerto 5173 esté disponible, exporta el certificado confiable al directorio ignorado `certs/`, instala las dependencias del lockfile y arranca Vite. La guía de apertura y los README enlazan al nuevo comando.
+- Verificado en Windows PowerShell 5.1. El segundo arranque se rechaza con un mensaje y la instancia activa sigue sirviendo HTTPS. En Edge, con verificación TLS habilitada, el enlace de Gestión abrió `/catalogo` y tanto el intercambio de sesión como `GET /api/productos` respondieron HTTP 200.
+- El build de producción de la SPA y las 89 pruebas de Vitest pasaron.
+
 ## Estado actual — 2026-12-01 (login único Web → SPA, Newman y .NET 10)
 
 ### Estado actual del proyecto

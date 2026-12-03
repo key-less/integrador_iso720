@@ -105,7 +105,7 @@ NovaTech.sln
 └── NovaTech.Tests            (829 pruebas automatizadas)
 ```
 
-La SPA de React (`clients/novatech-spa`) no forma parte de la solución: se abre y ejecuta con npm (sección 8).
+Visual Studio inicia `NovaTech.Web`. Para habilitar **Punto de venta**, inicia también la SPA como se indica en la sección 8.
 
 ### Proyecto de arranque
 
@@ -234,16 +234,16 @@ Para demostrar reintentos, DLQ y duplicados, sigue `src/NovaTech.Worker/README.m
 
 ### SPA (cliente React)
 
+Con `NovaTech.Web` corriendo con el perfil `https`, abre otra consola PowerShell en la raíz del repositorio:
+
 ```powershell
-cd clients\novatech-spa
-npm install
-npm run dev          # https://localhost:5173
+.\scripts\iniciar-punto-de-venta.ps1
 ```
 
-Con la Web corriendo, abre `https://localhost:5173`. La SPA no tiene login propio: te lleva al login de la Web
-(sección 7) y vuelve sola al catálogo. Si ya entraste a la Web, el enlace **Punto de venta** de su menú abre la SPA sin
-pedir la contraseña otra vez. La primera vez el navegador avisa del certificado: entra en *Configuración avanzada →
-Continuar a localhost*, y haz lo mismo una vez con `https://localhost:7180/swagger`. Los detalles están en `clients/novatech-spa/README.md`.
+El script instala las dependencias fijadas en `package-lock.json`, prepara el certificado local y arranca el cliente
+en `https://localhost:5173`. Si te indica que falta confiar en el certificado, ejecuta `dotnet dev-certs https --trust`
+y vuelve a intentar. Mantén la consola abierta y selecciona **Punto de venta** en el menú de Gestión. Puedes abrir
+también `https://localhost:5173/entrar` para iniciar sesión desde el cliente.
 
 ### Colección Postman
 
@@ -279,6 +279,7 @@ Para correr todo lo de la defensa (.NET 8, .NET 10 si lo tienes, y las pruebas d
 | `El SDK 'Microsoft.NET.Sdk.Web' no se encontró` | Falta la carga de trabajo de ASP.NET | Paso 1, componente 1 |
 | `NETSDK1045: La versión actual del SDK no admite net10.0` | Visual Studio 2026 con `global.json` resolviendo el SDK 8, o Visual Studio 2022 forzando net10.0 | Actualiza el repositorio: `src/Directory.Build.props` solo agrega net10.0 si el SDK que se usa es 10 o superior. En la consola, usa `--framework net8.0` |
 | La SPA vuelve al login de la Web en bucle | El navegador bloquea cookies de `localhost:7180` o la Web corre con otra `Spa:Url` | Permite cookies para localhost y revisa `Spa:Url` en `appsettings.json` (`https://localhost:5173/`) |
+| Punto de venta muestra *ERR_CONNECTION_REFUSED* | El cliente local no está escuchando en `localhost:5173` | Corre `.\scripts\iniciar-punto-de-venta.ps1` desde la raíz y mantén la consola abierta |
 | `No se puede abrir la conexión con SQL Server` | LocalDB no está corriendo | `sqllocaldb start MSSQLLocalDB` |
 | El navegador dice *La conexión no es privada* | No confiaste en el certificado de desarrollo | `dotnet dev-certs https --trust` y acepta |
 | Login rechaza la contraseña correcta | El administrador se creó antes con otra clave | Sigue *Para reiniciar la base de datos* en la sección 7 |

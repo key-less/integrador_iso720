@@ -36,6 +36,11 @@ por defecto del contrato.
 
 ## Ejecución
 
+En Windows, con `NovaTech.Web` abierta en el perfil `https`, ejecuta `.\scripts\iniciar-punto-de-venta.ps1` desde
+la raíz del repositorio. El script instala las dependencias y arranca el Punto de venta con el certificado local de .NET.
+
+Para ejecutar Vite directamente desde esta carpeta:
+
 ```powershell
 npm run dev        # https://localhost:5173
 ```
