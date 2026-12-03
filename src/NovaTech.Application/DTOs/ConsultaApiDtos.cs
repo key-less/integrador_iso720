@@ -39,7 +39,8 @@ public class ConsultaProductosApi
 {
     public string? Busqueda { get; set; }
     public int? CategoriaId { get; set; }
-    public bool SoloConStock { get; set; }
+    public FiltroExistencia Existencia { get; set; } = FiltroExistencia.Todas;
+    public FiltroEstado Estado { get; set; } = FiltroEstado.Activos;
     public int Pagina { get; set; } = 1;
     public int TamanoPagina { get; set; } = ConsultaListado.TamanoPaginaPorDefecto;
 }

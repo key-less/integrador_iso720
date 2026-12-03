@@ -641,8 +641,8 @@
         "tags": [
           "Productos"
         ],
-        "summary": "Lista los productos activos, con búsqueda y paginación.",
-        "description": "Requiere el permiso `Productos.Ver`.",
+        "summary": "Lista los productos del catálogo, con búsqueda, filtros y paginación.",
+        "description": "Por defecto devuelve solo los activos (lo que se puede vender), con y sin existencia. Con `estado=Todos` o\n`estado=Inactivos` aparecen también los descontinuados; con `existencia` se separan los agotados y los\nque están en o por debajo del stock mínimo.\n\nRequiere el permiso `Productos.Ver`.",
         "parameters": [
           {
             "name": "q",
@@ -666,9 +666,25 @@
             }
           },
           {
+            "name": "estado",
+            "in": "query",
+            "description": "Activos (por defecto), Inactivos o Todos.",
+            "schema": {
+              "$ref": "#/components/schemas/FiltroEstado"
+            }
+          },
+          {
+            "name": "existencia",
+            "in": "query",
+            "description": "Todas (por defecto), ConStock, Agotados o BajoMinimo (con existencia, pero igual o menor que el mínimo).",
+            "schema": {
+              "$ref": "#/components/schemas/FiltroExistencia"
+            }
+          },
+          {
             "name": "soloConStock",
             "in": "query",
-            "description": "Si es verdadero, solo los productos con existencia mayor a cero.",
+            "description": "Equivale a `existencia=ConStock`; se mantiene por compatibilidad.",
             "schema": {
               "type": "boolean",
               "default": false
@@ -1379,6 +1395,23 @@
         },
         "additionalProperties": false,
         "description": "Factura electrónica con su comprobante, cobros y notas de crédito."
+      },
+      "FiltroEstado": {
+        "enum": [
+          "Activos",
+          "Inactivos",
+          "Todos"
+        ],
+        "type": "string"
+      },
+      "FiltroExistencia": {
+        "enum": [
+          "Todas",
+          "ConStock",
+          "Agotados",
+          "BajoMinimo"
+        ],
+        "type": "string"
       },
       "LineaFacturaApi": {
         "required": [

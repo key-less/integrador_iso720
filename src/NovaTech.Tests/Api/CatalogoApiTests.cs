@@ -53,6 +53,90 @@ public class CatalogoApiTests : IClassFixture<NovaTechWebFactory>
         json["items"]!.AsArray().Select(p => p!["sku"]!.GetValue<string>()).Should().BeEquivalentTo(["API-cat2", "AGO-cat2"]);
     }
 
+    [Fact]
+    public async Task TC239_Productos_FiltroDeEstado_MuestraInactivosSoloSiSePiden()
+    {
+        var categoriaId = await SembrarConInactivoAsync("cat6");
+        var cliente = await _factory.ClienteApiAsync(NovaTechWebFactory.VendedorEmail);
+
+        async Task<IEnumerable<string>> SkusAsync(string filtro) =>
+            (await (await cliente.GetAsync($"/api/productos?categoriaId={categoriaId}{filtro}")).JsonAsync())["items"]!
+                .AsArray().Select(p => p!["sku"]!.GetValue<string>());
+
+        (await SkusAsync("")).Should().BeEquivalentTo(["API-cat6", "AGO-cat6"], "sin filtro se listan solo los activos, con y sin existencia");
+        (await SkusAsync("&estado=Activos")).Should().BeEquivalentTo(["API-cat6", "AGO-cat6"]);
+        (await SkusAsync("&estado=Inactivos")).Should().BeEquivalentTo(["INA-cat6"]);
+        (await SkusAsync("&estado=todos")).Should().BeEquivalentTo(["API-cat6", "AGO-cat6", "INA-cat6"]);
+        (await SkusAsync("&estado=Todos&existencia=Agotados")).Should().BeEquivalentTo(["AGO-cat6", "INA-cat6"]);
+        (await SkusAsync("&estado=Todos&existencia=ConStock")).Should().BeEquivalentTo(["API-cat6"]);
+        (await SkusAsync("&estado=Todos&soloConStock=true")).Should().BeEquivalentTo(["API-cat6"]);
+    }
+
+    [Fact]
+    public async Task TC239_Productos_InactivoTraeActivoFalse()
+    {
+        var categoriaId = await SembrarConInactivoAsync("cat7");
+        var cliente = await _factory.ClienteApiAsync(NovaTechWebFactory.VendedorEmail);
+
+        var json = await (await cliente.GetAsync($"/api/productos?categoriaId={categoriaId}&estado=Inactivos")).JsonAsync();
+
+        var producto = json["items"]![0]!;
+        producto["activo"]!.GetValue<bool>().Should().BeFalse();
+        producto["stock"]!.GetValue<int>().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task TC240_Productos_ExistenciaBajoMinimo_SoloConStockIgualOMenorAlMinimo()
+    {
+        var datos = await _factory.SembrarAsync("cat8", stock: 2);
+        var categoriaId = await _factory.EnContextoAsync(ctx => Task.FromResult(ctx.Productos.Single(p => p.Id == datos.ProductoId).CategoriaId));
+        var cliente = await _factory.ClienteApiAsync(NovaTechWebFactory.VendedorEmail);
+
+        var bajo = await (await cliente.GetAsync($"/api/productos?categoriaId={categoriaId}&existencia=BajoMinimo")).JsonAsync();
+        var agotados = await (await cliente.GetAsync($"/api/productos?categoriaId={categoriaId}&existencia=agotados")).JsonAsync();
+
+        bajo["items"]!.AsArray().Select(p => p!["sku"]!.GetValue<string>()).Should().BeEquivalentTo(["API-cat8"], "stock 2 con mínimo 2 está en el mínimo; el agotado no cuenta como bajo mínimo");
+        agotados["items"]!.AsArray().Select(p => p!["sku"]!.GetValue<string>()).Should().BeEquivalentTo(["AGO-cat8"]);
+    }
+
+    [Theory]
+    [InlineData("/api/productos?estado=quizas", "estado")]
+    [InlineData("/api/productos?estado=7", "estado")]
+    [InlineData("/api/productos?existencia=poca", "existencia")]
+    [InlineData("/api/productos?existencia=Agotados&soloConStock=true", "soloConStock")]
+    public async Task TC240_FiltrosDeEstadoYExistenciaInvalidos_400ConElCampo(string ruta, string campo)
+    {
+        var cliente = await _factory.ClienteApiAsync(NovaTechWebFactory.VendedorEmail);
+
+        var problema = await (await cliente.GetAsync(ruta)).DebeSerProblemaAsync(HttpStatusCode.BadRequest);
+
+        problema["errors"]!.AsObject().Select(e => e.Key).Should().Contain(k => k.Equals(campo, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Siembra los productos de <see cref="ApiPrueba.SembrarAsync"/> y uno descontinuado en la misma categoría.</summary>
+    private async Task<int> SembrarConInactivoAsync(string sufijo)
+    {
+        var datos = await _factory.SembrarAsync(sufijo, stock: 7);
+        return await _factory.EnContextoAsync(async ctx =>
+        {
+            var categoriaId = ctx.Productos.Single(p => p.Id == datos.ProductoId).CategoriaId;
+            var descontinuado = new NovaTech.Domain.Entities.Producto
+            {
+                CategoriaId = categoriaId,
+                CodigoSKU = "INA-" + sufijo,
+                Nombre = "Descontinuado API " + sufijo,
+                PrecioUnitario = 500m,
+                CostoUnitario = 300m
+            };
+            ctx.Productos.Add(descontinuado);
+            await ctx.SaveChangesAsync();
+            // El contexto activa toda entidad nueva al guardarla: se desactiva en un segundo guardado.
+            descontinuado.IsActive = false;
+            await ctx.SaveChangesAsync();
+            return categoriaId;
+        });
+    }
+
     [Theory]
     [InlineData("/api/productos?tamanoPagina=500", "tamanoPagina")]
     [InlineData("/api/productos?pagina=0", "pagina")]

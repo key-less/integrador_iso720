@@ -24,9 +24,17 @@ export function canjearCodigo(http: ClienteHttp, codigo: string, verificador: st
     .then((r) => r.datos);
 }
 
+/** `Activos` es lo que se puede vender; `Inactivos` son los descontinuados. La API usa `Activos` si se omite. */
+export type EstadoProducto = 'Activos' | 'Inactivos' | 'Todos';
+
+/** `BajoMinimo`: con existencia, pero igual o por debajo del stock mínimo (la insignia «Bajo mínimo»). */
+export type ExistenciaProducto = 'Todas' | 'ConStock' | 'Agotados' | 'BajoMinimo';
+
 export interface FiltroProductos {
   q?: string;
   categoriaId?: number;
+  estado?: EstadoProducto;
+  existencia?: ExistenciaProducto;
   soloConStock?: boolean;
   pagina?: number;
   tamanoPagina?: number;
@@ -38,6 +46,9 @@ export function listarProductos(http: ClienteHttp, filtro: FiltroProductos, sign
     {
       q: filtro.q?.trim(),
       categoriaId: filtro.categoriaId,
+      // Los valores por defecto de la API se omiten para no ensuciar la URL.
+      estado: filtro.estado && filtro.estado !== 'Activos' ? filtro.estado : undefined,
+      existencia: filtro.existencia && filtro.existencia !== 'Todas' ? filtro.existencia : undefined,
       // Solo se envía cuando está activo: "false" filtraría igual que omitirlo y ensucia la URL.
       soloConStock: filtro.soloConStock ? true : undefined,
       pagina: filtro.pagina,
