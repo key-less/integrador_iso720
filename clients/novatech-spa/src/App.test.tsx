@@ -8,6 +8,7 @@ import {
   CODIGO,
   FACTURA,
   PERMISOS_SUPERVISOR,
+  PERMISOS_VENDEDOR,
   PRODUCTO,
   SISTEMA,
   VENTA,
@@ -152,8 +153,44 @@ describe('catálogo', () => {
     const fila = (await screen.findByRole('link', { name: 'Laptop Pro 14' })).closest('tr')!;
     expect(within(fila).getByText('RD$1,000.00')).toBeInTheDocument();
 
-    await usuario.click(screen.getByRole('checkbox', { name: 'Solo con existencia' }));
-    await waitFor(() => expect(api.solicitudes.some((s) => s.url.searchParams.get('soloConStock') === 'true')).toBe(true));
+    expect(within(screen.getByLabelText('Existencia')).queryByRole('option', { name: 'Bajo mínimo' })).not.toBeInTheDocument();
+    await usuario.selectOptions(screen.getByLabelText('Existencia'), 'Agotados');
+    await waitFor(() => expect(api.solicitudes.some((s) => s.url.searchParams.get('existencia') === 'Agotados')).toBe(true));
+  });
+
+  it('por defecto pide también los inactivos y los muestra con su insignia, sin permitir agregarlos', async () => {
+    const descontinuado = { ...PRODUCTO, id: 9, sku: 'OLD-1', nombre: 'Monitor descontinuado', disponible: false, activo: false };
+    const api = crearApiFalsa({ ...manejadoresBase(), 'GET /api/productos': () => json(paginado([PRODUCTO, descontinuado])) });
+    const { usuario } = renderizarApp('/catalogo', api.fetch);
+    await iniciarSesion(usuario, screen);
+
+    const fila = (await screen.findByRole('link', { name: 'Monitor descontinuado' })).closest('tr')!;
+    expect(within(fila).getByText('Inactivo')).toBeInTheDocument();
+    expect(within(fila).getByRole('button', { name: 'Agregar Monitor descontinuado al carrito' })).toBeDisabled();
+    const pedido = api.solicitudes.find((s) => s.ruta === '/api/productos')!;
+    expect(pedido.url.searchParams.get('estado')).toBe('Todos');
+    expect(pedido.url.searchParams.has('existencia')).toBe(false);
+  });
+
+  it('filtra por estado y categoría, y «Limpiar filtros» vuelve a los valores iniciales', async () => {
+    const api = crearApiFalsa({
+      ...manejadoresBase([...PERMISOS_VENDEDOR, 'Categorias.Ver']),
+      'GET /api/categorias': () => json([{ id: 3, nombre: 'Monitores' }]),
+    });
+    const { usuario } = renderizarApp('/catalogo', api.fetch);
+    await iniciarSesion(usuario, screen);
+    await screen.findByRole('link', { name: 'Laptop Pro 14' });
+    const ultimoPedido = () => api.solicitudes.filter((s) => s.ruta === '/api/productos').at(-1)!.url.searchParams;
+
+    await usuario.selectOptions(screen.getByLabelText('Estado'), 'Activos');
+    await waitFor(() => expect(ultimoPedido().has('estado')).toBe(false));
+    await usuario.selectOptions(await screen.findByLabelText('Categoría'), 'Monitores');
+    await waitFor(() => expect(ultimoPedido().get('categoriaId')).toBe('3'));
+
+    await usuario.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+    await waitFor(() => expect(ultimoPedido().get('estado')).toBe('Todos'));
+    expect(ultimoPedido().has('categoriaId')).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Limpiar filtros' })).not.toBeInTheDocument();
   });
 
   it('muestra solo Disponible o Agotado, nunca la cantidad en existencia, y no deja agregar lo agotado', async () => {

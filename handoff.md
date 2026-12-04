@@ -23,7 +23,7 @@
 ### En qué podemos mejorar
 
 - El cuadre de caja atribuye las ventas de contado a quien emite (ahora quien autoriza), no a quien vendió. Confirmar con el cliente cuál es la caja correcta.
-- Los PR abiertos #6 (filtros «Bajo mínimo»/«Agotados» en la SPA) y #8 chocan con ocultar existencias: hay que cerrarlos o adaptarlos.
+- Los PR #8 (arranque del Punto de venta) y #6 (filtros del catálogo) se integraron en esta rama. Para que #6 no revele existencias: `existencia=BajoMinimo` exige `Inventario.Ver` (TC254, 403 al Vendedor) y la SPA solo ofrece Todas/Disponibles/Agotados.
 - Sin notificación al supervisor cuando entra una venta pendiente (la cola se consulta a demanda); se podría publicar un evento `VentaPendiente` por el outbox.
 - El repositorio no pasa `dotnet format --verify-no-changes` (saltos de línea y estilo previos); conviene normalizarlo en un commit aparte, igual que fijar la configuración de Prettier de la SPA.
 
@@ -53,6 +53,38 @@
 - React Router y Vite usan la misma ruta base. El login único regresa al callback integrado y la SPA conserva sus solicitudes con Bearer a la API. `Spa:Url` sigue disponible para apuntar a un cliente HTTPS externo.
 - Build limpio, MSBuild de Visual Studio 2022 y publicación Release de .NET 8 correctos. En Edge, con el puerto 5173 apagado, se verificaron el catálogo desde Gestión, la recarga, el retorno a Gestión y la entrada directa a Facturas. Las rutas de archivos ausentes y el intento de leer la configuración bajo el prefijo devolvieron 404.
 - Pasaron las 859 pruebas .NET 8 y las 89 pruebas de Vitest. El PR de continuidad es el #8.
+
+## Estado actual — 2026-12-03 (filtros del catálogo: inactivos y existencia)
+
+### Estado actual del proyecto
+
+- **Problema encontrado:** el catálogo de la SPA no podía mostrar productos inactivos. `GET /api/productos` usaba el filtro global `IsActive` de EF, así que la insignia «Inactivo» de `EstadoExistencia` nunca aparecía en la lista. Los agotados sí se veían, pero solo había la casilla «Solo con existencia» (no había forma de ver solo los agotados o los que están bajo el mínimo), y la SPA no usaba el filtro `categoriaId` que la API ya tenía.
+- **API:** `GET /api/productos` acepta `estado` (`Activos` por defecto, `Inactivos`, `Todos`; reutiliza `FiltroEstado`/`FiltrarPorEstado` de la Web) y `existencia` (`Todas`, `ConStock`, `Agotados`, `BajoMinimo`; enum nuevo `FiltroExistencia`). `soloConStock=true` sigue funcionando como `ConStock`; combinarlo con otra existencia da 400. Sin parámetros responde igual que antes (Nueva venta y Newman no cambian). `docs/api/openapi.json` regenerado.
+- **SPA (`Catalogo.tsx`):** selects de Categoría (solo con `Categorias.Ver`; si la carga falla, se oculta), Estado y Existencia, y botón «Limpiar filtros». Por defecto pide `estado=Todos`: el vendedor ve los descontinuados con la insignia «Inactivo» y el botón Agregar deshabilitado.
+- **Web MVC:** `Productos/Index` ya tenía filtros de Estado (Activos/Inactivos/Todos), categoría, precio y existencia; no se tocó.
+- Pruebas: TC239–TC240 en `CatalogoApiTests` (+ fila en `docs/11`); .NET completo en net8.0 en Linux: 856/864 (8 omitidas por RabbitMQ); Vitest 91/91 (2 nuevas, 1 ajustada). Captura revisada con datos simulados a 1366 px.
+
+### En qué falló
+
+- La primera versión de las pruebas sembraba el producto descontinuado con `IsActive = false`, pero `ApplicationDbContext.SaveChanges` activa toda entidad nueva: hay que desactivarlo en un segundo guardado. Además la `Theory` reutilizaba el mismo sufijo (categoría con nombre único) en cada fila; se pasó a un solo `Fact`.
+- La prueba de la SPA para el filtro de categoría falló porque `PERMISOS_VENDEDOR` de `apiFalsa.tsx` no incluye `Categorias.Ver`, aunque el Vendedor real sí lo tiene (`MatrizPermisos.cs`).
+
+### En qué podemos mejorar
+
+- `net10.0` y Playwright (canal Edge) no se pudieron correr en este entorno Linux: correr `./scripts/probar-todo.ps1` en Windows.
+- Newman no tiene casos para `estado`/`existencia`; agregar dos solicitudes a la carpeta del catálogo.
+- `PERMISOS_VENDEDOR` de la API falsa no refleja la matriz real (le falta `Categorias.Ver`).
+- Podría mostrarse un resumen (n.º de agotados / bajo mínimo) encima de la tabla.
+
+### Qué hicimos para resolverlo
+
+- Desactivar en un segundo `SaveChanges` en `SembrarConInactivoAsync` y un solo `Fact` con todas las combinaciones.
+- Pasar `[...PERMISOS_VENDEDOR, 'Categorias.Ver']` en la prueba del filtro de categoría.
+
+### Próximos pasos
+
+1. Correr `probar-todo.ps1` en Windows (net10.0 + Playwright) y actualizar la columna de TC239–TC240.
+2. Agregar los casos de `estado`/`existencia` a la colección de Newman.
 
 ## Estado actual — 2026-12-01 (login único Web → SPA, Newman y .NET 10)
 

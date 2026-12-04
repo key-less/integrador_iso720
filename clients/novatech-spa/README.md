@@ -106,7 +106,7 @@ enums como string y errores en `application/problem+json`.
 | Pantalla | Método y ruta | Permiso que exige la API |
 |---|---|---|
 | Login único (`/sso`) | `POST /api/auth/intercambio` `{codigo, verificador}` | anónimo (10 canjes por minuto, luego 429) |
-| Catálogo | `GET /api/productos?q=&soloConStock=&pagina=&tamanoPagina=` | `Productos.Ver` |
+| Catálogo | `GET /api/productos?q=&categoriaId=&estado=&existencia=&pagina=&tamanoPagina=` (y `GET /api/categorias` para el filtro de categoría) | `Productos.Ver` (`Categorias.Ver` para el filtro de categoría) |
 | Detalle de producto | `GET /api/productos/{id}` | `Productos.Ver` |
 | Nueva venta: buscador de clientes | `GET /api/clientes?q=&pagina=` | `Clientes.Ver` |
 | Nueva venta: emitir | `POST /api/ventas` | `Ventas.Crear` y `Facturacion.Emitir` |
