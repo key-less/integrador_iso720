@@ -18,7 +18,7 @@ const linea = (parcial: Partial<LineaCarrito>): LineaCarrito => ({
   sku: 'X',
   nombre: 'Producto',
   precio: 0,
-  stock: 100,
+  disponible: true,
   cantidad: 1,
   descuentoPorcentaje: 0,
   ...parcial,
@@ -30,7 +30,7 @@ describe('reducirCarrito', () => {
   it('agrega un producto nuevo con cantidad 1 y sin descuento', () => {
     const e = reducirCarrito(CARRITO_VACIO, { tipo: 'agregar', producto: PRODUCTO });
     expect(e.lineas).toEqual([
-      { productoId: 1, sku: 'LAP-001', nombre: 'Laptop Pro 14', precio: 1000, stock: 5, cantidad: 1, descuentoPorcentaje: 0 },
+      { productoId: 1, sku: 'LAP-001', nombre: 'Laptop Pro 14', precio: 1000, disponible: true, cantidad: 1, descuentoPorcentaje: 0 },
     ]);
   });
 
@@ -41,16 +41,22 @@ describe('reducirCarrito', () => {
     expect(e.lineas[0]!.cantidad).toBe(3);
   });
 
-  it('no deja pedir más que la existencia conocida', () => {
+  it('no conoce la existencia: solo acota la cantidad al límite del servidor; quien autoriza valida el inventario', () => {
     let e = reducirCarrito(CARRITO_VACIO, { tipo: 'agregar', producto: PRODUCTO, cantidad: 4 });
     e = reducirCarrito(e, { tipo: 'agregar', producto: PRODUCTO, cantidad: 4 });
-    expect(e.lineas[0]!.cantidad).toBe(5);
-    e = reducirCarrito(e, { tipo: 'cantidad', productoId: 1, cantidad: 99 });
-    expect(e.lineas[0]!.cantidad).toBe(5);
+    expect(e.lineas[0]!.cantidad).toBe(8);
+    e = reducirCarrito(e, { tipo: 'cantidad', productoId: 1, cantidad: 99_999 });
+    expect(e.lineas[0]!.cantidad).toBe(9999);
+  });
+
+  it('al volver a agregar un producto actualiza su disponibilidad y su precio', () => {
+    let e = reducirCarrito(CARRITO_VACIO, { tipo: 'agregar', producto: PRODUCTO });
+    e = reducirCarrito(e, { tipo: 'agregar', producto: producto({ disponible: false, precio: 1100 }) });
+    expect(e.lineas[0]).toMatchObject({ disponible: false, precio: 1100, cantidad: 2 });
   });
 
   it('acota cantidad y descuento a rangos válidos', () => {
-    let e = reducirCarrito(CARRITO_VACIO, { tipo: 'agregar', producto: producto({ stock: 50 }) });
+    let e = reducirCarrito(CARRITO_VACIO, { tipo: 'agregar', producto: PRODUCTO });
     e = reducirCarrito(e, { tipo: 'cantidad', productoId: 1, cantidad: 0 });
     expect(e.lineas[0]!.cantidad).toBe(1);
     e = reducirCarrito(e, { tipo: 'cantidad', productoId: 1, cantidad: Number.NaN });
@@ -132,7 +138,10 @@ describe('avisos previos al envío', () => {
   });
 
   it('avisa de existencia y de descuentos por encima del máximo del rol', () => {
-    const avisos = avisosLineas([linea({ nombre: 'A', stock: 0 }), linea({ productoId: 2, nombre: 'B', descuentoPorcentaje: 15 })], 10);
+    const avisos = avisosLineas(
+      [linea({ nombre: 'A', disponible: false }), linea({ productoId: 2, nombre: 'B', descuentoPorcentaje: 15 })],
+      10,
+    );
     expect(avisos).toEqual(['A: sin existencia según el catálogo.', 'B: el descuento (15 %) supera el máximo de su rol (10 %).']);
   });
 });

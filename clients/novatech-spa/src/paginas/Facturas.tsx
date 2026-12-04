@@ -35,7 +35,7 @@ export function Facturas() {
           <h1 id="titulo-facturas">Facturas</h1>
           <p className="texto-tenue">Consulte el detalle, el e-NCF, el estado ante la DGII y descargue el PDF.</p>
         </div>
-        {tienePermiso(PERMISOS.ventasCrear, PERMISOS.facturacionEmitir) && (
+        {tienePermiso(PERMISOS.ventasCrear) && (
           <Link to="/ventas/nueva" className="boton boton--primario">
             Nueva venta
           </Link>

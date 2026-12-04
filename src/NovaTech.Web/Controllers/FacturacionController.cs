@@ -178,7 +178,8 @@ public class FacturacionController : Controller
             : File(_exportador.ExportarPdf(previa.Documento), "application/pdf", $"{previa.Documento.NumeroInterno}.pdf");
     }
 
-    [Authorize(Policy = Permisos.FacturacionEmitir)]
+    /// <summary>Autorizar la venta: descuenta el inventario y emite la factura electrónica. Nunca la autoriza quien la vendió.</summary>
+    [Authorize(Policy = Permisos.VentasAutorizar)]
     [HttpPost]
     public async Task<IActionResult> Emitir(int id, decimal? totalConfirmado)
     {
@@ -192,6 +193,17 @@ public class FacturacionController : Controller
         // Nada se emitió: la prefactura sigue intacta y se puede corregir.
         TempData["Error"] = r.Mensaje;
         return RedirectToAction(nameof(VistaPrevia), new { id });
+    }
+
+    [Authorize(Policy = Permisos.VentasAutorizar)]
+    [HttpPost]
+    public async Task<IActionResult> Rechazar(int id, string? motivo)
+    {
+        var r = await _ventas.RechazarAsync(id, motivo ?? string.Empty);
+        TempData[r.Exito ? "Success" : "Error"] = r.Mensaje;
+        return r.Exito || r.Motivo != MotivoRechazoVenta.Validacion
+            ? RedirectToAction(nameof(Prefacturas))
+            : RedirectToAction(nameof(VistaPrevia), new { id });
     }
 
     [Authorize(Policy = Permisos.VentasCrear)]

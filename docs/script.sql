@@ -1,4 +1,4 @@
-IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
+﻿IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
 BEGIN
     CREATE TABLE [__EFMigrationsHistory] (
         [MigrationId] nvarchar(150) NOT NULL,
@@ -1549,3 +1549,65 @@ GO
 
 COMMIT;
 GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204030304_V33_AutorizacionVentas'
+)
+BEGIN
+    ALTER TABLE [Ventas] ADD [FechaRevision] datetime2 NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204030304_V33_AutorizacionVentas'
+)
+BEGIN
+    ALTER TABLE [Ventas] ADD [MotivoRechazo] nvarchar(500) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204030304_V33_AutorizacionVentas'
+)
+BEGIN
+    ALTER TABLE [Ventas] ADD [RevisadaPorId] int NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204030304_V33_AutorizacionVentas'
+)
+BEGIN
+    CREATE INDEX [IX_Ventas_RevisadaPorId] ON [Ventas] ([RevisadaPorId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204030304_V33_AutorizacionVentas'
+)
+BEGIN
+    ALTER TABLE [Ventas] ADD CONSTRAINT [FK_Ventas_Usuarios_RevisadaPorId] FOREIGN KEY ([RevisadaPorId]) REFERENCES [Usuarios] ([Id]) ON DELETE NO ACTION;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204030304_V33_AutorizacionVentas'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261204030304_V33_AutorizacionVentas', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

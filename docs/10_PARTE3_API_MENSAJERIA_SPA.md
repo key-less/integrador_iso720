@@ -163,6 +163,26 @@ Ningún formulario pide escribir números. La prefactura recibe `P-AAAA-000001` 
 ### Límites
 
 - La edición de parámetros fiscales requiere definir permisos, auditoría y efectos sobre comprobantes futuros; la pantalla actual solo consulta.
-- La SPA emite directamente por `POST /api/ventas`; los flujos de prefactura, devolución y anulación se operan desde la Web Razor.
+- Desde el 2026-12-03 ninguna venta se factura sin autorización (sección siguiente); los flujos de devolución y anulación se operan desde la Web Razor.
 - Los rangos e-NCF de demostración (`1..5000`) vencen el 31/12/2027.
 - Las notas E34 sobre facturas de más de 30 días usan la misma fórmula de ITBIS; adaptarla queda fuera del alcance de la demostración.
+
+## Autorización de ventas y existencias ocultas (2026-12-03)
+
+Pedido del cliente: el punto de venta no debe mostrar cuánta mercancía hay, y ninguna venta descarga inventario sin la autorización de alguien con permiso. Se eligió el modelo de **cola de aprobación** (opción A): toda venta queda pendiente y otra persona la autoriza o la rechaza.
+
+| Regla | Implementación |
+|---|---|
+| Toda venta queda pendiente | Web: guardar la prefactura. API: `POST /api/ventas` responde **202** con `estado: Pendiente` y `Location: /api/ventas/{id}`; no crea factura ni toca inventario. El reintento con la misma `claveOperacion` devuelve 200 con la venta en el estado que tenga. |
+| Autorizar = emitir | `EmisionService.EmitirAsync` exige `Ventas.Autorizar` (Supervisor y Administrador). Descuenta el inventario, numera, firma el e-CF y graba el outbox en la misma transacción, y registra `RevisadaPorId`, `FechaRevision` y la auditoría `VentaAutorizada`. Web: botón «Autorizar y emitir factura». API: `POST /api/ventas/{id}/autorizar` (cuerpo opcional `totalConfirmado`). |
+| Cuatro ojos | Nadie autoriza su propia venta, aunque sea Administrador (`PoliticaAutorizacion.ImpedimentoParaAutorizar`, en el servicio). La API responde 403 con `codigo: AutorizacionNoPermitida`. Solo quien vendió edita o borra su venta pendiente: así quien autoriza no puede cambiarla y luego aprobarla. |
+| Rechazo | `POST /api/ventas/{id}/rechazar` con `motivo` (5 a 500 caracteres). El estado `Rechazada` es definitivo; se guarda el motivo, quién y cuándo (auditoría `VentaRechazada`). El UPDATE es condicional al estado `Pendiente`, así dos revisores simultáneos no pisan su decisión. |
+| Consulta | `GET /api/ventas?estado=` (propias, o todas con `Ventas.VerTodas`) y `GET /api/ventas/{id}` con `puedeAutorizar` y `puedeRechazar` calculados para el usuario. |
+| Existencias ocultas | El Vendedor pierde `Inventario.Ver`, `Reporte.Inventario` y `Facturacion.Emitir`. Sin `Inventario.Ver`, `ProductoApi` trae `disponible` y omite `stock` y `stockMinimo`; la Web muestra Disponible/Agotado en el catálogo y en el formulario de venta, y el aviso de existencia insuficiente no dice cuánto hay. La SPA nunca muestra cantidades, para ningún rol. |
+| SPA | «Nueva venta» envía a autorización y abre el detalle de la venta. «Mis ventas» (vendedor) y «Por autorizar» (supervisor) listan las ventas; el detalle permite autorizar (lleva a la factura) o rechazar con motivo. |
+
+Base de datos: migración `V33_AutorizacionVentas` (columnas nulas `RevisadaPorId` con FK restringida a `Usuarios`, `FechaRevision` y `MotivoRechazo`), incluida en `docs/script.sql`.
+
+Efecto a tener en cuenta: el cuadre de caja atribuye las ventas de contado a quien **emitió** la factura, que ahora es quien autoriza, no quien vendió. El evento `VentaRealizada` sí conserva en `usuarioId` al vendedor.
+
+Pruebas: TC241–TC253 en `docs/11`; Newman carpeta «3. Ventas» (`docs/evidencias/130_newman_autorizacion_ventas.txt`).

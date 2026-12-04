@@ -185,8 +185,8 @@ genera en una base **sin ventas**.
 
 | Correo | Rol |
 |---|---|
-| `supervisor@novatech.com` | Supervisor |
-| `vendedor@novatech.com`, `vendedora2@novatech.com` | Vendedor |
+| `supervisor@novatech.com` | Supervisor (autoriza o rechaza las ventas de otros) |
+| `vendedor@novatech.com`, `vendedora2@novatech.com` | Vendedor (registra ventas; no ve cantidades en existencia) |
 | `almacen@novatech.com` | Almacén |
 | `facturacion@novatech.com` | Facturación |
 

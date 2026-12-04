@@ -342,7 +342,7 @@ public class CifrasFacturacionTests
         var e = await EscenarioFacturacion.CrearAsync();
         var hoy = Hoy();
         var ventaId = await e.GuardarPrefacturaAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 2));
-        var emitida = await ServiciosPrueba.Emision(e.Context, e.Actor, EscenarioFacturacion.ConRechazoForzado()).EmitirAsync(ventaId);
+        var emitida = await ServiciosPrueba.Emision(e.Context, e.Autorizador, EscenarioFacturacion.ConRechazoForzado()).EmitirAsync(ventaId);
         e.Context.ChangeTracker.Clear();
 
         var antes = await Servicio607(e).GenerarAsync(hoy.Year, hoy.Month);
@@ -419,7 +419,7 @@ public class CifrasFacturacionTests
         var credito = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 5));      // 590.00
         await CobrarAsync(e, credito, 200m, MetodoPago.Efectivo, otro);
         await CobrarAsync(e, credito, 100m, MetodoPago.Transferencia, otro);
-        await CobrarAsync(e, credito, 90m, MetodoPago.Tarjeta);                            // cobra el mismo cajero de las ventas
+        await CobrarAsync(e, credito, 90m, MetodoPago.Tarjeta, e.Autorizador);             // cobra quien autorizó y emitió las ventas
         await NotaTotalAsync(e, contadoTransferencia);                                      // devolución de 118.00 al cliente
         await NotaDeUnaUnidadAsync(e, credito);                                             // 118.00 que se aplican a la deuda, no a caja
 
@@ -441,8 +441,8 @@ public class CifrasFacturacionTests
 
         cuadre.PorCajero.Sum(t => t.Monto).Should().Be(cuadre.TotalCobrado);
         cuadre.PorCajero.Should().HaveCount(2);
-        cuadre.PorCajero.Single(t => t.Concepto == $"Usuario actor@test.com").Monto.Should().Be(385m);
-        cuadre.PorCajero.Single(t => t.Concepto != $"Usuario actor@test.com").Monto.Should().Be(300m);
+        cuadre.PorCajero.Single(t => t.Concepto == $"Usuario autoriza@test.com").Monto.Should().Be(385m);
+        cuadre.PorCajero.Single(t => t.Concepto != $"Usuario autoriza@test.com").Monto.Should().Be(300m);
 
         cuadre.Notas.Should().HaveCount(2);
         cuadre.TotalNotas.Should().Be(236m);
@@ -475,15 +475,14 @@ public class CifrasFacturacionTests
     public async Task TC170_CuadreDeCaja_UnRolSinVerTodasLasVentasSoloCuadraSuPropiaCaja()
     {
         var e = await EscenarioFacturacion.CrearAsync(RolesSistema.Vendedor, stockA: 100);
-        var otro = await e.OtroUsuarioAsync(RolesSistema.Vendedor);
-        await e.FacturarAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 1));
-        var ventaOtro = await ServiciosPrueba.Ventas(e.Context, otro).GuardarPrefacturaAsync(e.Formulario(e.Empresa, MetodoPago.Efectivo, (e.A, 2)));
-        (await ServiciosPrueba.Emision(e.Context, otro).EmitirAsync(ventaOtro.VentaId!.Value)).Exito.Should().BeTrue();
+        var credito = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 1));
+        await e.FacturarAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 2));                    // 236.00 en la caja de quien autorizó
+        await CobrarAsync(e, credito, 50m);                                                // 50.00 en la caja del vendedor
         e.Context.ChangeTracker.Clear();
 
-        var cuadre = await ServicioCuadre(e).ObtenerAsync(Hoy(), otro.Id);
+        var cuadre = await ServicioCuadre(e).ObtenerAsync(Hoy(), e.Autorizador.Id);
 
-        cuadre.TotalCobrado.Should().Be(118m, "aunque pida la caja de otro, un vendedor solo ve la suya");
+        cuadre.TotalCobrado.Should().Be(50m, "aunque pida la caja de otro, un vendedor solo ve la suya");
     }
 
     [Fact]

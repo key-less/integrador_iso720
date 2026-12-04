@@ -179,7 +179,7 @@ public class EmisionTests
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var ventaId = await e.GuardarPrefacturaAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 2));
-        var sinRed = ServiciosPrueba.Emision(e.Context, e.Actor, emisor: new EmisorSinConexion());
+        var sinRed = ServiciosPrueba.Emision(e.Context, e.Autorizador, emisor: new EmisorSinConexion());
 
         var r = await sinRed.EmitirAsync(ventaId);
 
@@ -202,7 +202,7 @@ public class EmisionTests
         var e = await EscenarioFacturacion.CrearAsync();
         var ventaId = await e.GuardarPrefacturaAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 2));
         var rechazo = EscenarioFacturacion.ConRechazoForzado();
-        var emitida = await ServiciosPrueba.Emision(e.Context, e.Actor, rechazo).EmitirAsync(ventaId);
+        var emitida = await ServiciosPrueba.Emision(e.Context, e.Autorizador, rechazo).EmitirAsync(ventaId);
         emitida.Exito.Should().BeTrue();
         emitida.Mensaje.Should().Contain("rechazó");
         var facturaId = emitida.FacturaId!.Value;

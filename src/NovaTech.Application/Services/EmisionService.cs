@@ -53,14 +53,23 @@ public class EmisionService : IEmisionService
     // Emisión
     // ----------------------------------------------------------------------------------------------------------
 
+    /// <summary>
+    /// Autorizar una venta pendiente es emitirla: exige <c>Ventas.Autorizar</c> y que quien autoriza no sea quien vendió.
+    /// La regla vive aquí, no en la pantalla, para que ninguna entrada (Web, API) pueda saltársela.
+    /// </summary>
     public async Task<ResultadoVenta> EmitirAsync(int ventaId, decimal? totalConfirmado = null)
     {
+        if (!PoliticaAutorizacion.PuedeRevisar(_usuario))
+        {
+            return new ResultadoVenta(false, PoliticaAutorizacion.MensajeSinPermiso, Motivo: MotivoRechazoVenta.AutorizacionNoPermitida);
+        }
+
         ResultadoVenta resultado;
         int? comprobanteId;
 
         await using (var transaccion = await _context.Database.BeginTransactionAsync())
         {
-            (resultado, comprobanteId) = await EmitirEnTransaccionAsync(ventaId, totalConfirmado);
+            (resultado, comprobanteId) = await EmitirEnTransaccionAsync(ventaId, totalConfirmado, esAutorizacion: true);
             if (!resultado.Exito)
             {
                 await transaccion.RollbackAsync();
@@ -136,7 +145,9 @@ public class EmisionService : IEmisionService
     }
 
     /// <summary>Etapa 1. Debe llamarse con una transacción abierta; si devuelve fallo, el llamador la revierte.</summary>
-    private async Task<(ResultadoVenta Resultado, int? ComprobanteId)> EmitirEnTransaccionAsync(int ventaId, decimal? totalConfirmado = null)
+    /// <param name="esAutorizacion">Verdadero cuando otra persona autoriza una venta pendiente; falso solo en la emisión
+    /// directa de la semilla de demostración.</param>
+    private async Task<(ResultadoVenta Resultado, int? ComprobanteId)> EmitirEnTransaccionAsync(int ventaId, decimal? totalConfirmado = null, bool esAutorizacion = false)
     {
         var ahora = DateTime.UtcNow;
 
@@ -151,6 +162,17 @@ public class EmisionService : IEmisionService
 
         _context.ChangeTracker.Clear();
         var venta = await _context.Ventas.IgnoreQueryFilters().Include(v => v.Detalles).SingleAsync(v => v.Id == ventaId);
+
+        if (esAutorizacion)
+        {
+            if (PoliticaAutorizacion.ImpedimentoParaAutorizar(_usuario, venta.UsuarioId) is { } impedimento)
+            {
+                return Fallo(impedimento, MotivoRechazoVenta.AutorizacionNoPermitida);
+            }
+
+            venta.RevisadaPorId = _usuario.Id;
+            venta.FechaRevision = ahora;
+        }
 
         // ---- Validaciones con los datos de hoy, no con los del día en que se guardó la prefactura -----------
         var cliente = await _context.Clientes.FirstOrDefaultAsync(c => c.Id == venta.ClienteId);
@@ -235,13 +257,19 @@ public class EmisionService : IEmisionService
             });
         }
 
+        if (esAutorizacion)
+        {
+            _context.RegistrosAuditoria.Add(AuditoriaService.Crear(_usuario, "VentaAutorizada", nameof(Venta), venta.NumeroVenta,
+                $"Autorizada por {_usuario.Nombre}; vendedor (usuario {venta.UsuarioId}). Inventario descontado al autorizar."));
+        }
+
         _context.RegistrosAuditoria.Add(AuditoriaService.Crear(_usuario, "VentaRegistrada", nameof(Venta), venta.NumeroVenta,
             $"Factura {factura.NumeroFactura} ({factura.NCF}), cliente {cliente.NombreCompleto}, {venta.Detalles.Count} línea(s), total {venta.TotalGeneral:N2}, {venta.MetodoPago}."));
 
         // Outbox (Parte 3): el evento se graba con este mismo SaveChanges, dentro de la transacción de emisión;
-        // si la emisión se revierte, el evento desaparece con ella.
+        // si la emisión se revierte, el evento desaparece con ella. El usuario del evento es quien vendió, no quien autorizó.
         _bandejaSalida?.Agregar(new VentaRealizada(Guid.NewGuid(), ahora, venta.Id, cliente.Id, ahora, venta.TotalGeneral,
-            venta.NumeroVenta, factura.NumeroFactura, factura.NCF, venta.MetodoPago.ToString(), _usuario.Id ?? venta.UsuarioId));
+            venta.NumeroVenta, factura.NumeroFactura, factura.NCF, venta.MetodoPago.ToString(), venta.UsuarioId));
 
         await _context.SaveChangesAsync();
 

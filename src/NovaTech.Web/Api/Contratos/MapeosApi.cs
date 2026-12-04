@@ -27,7 +27,8 @@ public static class MapeosApi
         TotalRegistros = pagina.TotalRegistros
     };
 
-    public static ProductoApi AProducto(ProductoConsultaDto p) => new()
+    /// <param name="verExistencias">Solo quien tiene <c>Inventario.Ver</c> recibe las cantidades; el punto de venta solo sabe si hay existencia.</param>
+    public static ProductoApi AProducto(ProductoConsultaDto p, bool verExistencias) => new()
     {
         Id = p.Id,
         Sku = p.CodigoSKU,
@@ -35,9 +36,56 @@ public static class MapeosApi
         Descripcion = p.Descripcion,
         Categoria = p.Categoria,
         Precio = p.PrecioUnitario,
-        Stock = p.Stock,
-        StockMinimo = p.StockMinimo,
+        Disponible = p.Stock > 0,
+        Stock = verExistencias ? p.Stock : null,
+        StockMinimo = verExistencias ? p.StockMinimo : null,
         Activo = p.Activo
+    };
+
+    public static VentaResumenApi AVentaResumen(VentaListItemDto v) => new()
+    {
+        Id = v.Id,
+        NumeroVenta = v.NumeroVenta,
+        Fecha = v.FechaVenta,
+        Estado = v.EstadoVenta,
+        Cliente = v.Cliente,
+        Vendedor = v.Vendedor,
+        MetodoPago = v.MetodoPago,
+        Total = v.TotalGeneral,
+        NumeroFactura = v.NumeroFactura
+    };
+
+    public static VentaApi AVenta(VentaDetalleDto v, bool puedeAutorizar, bool puedeRechazar) => new()
+    {
+        Id = v.Id,
+        NumeroVenta = v.NumeroVenta,
+        Fecha = v.FechaVenta,
+        Estado = v.EstadoVenta,
+        Cliente = new ClienteFacturaApi { Id = v.ClienteId, Nombre = v.Cliente, Documento = v.DocumentoCliente },
+        Vendedor = v.Vendedor,
+        MetodoPago = v.MetodoPago,
+        DiasCredito = v.DiasCredito,
+        Lineas = v.Lineas.Select(l => new LineaVentaApi
+        {
+            ProductoId = l.ProductoId,
+            Sku = l.CodigoSKU,
+            Producto = l.Producto,
+            Cantidad = l.Cantidad,
+            PrecioUnitario = l.PrecioUnitario,
+            DescuentoPorcentaje = l.DescuentoPorcentaje,
+            Total = l.SubTotalLinea
+        }).ToList(),
+        SubTotal = v.SubTotal,
+        DescuentoTotal = v.DescuentoTotal,
+        Itbis = v.ImpuestoTotal,
+        Total = v.TotalGeneral,
+        RevisadaPor = v.RevisadaPor,
+        FechaRevision = v.FechaRevision,
+        MotivoRechazo = v.MotivoRechazo,
+        FacturaId = v.FacturaId,
+        NumeroFactura = v.NumeroFactura,
+        PuedeAutorizar = puedeAutorizar,
+        PuedeRechazar = puedeRechazar
     };
 
     public static ClienteApi ACliente(ClienteConsultaDto c) => new()

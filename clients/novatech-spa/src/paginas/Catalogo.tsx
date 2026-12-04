@@ -12,10 +12,10 @@ import { useCarrito } from '../ventas/CarritoContext';
 
 const TAMANO_PAGINA = 20;
 
+/** El punto de venta no muestra cantidades en existencia: solo si el producto se puede vender. */
 export function EstadoExistencia({ producto }: { producto: ProductoApi }) {
   if (!producto.activo) return <Insignia tono="neutro">Inactivo</Insignia>;
-  if (producto.stock <= 0) return <Insignia tono="peligro">Agotado</Insignia>;
-  if (producto.stock <= producto.stockMinimo) return <Insignia tono="advertencia">Bajo mínimo</Insignia>;
+  if (!producto.disponible) return <Insignia tono="peligro">Agotado</Insignia>;
   return <Insignia tono="exito">Disponible</Insignia>;
 }
 
@@ -26,7 +26,7 @@ export function Catalogo() {
   const [soloConStock, setSoloConStock] = useState(false);
   const [pagina, setPagina] = useState(1);
   const q = useRetardo(busqueda, 300);
-  const puedeVender = tienePermiso(PERMISOS.ventasCrear, PERMISOS.facturacionEmitir);
+  const puedeVender = tienePermiso(PERMISOS.ventasCrear);
 
   const carga = useCarga(
     (signal) => listarProductos(http, { q, soloConStock, pagina, tamanoPagina: TAMANO_PAGINA }, signal),
@@ -97,10 +97,7 @@ export function Catalogo() {
                   <th scope="col" className="num">
                     Precio
                   </th>
-                  <th scope="col" className="num">
-                    Existencia
-                  </th>
-                  <th scope="col">Estado</th>
+                  <th scope="col">Disponibilidad</th>
                   {puedeVender && (
                     <th scope="col">
                       <span className="solo-lectores">Acciones</span>
@@ -111,7 +108,7 @@ export function Catalogo() {
               <tbody>
                 {datos.items.map((p) => {
                   const cantidad = enCarrito(p.id);
-                  const agotado = !p.activo || p.stock <= 0 || cantidad >= p.stock;
+                  const agotado = !p.activo || !p.disponible;
                   return (
                     <tr key={p.id}>
                       <td className="mono">{p.sku}</td>
@@ -120,7 +117,6 @@ export function Catalogo() {
                       </td>
                       <td>{p.categoria ?? '—'}</td>
                       <td className="num">{formatoMoneda(p.precio)}</td>
-                      <td className="num">{p.stock}</td>
                       <td>
                         <EstadoExistencia producto={p} />
                       </td>

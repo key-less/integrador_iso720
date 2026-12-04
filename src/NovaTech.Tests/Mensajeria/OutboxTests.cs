@@ -87,7 +87,7 @@ public class OutboxTests
         var ventaId = await e.GuardarPrefacturaAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 1));
         // Un evento con el mismo EventoId ya existe: el índice único hace fallar el SaveChanges de la emisión.
         var bandeja = new BandejaDuplicada(e.Context);
-        var emision = new NovaTech.Application.Services.EmisionService(e.Context, e.Actor, ServiciosPrueba.OpcionesFacturacion(),
+        var emision = new NovaTech.Application.Services.EmisionService(e.Context, e.Autorizador, ServiciosPrueba.OpcionesFacturacion(),
             Options.Create(ServiciosPrueba.OpcionesEcf()), ServiciosPrueba.Firmador(), ServiciosPrueba.Emisor(), bandeja);
         e.Context.MensajesSalida.Add(new MensajeSalida { EventoId = BandejaDuplicada.Id, Tipo = "X", ClaveEnrutamiento = "x", Contenido = "{}" });
         await e.Context.SaveChangesAsync();
@@ -107,7 +107,7 @@ public class OutboxTests
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var ventaId = await e.GuardarPrefacturaAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 1));
-        var emision = new NovaTech.Application.Services.EmisionService(e.Context, e.Actor, ServiciosPrueba.OpcionesFacturacion(),
+        var emision = new NovaTech.Application.Services.EmisionService(e.Context, e.Autorizador, ServiciosPrueba.OpcionesFacturacion(),
             Options.Create(ServiciosPrueba.OpcionesEcf()), ServiciosPrueba.Firmador(), new EmisorSinConexion(), new BandejaSalida(e.Context));
 
         var r = await emision.EmitirAsync(ventaId);

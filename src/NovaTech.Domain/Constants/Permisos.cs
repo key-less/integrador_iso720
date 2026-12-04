@@ -25,6 +25,11 @@ public static class Permisos
     public const string VentasCrear = "Ventas.Crear";
     public const string VentasVerPropias = "Ventas.VerPropias";
     public const string VentasVerTodas = "Ventas.VerTodas";
+    /// <summary>
+    /// Autorizar o rechazar una venta pendiente. Autorizarla descuenta el inventario y emite la factura electrónica.
+    /// Nadie autoriza su propia venta: lo exige el servicio, no solo la pantalla.
+    /// </summary>
+    public const string VentasAutorizar = "Ventas.Autorizar";
 
     public const string FacturacionVer = "Facturacion.Ver";
     public const string FacturacionCobrar = "Facturacion.Cobrar";
@@ -50,7 +55,7 @@ public static class Permisos
         ProductosVer, ProductosCrear, ProductosEditar, ProductosDesactivar,
         CategoriasVer, CategoriasGestionar,
         InventarioVer, InventarioGestionar,
-        VentasCrear, VentasVerPropias, VentasVerTodas,
+        VentasCrear, VentasVerPropias, VentasVerTodas, VentasAutorizar,
         FacturacionVer, FacturacionCobrar, FacturacionEmitir, FacturacionNotaCredito,
         ReporteVentas, ReporteInventario, ReporteProductosVendidos, ReporteCuentasPorCobrar, ReportesExportar, ReporteFiscal,
         UsuariosGestionar, RolesVer

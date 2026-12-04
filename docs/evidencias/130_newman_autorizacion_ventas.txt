@@ -1,0 +1,84 @@
+Newman - docs/api/NovaTech.postman_collection.json contra NovaTech.Web (Development, LocalDB, https://localhost:7180)
+Fecha: 2026-12-03
+Flujo de autorizacion de ventas (carpeta 3. Ventas) y resumen de la corrida completa.
+
+Folder 3. Ventas
+Sub-folder Venta pendiente de autorización (202)
+  POST https://localhost:7180/api/ventas [202 Accepted, 991B, 10ms]
+  Pass  202 Accepted con Location a la venta
+  Pass  pendiente, sin factura
+
+Sub-folder Reintento misma clave (200)
+  POST https://localhost:7180/api/ventas [200 OK, 896B, 5ms]
+  Pass  200 idempotente
+
+Sub-folder Clave ajena (409)
+  POST https://localhost:7180/api/ventas [409 Conflict, 1.04kB, 4ms]
+  Pass  409 sin revelar la venta ajena
+
+Sub-folder Autorizar su propia venta (403)
+  POST https://localhost:7180/api/ventas/82/autorizar [403 Forbidden, 1.07kB, 5ms]
+  Pass  403 AutorizacionNoPermitida: nadie autoriza su venta
+
+Sub-folder Vendedor no autoriza (403)
+  POST https://localhost:7180/api/ventas/82/autorizar [403 Forbidden, 997B, 4ms]
+  Pass  403 por permiso
+
+Sub-folder Pendientes por autorizar (200)
+  GET https://localhost:7180/api/ventas?estado=Pendiente&tamanoPagina=50 [200 OK, 2.19kB, 6ms]
+  Pass  200 con la venta pendiente
+
+Sub-folder Supervisor autoriza (200)
+  POST https://localhost:7180/api/ventas/82/autorizar [200 OK, 988B, 24ms]
+  Pass  200 con la factura emitida
+  Pass  factura electrónica
+
+Sub-folder Autorizar otra vez (409)
+  POST https://localhost:7180/api/ventas/82/autorizar [409 Conflict, 1.03kB, 4ms]
+  Pass  409: la venta ya no está pendiente
+
+Sub-folder Venta del vendedor (202)
+  POST https://localhost:7180/api/ventas [202 Accepted, 991B, 9ms]
+  Pass  202 pendiente
+
+Sub-folder Rechazar sin motivo (400)
+  POST https://localhost:7180/api/ventas/83/rechazar [400 Bad Request, 1.1kB, 3ms]
+  Pass  400 con el campo Motivo
+
+Sub-folder Rechazar con motivo (200)
+  POST https://localhost:7180/api/ventas/83/rechazar [200 OK, 1.43kB, 7ms]
+  Pass  200 Rechazada con el motivo
+
+Sub-folder El vendedor ve el rechazo (200)
+  GET https://localhost:7180/api/ventas/83 [200 OK, 1.43kB, 5ms]
+  Pass  200 con el motivo y quién la revisó
+
+Sub-folder Sin stock (422)
+  POST https://localhost:7180/api/ventas [422 Unprocessable Entity, 1.12kB, 5ms]
+  Pass  422 StockInsuficiente
+
+Sub-folder Solicitud incompleta (400)
+  POST https://localhost:7180/api/ventas [400 Bad Request, 1.24kB, 4ms]
+  Pass  400 con errores
+
+Sub-folder Cliente inexistente (422)
+  POST https://localhost:7180/api/ventas [422 Unprocessable Entity, 1.04kB, 6ms]
+  Pass  422 ClienteNoDisponible
+
+Sub-folder Sin token (401)
+  POST https://localhost:7180/api/ventas [401 Unauthorized, 1.1kB, 1ms]
+  Pass  401 JSON sin redirección
+
+
+|                         |          executed |           failed |
+--------------------------+-------------------+-------------------
+|              iterations |                 1 |                0 |
+--------------------------+-------------------+-------------------
+|                requests |                47 |                0 |
+--------------------------+-------------------+-------------------
+|            test-scripts |                47 |                0 |
+--------------------------+-------------------+-------------------
+|      prerequest-scripts |                 4 |                0 |
+--------------------------+-------------------+-------------------
+|              assertions |                67 |                0 |
+------------------------------------------------------------------

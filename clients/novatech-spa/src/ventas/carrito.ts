@@ -20,8 +20,8 @@ export interface LineaCarrito {
   sku: string;
   nombre: string;
   precio: number;
-  /** Existencia que informó la API al agregarlo; sirve para avisar, el servidor vuelve a validar. */
-  stock: number;
+  /** Si había existencia cuando la API lo informó; sirve para avisar, el servidor vuelve a validar. */
+  disponible: boolean;
   cantidad: number;
   descuentoPorcentaje: number;
 }
@@ -55,11 +55,6 @@ function acotar(valor: number, minimo: number, maximo: number): number {
   return Math.min(Math.max(valor, minimo), maximo);
 }
 
-/** Máximo que se deja pedir de un producto: su existencia conocida, sin pasar del límite del servidor. */
-export function cantidadMaxima(linea: Pick<LineaCarrito, 'stock'>): number {
-  return Math.max(1, Math.min(linea.stock, MAXIMA_CANTIDAD));
-}
-
 export function reducirCarrito(estado: EstadoCarrito, accion: AccionCarrito): EstadoCarrito {
   switch (accion.tipo) {
     case 'agregar': {
@@ -73,7 +68,7 @@ export function reducirCarrito(estado: EstadoCarrito, accion: AccionCarrito): Es
           ...estado,
           lineas: estado.lineas.map((l) =>
             l.productoId === producto.id
-              ? { ...l, stock: producto.stock, precio: producto.precio, cantidad: acotar(l.cantidad + sumar, 1, cantidadMaxima({ stock: producto.stock })) }
+              ? { ...l, disponible: producto.disponible, precio: producto.precio, cantidad: acotar(l.cantidad + sumar, 1, MAXIMA_CANTIDAD) }
               : l,
           ),
         };
@@ -83,8 +78,8 @@ export function reducirCarrito(estado: EstadoCarrito, accion: AccionCarrito): Es
         sku: producto.sku,
         nombre: producto.nombre,
         precio: producto.precio,
-        stock: producto.stock,
-        cantidad: acotar(sumar, 1, cantidadMaxima(producto)),
+        disponible: producto.disponible,
+        cantidad: acotar(sumar, 1, MAXIMA_CANTIDAD),
         descuentoPorcentaje: 0,
       };
       return { ...estado, lineas: [...estado.lineas, nueva] };
@@ -93,7 +88,7 @@ export function reducirCarrito(estado: EstadoCarrito, accion: AccionCarrito): Es
       return {
         ...estado,
         lineas: estado.lineas.map((l) =>
-          l.productoId === accion.productoId ? { ...l, cantidad: acotar(Math.trunc(accion.cantidad), 1, cantidadMaxima(l)) } : l,
+          l.productoId === accion.productoId ? { ...l, cantidad: acotar(Math.trunc(accion.cantidad), 1, MAXIMA_CANTIDAD) } : l,
         ),
       };
     case 'descuento':
@@ -202,8 +197,7 @@ export function avisosCredito(cliente: ClienteApi | null, metodo: MetodoPago, to
 export function avisosLineas(lineas: LineaCarrito[], descuentoMaximo: number): string[] {
   const avisos: string[] = [];
   for (const l of lineas) {
-    if (l.stock <= 0) avisos.push(`${l.nombre}: sin existencia según el catálogo.`);
-    else if (l.cantidad > l.stock) avisos.push(`${l.nombre}: la cantidad supera la existencia (${l.stock}).`);
+    if (!l.disponible) avisos.push(`${l.nombre}: sin existencia según el catálogo.`);
     if (l.descuentoPorcentaje > descuentoMaximo) {
       avisos.push(`${l.nombre}: el descuento (${l.descuentoPorcentaje} %) supera el máximo de su rol (${descuentoMaximo} %).`);
     }

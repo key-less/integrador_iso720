@@ -17,20 +17,21 @@ public static class MatrizPermisos
                 Permisos.ProductosVer, Permisos.ProductosCrear, Permisos.ProductosEditar,
                 Permisos.CategoriasVer, Permisos.CategoriasGestionar,
                 Permisos.InventarioVer, Permisos.InventarioGestionar,
-                Permisos.VentasCrear, Permisos.VentasVerPropias, Permisos.VentasVerTodas,
+                Permisos.VentasCrear, Permisos.VentasVerPropias, Permisos.VentasVerTodas, Permisos.VentasAutorizar,
                 Permisos.FacturacionVer, Permisos.FacturacionCobrar, Permisos.FacturacionEmitir, Permisos.FacturacionNotaCredito,
                 Permisos.ReporteVentas, Permisos.ReporteInventario, Permisos.ReporteProductosVendidos,
                 Permisos.ReporteCuentasPorCobrar, Permisos.ReportesExportar, Permisos.ReporteFiscal
             },
 
+            // El vendedor solicita ventas, pero no las autoriza ni ve cantidades en existencia: solo si un producto
+            // está disponible o agotado. Su venta queda pendiente hasta que un Supervisor o un Administrador la autoriza.
             [RolesSistema.Vendedor] = new HashSet<string>
             {
                 Permisos.ClientesVer, Permisos.ClientesCrear,
                 Permisos.ProductosVer, Permisos.CategoriasVer,
-                Permisos.InventarioVer,
                 Permisos.VentasCrear, Permisos.VentasVerPropias,
-                Permisos.FacturacionVer, Permisos.FacturacionEmitir,
-                Permisos.ReporteVentas, Permisos.ReporteInventario, Permisos.ReporteProductosVendidos,
+                Permisos.FacturacionVer,
+                Permisos.ReporteVentas, Permisos.ReporteProductosVendidos,
                 Permisos.ReportesExportar
             },
 

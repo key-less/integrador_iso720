@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useNavigate, type NavigateFunction } from 'react-router-dom';
 import { expect, vi } from 'vitest';
 import { App } from '../App';
-import type { ClienteApi, FacturaApi, ProductoApi, TokenRespuesta } from '../api/tipos';
+import type { ClienteApi, FacturaApi, ProductoApi, TokenRespuesta, VentaApi } from '../api/tipos';
 import { AuthProvider } from '../auth/AuthContext';
 
 /**
@@ -63,7 +63,8 @@ export function crearApiFalsa(manejadores: Record<string, Manejador>) {
 
 // ── Datos de ejemplo con la forma exacta del contrato ──────────────────────
 
-export const PERMISOS_VENDEDOR = ['Productos.Ver', 'Clientes.Ver', 'Ventas.Crear', 'Facturacion.Emitir', 'Facturacion.Ver'];
+export const PERMISOS_VENDEDOR = ['Productos.Ver', 'Clientes.Ver', 'Ventas.Crear', 'Ventas.VerPropias', 'Facturacion.Ver'];
+export const PERMISOS_SUPERVISOR = [...PERMISOS_VENDEDOR, 'Ventas.VerTodas', 'Ventas.Autorizar'];
 
 export function tokenDe(permisos = PERMISOS_VENDEDOR, rol = 'Vendedor'): TokenRespuesta {
   return {
@@ -81,8 +82,7 @@ export const PRODUCTO: ProductoApi = {
   descripcion: 'Laptop de 14 pulgadas',
   categoria: 'Computadoras',
   precio: 1000,
-  stock: 5,
-  stockMinimo: 2,
+  disponible: true,
   activo: true,
 };
 
@@ -129,6 +129,32 @@ export const FACTURA: FacturaApi = {
   },
   pagos: [{ fecha: '2026-11-21T14:03:00Z', monto: 2360, metodoPago: 'Efectivo', referencia: null, usuario: 'Vera Vendedora' }],
   notasCredito: [],
+};
+
+/** Venta pendiente de autorización, registrada por la vendedora. */
+export const VENTA: VentaApi = {
+  id: 10,
+  numeroVenta: 'VEN-000010',
+  fecha: '2026-12-03T14:00:00Z',
+  estado: 'Pendiente',
+  cliente: { id: 7, nombre: 'Comercial Caribe SRL', documento: 'RNC 131000001' },
+  vendedor: 'Vera Vendedora',
+  metodoPago: 'Efectivo',
+  diasCredito: 0,
+  lineas: [
+    { productoId: 1, sku: 'LAP-001', producto: 'Laptop Pro 14', cantidad: 1, precioUnitario: 1000, descuentoPorcentaje: 0, total: 1000 },
+  ],
+  subTotal: 1000,
+  descuentoTotal: 0,
+  itbis: 180,
+  total: 1180,
+  revisadaPor: null,
+  fechaRevision: null,
+  motivoRechazo: null,
+  facturaId: null,
+  numeroFactura: null,
+  puedeAutorizar: false,
+  puedeRechazar: false,
 };
 
 /** Web de NovaTech simulada: login único (`/Account/AutorizarSpa`) y confirmación de cierre de sesión. */

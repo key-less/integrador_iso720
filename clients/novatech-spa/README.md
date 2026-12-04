@@ -2,7 +2,7 @@
 
 Este es el cliente consumidor de la API REST de NovaTech (Parte 3, ISO-720). Es una aplicación de una sola
 página en **React 18 + Vite + TypeScript + React Router**, con CSS propio y sin frameworks de UI. Entra con el
-login único de la Web de NovaTech (código de un solo uso + PKCE, canjeado por un JWT), consulta el catálogo, arma una venta, la emite como factura electrónica (e-CF) y muestra la factura,
+login único de la Web de NovaTech (código de un solo uso + PKCE, canjeado por un JWT), consulta el catálogo (solo Disponible/Agotado, nunca cantidades), arma una venta y la envía a autorización; un supervisor la autoriza (se emite la factura electrónica e-CF) o la rechaza con motivo, y la SPA muestra la factura,
 con su e-NCF, su estado ante la DGII y la descarga del PDF.
 
 ## Requisitos
@@ -81,10 +81,10 @@ Cubren:
 | Archivo | Qué verifica |
 |---|---|
 | `src/api/cliente.test.ts` | El encabezado `Authorization: Bearer`, que el canje del código sea anónimo, que un 401 cierre la sesión (y un 403 no), que un 422 `problem+json` se traduzca a un mensaje de negocio con su `detail`, `codigo` y `traceId`, los errores de validación 400, las respuestas que no son JSON, el error de red frente al error HTTP, la descarga del PDF como blob y la diferencia entre 201 y 200 (reintento). |
-| `src/ventas/carrito.test.ts` | El carrito (agregar, sumar, acotar a la existencia, quitar, vaciar) y los totales, que replican `CalculoVenta` del servidor: descuento antes del ITBIS, redondeo `AwayFromZero` a 2 decimales, ITBIS sobre el subtotal y no por línea, y cálculo en centavos sin errores de coma flotante. |
+| `src/ventas/carrito.test.ts` | El carrito (agregar, sumar, acotar al máximo por línea, quitar, vaciar) y los totales, que replican `CalculoVenta` del servidor: descuento antes del ITBIS, redondeo `AwayFromZero` a 2 decimales, ITBIS sobre el subtotal y no por línea, y cálculo en centavos sin errores de coma flotante. |
 | `src/ventas/intentoVenta.test.ts` | La `claveOperacion`: se genera una vez por intento, se **reutiliza** en el reintento después de un error de red y cambia después de un rechazo 4xx o de un éxito. |
 | `src/facturas/cobro.test.ts` | La situación de cobro (al día, vence hoy, vencida y su tramo de antigüedad), el cuadre total − cobros − notas de crédito = saldo, el nombre del PDF, que solo se enlacen URLs `https` y el formato `RD$1,234.56`. |
-| `src/App.test.tsx` | Los flujos completos con las rutas reales: el login único (redirige a la Web con `state` y desafío PKCE, canjea el código con el verificador correcto y vuelve a la pantalla pedida; rechaza un `state` ajeno; explica un código vencido), el cierre de sesión hacia la Web sin volver a iniciarla, la ruta protegida ("Acceso restringido" sin el permiso), el 401 a mitad de la sesión, el catálogo y su estado vacío, una venta con error de red y reintento con **la misma clave**, un 422 de existencia, una venta a crédito con sus días, el detalle de la factura con su e-NCF y su estado DGII, la descarga del PDF con Bearer y la factura ajena o inexistente (404). |
+| `src/App.test.tsx` | Los flujos completos con las rutas reales: el login único (redirige a la Web con `state` y desafío PKCE, canjea el código con el verificador correcto y vuelve a la pantalla pedida; rechaza un `state` ajeno; explica un código vencido), el cierre de sesión hacia la Web sin volver a iniciarla, la ruta protegida ("Acceso restringido" sin el permiso), el 401 a mitad de la sesión, el catálogo y su estado vacío, una venta con error de red y reintento con **la misma clave**, un 422 de existencia, una venta a crédito que queda pendiente de autorización, la cola del supervisor (autorizar y llegar a la factura, rechazar con motivo, 403 de los cuatro ojos), el detalle de la factura con su e-NCF y su estado DGII, la descarga del PDF con Bearer y la factura ajena o inexistente (404). |
 
 ## Endpoints que consume
 

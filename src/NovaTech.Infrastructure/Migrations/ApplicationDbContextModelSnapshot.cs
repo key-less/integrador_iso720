@@ -1360,6 +1360,9 @@ namespace NovaTech.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<DateTime?>("FechaRevision")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("FechaVenta")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -1385,10 +1388,17 @@ namespace NovaTech.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<string>("MotivoRechazo")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("NumeroVenta")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<int?>("RevisadaPorId")
+                        .HasColumnType("int");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -1415,6 +1425,8 @@ namespace NovaTech.Infrastructure.Migrations
 
                     b.HasIndex("NumeroVenta")
                         .IsUnique();
+
+                    b.HasIndex("RevisadaPorId");
 
                     b.HasIndex("UsuarioId");
 
@@ -1593,6 +1605,11 @@ namespace NovaTech.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("NovaTech.Domain.Entities.Usuario", "RevisadaPor")
+                        .WithMany()
+                        .HasForeignKey("RevisadaPorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("NovaTech.Domain.Entities.Usuario", "Usuario")
                         .WithMany("Ventas")
                         .HasForeignKey("UsuarioId")
@@ -1600,6 +1617,8 @@ namespace NovaTech.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Cliente");
+
+                    b.Navigation("RevisadaPor");
 
                     b.Navigation("Usuario");
                 });

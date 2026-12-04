@@ -36,8 +36,11 @@ public class OperacionesParte2Tests : IClassFixture<NovaTechWebFactory>
         ["Motivo"] = "Prueba HTTP"
     };
 
-    /// <summary>Guarda la prefactura y la emite. Devuelve el id de la factura.</summary>
-    private static async Task<int> VenderAsync(HttpClient cliente, int clienteId, int productoId, int cantidad)
+    /// <summary>
+    /// <paramref name="cliente"/> guarda la prefactura y el Administrador, otra persona, la autoriza (la emite).
+    /// Devuelve el id de la factura.
+    /// </summary>
+    private async Task<int> VenderAsync(HttpClient cliente, int clienteId, int productoId, int cantidad)
     {
         var guardar = await NovaTechWebFactory.EnviarFormularioAsync(cliente, "/Facturacion/Nueva", new Dictionary<string, string>
         {
@@ -53,7 +56,8 @@ public class OperacionesParte2Tests : IClassFixture<NovaTechWebFactory>
         guardar.StatusCode.Should().Be(HttpStatusCode.Redirect);
         var ventaId = guardar.Headers.Location!.OriginalString.Split('/').Last();
 
-        var emitir = await NovaTechWebFactory.EnviarFormularioAsync(cliente, $"/Facturacion/Emitir/{ventaId}", new Dictionary<string, string>());
+        var autorizador = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
+        var emitir = await NovaTechWebFactory.EnviarFormularioAsync(autorizador, $"/Facturacion/Emitir/{ventaId}", new Dictionary<string, string>());
         emitir.Headers.Location!.OriginalString.Should().Contain("/Facturacion/Details/");
         return int.Parse(emitir.Headers.Location.OriginalString.Split('/').Last());
     }
@@ -94,7 +98,8 @@ public class OperacionesParte2Tests : IClassFixture<NovaTechWebFactory>
         post.Headers.Location!.OriginalString.Should().Contain("/Account/AccessDenied");
         (await ExistenciaAsync(productoId)).Should().Be(5);
         (await cliente.GetAsync("/Inventario/Movimientos")).Headers.Location!.OriginalString.Should().Contain("/Account/AccessDenied");
-        (await cliente.GetStringAsync("/Inventario")).Should().NotContain("/Inventario/Movimiento/");
+        (await cliente.GetAsync("/Inventario")).Headers.Location!.OriginalString.Should().Contain("/Account/AccessDenied",
+            "el vendedor no ve cantidades en existencia");
     }
 
     [Fact]

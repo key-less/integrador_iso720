@@ -150,8 +150,9 @@ public sealed class CorreosEnMemoria : IEscritorCorreos
 /// <summary>Arma las piezas de la mensajería sobre un escenario de facturación en SQLite.</summary>
 public static class ArmadoMensajeria
 {
+    /// <summary>Emisión con outbox en nombre de quien autoriza: la venta la guardó <see cref="EscenarioFacturacion.Actor"/>.</summary>
     public static EmisionService EmisionConOutbox(EscenarioFacturacion e) =>
-        new(e.Context, e.Actor, ServiciosPrueba.OpcionesFacturacion(), Options.Create(ServiciosPrueba.OpcionesEcf()),
+        new(e.Context, e.Autorizador, ServiciosPrueba.OpcionesFacturacion(), Options.Create(ServiciosPrueba.OpcionesEcf()),
             ServiciosPrueba.Firmador(), ServiciosPrueba.Emisor(), new BandejaSalida(e.Context));
 
     public static ProcesadorVentaRealizada Procesador(ApplicationDbContext context, IEscritorCorreos correos,

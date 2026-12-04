@@ -235,7 +235,8 @@ public class MensajeriaPantallaTests : IClassFixture<NovaTechWebFactory>
         });
         guardar.StatusCode.Should().Be(HttpStatusCode.Redirect);
         var ventaId = int.Parse(guardar.Headers.Location!.OriginalString.Split('/').Last());
-        var emitir = await NovaTechWebFactory.EnviarFormularioAsync(cliente, $"/Facturacion/Emitir/{ventaId}", new Dictionary<string, string>());
+        var supervisor = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
+        var emitir = await NovaTechWebFactory.EnviarFormularioAsync(supervisor, $"/Facturacion/Emitir/{ventaId}", new Dictionary<string, string>());
         emitir.Headers.Location!.OriginalString.Should().Contain("/Facturacion/Details/");
 
         var eventos = await _factory.EnContextoAsync(ctx => ctx.MensajesSalida.AsNoTracking().ToListAsync());
@@ -292,7 +293,8 @@ public class MensajeriaPantallaTests : IClassFixture<NovaTechWebFactory>
         });
         guardar.StatusCode.Should().Be(HttpStatusCode.Redirect);
         var ventaId = int.Parse(guardar.Headers.Location!.OriginalString.Split('/').Last());
-        var emitir = await NovaTechWebFactory.EnviarFormularioAsync(vendedor, $"/Facturacion/Emitir/{ventaId}", new Dictionary<string, string>());
+        var supervisor = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
+        var emitir = await NovaTechWebFactory.EnviarFormularioAsync(supervisor, $"/Facturacion/Emitir/{ventaId}", new Dictionary<string, string>());
         emitir.Headers.Location!.OriginalString.Should().Contain("/Facturacion/Details/");
 
         var cuentaId = await _factory.EnContextoAsync(ctx =>

@@ -150,7 +150,7 @@ public class NotaCreditoYPagosTests
     {
         var e = await EscenarioFacturacion.CrearAsync();
         var ventaId = await e.GuardarPrefacturaAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 2));
-        var emitida = await ServiciosPrueba.Emision(e.Context, e.Actor, EscenarioFacturacion.ConRechazoForzado()).EmitirAsync(ventaId);
+        var emitida = await ServiciosPrueba.Emision(e.Context, e.Autorizador, EscenarioFacturacion.ConRechazoForzado()).EmitirAsync(ventaId);
         e.Context.ChangeTracker.Clear();
 
         var r = await e.Notas.EmitirAsync(new NotaCreditoViewModel { FacturaId = emitida.FacturaId!.Value, Motivo = "Anular", EsTotal = true });

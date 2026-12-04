@@ -49,7 +49,8 @@ public record DocumentoFiscalDto
     public bool EsHistorico { get; init; }
 }
 
-public record PrefacturaVistaPreviaDto(int Id, DocumentoFiscalDto Documento, IReadOnlyList<string> Avisos, TipoEcf TipoQueSeEmitira);
+/// <param name="EsPropia">La vendió quien la consulta: puede editarla o borrarla, pero no autorizarla.</param>
+public record PrefacturaVistaPreviaDto(int Id, DocumentoFiscalDto Documento, IReadOnlyList<string> Avisos, TipoEcf TipoQueSeEmitira, bool EsPropia);
 
 public record PagoDto(DateTime Fecha, decimal Monto, MetodoPago MetodoPago, string? Referencia, string? Usuario, int Id = 0, string? NumeroRecibo = null);
 

@@ -1,5 +1,37 @@
 # Project Handoff — NovaTech (ISO720 Integrador)
 
+## Estado actual — 2026-12-03 (autorización de ventas y existencias ocultas en el punto de venta)
+
+### Estado actual del proyecto
+
+- **Pedido urgente del cliente:** el punto de venta no muestra cuánta mercancía hay, y ninguna venta descarga inventario sin autorización. Se investigaron opciones (POS con aprobación de gerente, cola de aprobación tipo ERP, umbrales) y el usuario eligió la **opción A: toda venta queda pendiente y otra persona con `Ventas.Autorizar` la autoriza o la rechaza**, en la Web y en la SPA, sin excepción para Supervisor ni Administrador.
+- Dominio: permiso `Ventas.Autorizar` (Supervisor y Administrador); estado `Rechazada`; `Venta.RevisadaPorId`, `FechaRevision`, `MotivoRechazo` (migración `V33_AutorizacionVentas`, `docs/script.sql` regenerado). El Vendedor pierde `Facturacion.Emitir`, `Inventario.Ver` y `Reporte.Inventario`.
+- Reglas en servicios (`PoliticaAutorizacion`, `EmisionService`, `VentaService`): autorizar = emitir; regla de los cuatro ojos; rechazo con motivo 5–500 y UPDATE condicional; solo quien vendió edita o borra su venta pendiente; el aviso de existencia insuficiente no revela la cantidad a quien no tiene `Inventario.Ver`.
+- API: `POST /api/ventas` → 202 pendiente; `GET /api/ventas`, `GET /api/ventas/{id}`, `POST /api/ventas/{id}/autorizar`, `POST /api/ventas/{id}/rechazar`; `ProductoApi.disponible` y `stock`/`stockMinimo` omitidos sin `Inventario.Ver`. `docs/api/openapi.json` regenerado.
+- Web: vista previa con «Autorizar y emitir factura» y «Rechazar» (motivo) para quien revisa; el vendedor ve «Espera la autorización de un supervisor». Catálogo, detalle de producto, formulario de venta e inicio sin cantidades para el Vendedor.
+- SPA: catálogo y detalle solo con Disponible/Agotado; «Nueva venta» → «Enviar a autorización» → detalle de la venta; páginas nuevas `Ventas.tsx` («Mis ventas» / «Por autorizar») y `VentaDetalle.tsx` (autorizar → factura; rechazar con motivo).
+- Verificación: .NET **874/882 en net8.0 y en net10.0** (8 omitidas por RabbitMQ); SPA typecheck y build OK, **Vitest 97/97**, **Playwright 2/2**; **Newman 47 solicitudes, 67 aserciones, 0 fallidas** contra la Web real en LocalDB (`docs/evidencias/130_newman_autorizacion_ventas.txt`). Pruebas nuevas TC241–TC253 en `docs/11`; diseño en `docs/10` (sección «Autorización de ventas y existencias ocultas»).
+
+### En qué falló
+
+- Varias pruebas antiguas asumían que el mismo usuario crea y emite la venta, o que el Vendedor ve inventario. Se adaptaron: `EscenarioFacturacion` tiene un `Autorizador` distinto del `Actor`, y los helpers HTTP autorizan con otro usuario.
+- El evento `VentaRealizada` tomaba el usuario actual (ahora el autorizador). Se fijó al vendedor (`venta.UsuarioId`).
+- Se detectó un hueco de los cuatro ojos: un Supervisor podía editar la prefactura de otro y luego autorizarla. Se cerró con `PrefacturasPropias()` (TC245).
+- Newman: el límite de 5 logins por minuto por IP no admitía el token del supervisor además de los otros cinco; se quitó el login de almacén (su 403 lo cubre «Vendedor no autoriza (403)»). Corridas seguidas dan 429 en cascada: hay que esperar un minuto entre corridas.
+- Prettier sin configuración volvió a reformatear toda la SPA; se restauró desde HEAD y se reaplicaron solo los cambios.
+
+### En qué podemos mejorar
+
+- El cuadre de caja atribuye las ventas de contado a quien emite (ahora quien autoriza), no a quien vendió. Confirmar con el cliente cuál es la caja correcta.
+- Los PR abiertos #6 (filtros «Bajo mínimo»/«Agotados» en la SPA) y #8 chocan con ocultar existencias: hay que cerrarlos o adaptarlos.
+- Sin notificación al supervisor cuando entra una venta pendiente (la cola se consulta a demanda); se podría publicar un evento `VentaPendiente` por el outbox.
+- El repositorio no pasa `dotnet format --verify-no-changes` (saltos de línea y estilo previos); conviene normalizarlo en un commit aparte, igual que fijar la configuración de Prettier de la SPA.
+
+### Qué hicimos para resolverlo
+
+- TDD: pruebas nuevas de servicio, API, Web y SPA antes de cada pieza; luego se adaptaron las pruebas antiguas al flujo de dos personas.
+- `docs/script.sql`, OpenAPI, colección y environment de Postman, `README` de la SPA, `docs/10`, `docs/11` e `INSTRUCCIONES_APERTURA.md` actualizados.
+
 ## Estado actual — 2026-12-01 (login único Web → SPA, Newman y .NET 10)
 
 ### Estado actual del proyecto

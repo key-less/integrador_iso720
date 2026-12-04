@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using NovaTech.Domain.Enums;
 
 namespace NovaTech.Web.Api.Contratos;
@@ -44,12 +45,19 @@ public sealed record ProductoApi
     /// <example>8500.00</example>
     public decimal Precio { get; init; }
 
-    /// <summary>Existencia disponible.</summary>
-    /// <example>14</example>
-    public int Stock { get; init; }
+    /// <summary>Hay al menos una unidad en existencia.</summary>
+    /// <example>true</example>
+    public bool Disponible { get; init; }
 
+    /// <summary>Existencia disponible. Solo para quien tiene <c>Inventario.Ver</c>; el punto de venta no la recibe.</summary>
+    /// <example>14</example>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Stock { get; init; }
+
+    /// <summary>Solo para quien tiene <c>Inventario.Ver</c>.</summary>
     /// <example>5</example>
-    public int StockMinimo { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? StockMinimo { get; init; }
 
     /// <summary>Falso si el producto fue descontinuado (solo aparece al consultarlo por id).</summary>
     /// <example>true</example>

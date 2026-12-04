@@ -7,6 +7,7 @@ using NovaTech.Application.DTOs;
 using NovaTech.Application.Interfaces;
 using NovaTech.Domain.Constants;
 using NovaTech.Web.Api.Contratos;
+using NovaTech.Web.Security;
 
 namespace NovaTech.Web.Api.Controllers;
 
@@ -19,6 +20,8 @@ public sealed class ProductosApiController : ApiControllerBase
     private readonly IConsultaApiService _consultas;
     private readonly IProductoService _productos;
     private readonly ILogger<ProductosApiController> _logger;
+
+    private bool VeExistencias => User.TienePermiso(Permisos.InventarioVer);
 
     public ProductosApiController(IConsultaApiService consultas, IProductoService productos, ILogger<ProductosApiController> logger)
     {
@@ -53,7 +56,7 @@ public sealed class ProductosApiController : ApiControllerBase
             Pagina = pagina,
             TamanoPagina = tamanoPagina
         });
-        return MapeosApi.APagina(resultado, MapeosApi.AProducto);
+        return MapeosApi.APagina(resultado, p => MapeosApi.AProducto(p, VeExistencias));
     }
 
     /// <summary>Obtiene un producto por su identificador (incluye los descontinuados).</summary>
@@ -65,7 +68,7 @@ public sealed class ProductosApiController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, ProblemasApi.TipoContenido)]
     public async Task<ActionResult<ProductoApi>> Obtener(int id) =>
         await _consultas.ObtenerProductoAsync(id) is { } producto
-            ? MapeosApi.AProducto(producto)
+            ? MapeosApi.AProducto(producto, VeExistencias)
             : NoEncontrado($"No existe el producto {id}.");
 
     /// <summary>Registra un producto nuevo en el catálogo.</summary>
@@ -118,7 +121,7 @@ public sealed class ProductosApiController : ApiControllerBase
         }
 
         var producto = await _consultas.ObtenerProductoAsync(id);
-        return Created($"{ProblemasApi.PrefijoRuta}/productos/{id}", MapeosApi.AProducto(producto!));
+        return Created($"{ProblemasApi.PrefijoRuta}/productos/{id}", MapeosApi.AProducto(producto!, VeExistencias));
     }
 
     public const string MensajeAltaSimultanea =

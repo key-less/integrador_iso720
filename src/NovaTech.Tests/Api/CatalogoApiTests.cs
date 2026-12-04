@@ -36,9 +36,29 @@ public class CatalogoApiTests : IClassFixture<NovaTechWebFactory>
         producto["sku"]!.GetValue<string>().Should().Be("API-cat1");
         producto["categoria"]!.GetValue<string>().Should().Be("Cat API cat1");
         producto["precio"]!.GetValue<decimal>().Should().Be(datos.Precio);
-        producto["stock"]!.GetValue<int>().Should().Be(7);
-        producto["stockMinimo"]!.GetValue<int>().Should().Be(2);
+        producto["disponible"]!.GetValue<bool>().Should().BeTrue();
+        producto.AsObject().Should().NotContainKey("stock", "el punto de venta no conoce la cantidad en existencia")
+            .And.NotContainKey("stockMinimo");
         producto["activo"]!.GetValue<bool>().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task TC251_Productos_QuienVeInventarioRecibeLaCantidad_ElVendedorSoloSiHayExistencia()
+    {
+        var datos = await _factory.SembrarAsync("cat251", stock: 7);
+        var supervisor = await _factory.ClienteApiAsync(NovaTechWebFactory.SupervisorEmail);
+        var vendedor = await _factory.ClienteApiAsync(NovaTechWebFactory.VendedorEmail);
+
+        var conCantidad = await (await supervisor.GetAsync($"/api/productos/{datos.ProductoId}")).JsonAsync();
+        var sinCantidad = await (await vendedor.GetAsync($"/api/productos/{datos.ProductoId}")).JsonAsync();
+        var agotado = await (await vendedor.GetAsync($"/api/productos/{datos.ProductoSinStockId}")).JsonAsync();
+
+        conCantidad["stock"]!.GetValue<int>().Should().Be(7);
+        conCantidad["stockMinimo"]!.GetValue<int>().Should().Be(2);
+        conCantidad["disponible"]!.GetValue<bool>().Should().BeTrue();
+        sinCantidad.AsObject().Should().NotContainKey("stock").And.NotContainKey("stockMinimo");
+        sinCantidad["disponible"]!.GetValue<bool>().Should().BeTrue();
+        agotado["disponible"]!.GetValue<bool>().Should().BeFalse();
     }
 
     [Fact]
@@ -107,7 +127,7 @@ public class CatalogoApiTests : IClassFixture<NovaTechWebFactory>
     {
         var datos = await _factory.SembrarAsync("cli2", limiteCredito: 10_000m, precio: 1_000m);
         var cliente = await _factory.ClienteApiAsync(NovaTechWebFactory.SupervisorEmail);
-        await cliente.VenderAsync(datos, cantidad: 2, metodoPago: "Credito");
+        await cliente.VenderAsync(_factory, datos, cantidad: 2, metodoPago: "Credito", autorizaEmail: NovaTechWebFactory.AdminEmail);
 
         var json = await (await cliente.GetAsync($"/api/clientes/{datos.ClienteId}")).JsonAsync();
 
@@ -121,7 +141,7 @@ public class CatalogoApiTests : IClassFixture<NovaTechWebFactory>
     {
         var datos = await _factory.SembrarAsync("cli3", limiteCredito: 10_000m);
         var cliente = await _factory.ClienteApiAsync(NovaTechWebFactory.SupervisorEmail);
-        var facturaId = await cliente.VenderAsync(datos, metodoPago: "Credito");
+        var facturaId = await cliente.VenderAsync(_factory, datos, metodoPago: "Credito", autorizaEmail: NovaTechWebFactory.AdminEmail);
         await _factory.EnContextoAsync(async ctx =>
         {
             var cuenta = ctx.CuentasPorCobrar.Single(c => c.FacturaId == facturaId);

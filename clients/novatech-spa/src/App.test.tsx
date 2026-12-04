@@ -7,8 +7,10 @@ import {
   CLIENTE,
   CODIGO,
   FACTURA,
+  PERMISOS_SUPERVISOR,
   PRODUCTO,
   SISTEMA,
+  VENTA,
   crearApiFalsa,
   esperarRedireccion,
   iniciarSesion,
@@ -32,8 +34,19 @@ function manejadoresBase(permisos?: string[]) {
     'GET /api/productos/:id': () => json(PRODUCTO),
     'GET /api/clientes': () => json(paginado([CLIENTE])),
     'GET /api/facturas/42': () => json(FACTURA),
+    'GET /api/ventas/10': () => json(VENTA),
   };
 }
+
+/** Respuesta de `POST /api/ventas`: la venta queda pendiente de autorización. */
+const pendiente = (esReintento: boolean, mensaje = '') => ({
+  ventaId: 10,
+  numeroVenta: 'VEN-000010',
+  estado: 'Pendiente',
+  total: 1180,
+  esReintento,
+  mensaje,
+});
 
 const ventasEnviadas = (solicitudes: SolicitudRegistrada[]) =>
   solicitudes.filter((s) => s.metodo === 'POST' && s.ruta === '/api/ventas').map((s) => s.cuerpo as VentaSolicitud);
@@ -143,6 +156,21 @@ describe('catálogo', () => {
     await waitFor(() => expect(api.solicitudes.some((s) => s.url.searchParams.get('soloConStock') === 'true')).toBe(true));
   });
 
+  it('muestra solo Disponible o Agotado, nunca la cantidad en existencia, y no deja agregar lo agotado', async () => {
+    const agotado = { ...PRODUCTO, id: 2, sku: 'MON-002', nombre: 'Monitor 27', disponible: false };
+    const api = crearApiFalsa({ ...manejadoresBase(), 'GET /api/productos': () => json(paginado([PRODUCTO, agotado])) });
+    const { usuario } = renderizarApp('/catalogo', api.fetch);
+    await iniciarSesion(usuario, screen);
+
+    const fila = (await screen.findByRole('link', { name: 'Laptop Pro 14' })).closest('tr')!;
+    const filaAgotada = screen.getByRole('link', { name: 'Monitor 27' }).closest('tr')!;
+    expect(within(fila).getByText('Disponible')).toBeInTheDocument();
+    expect(within(filaAgotada).getByText('Agotado')).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Existencia' })).not.toBeInTheDocument();
+    expect(within(filaAgotada).getByRole('button', { name: 'Agregar Monitor 27 al carrito' })).toBeDisabled();
+    expect(within(fila).getByRole('button', { name: 'Agregar Laptop Pro 14 al carrito' })).toBeEnabled();
+  });
+
   it('muestra el estado vacío', async () => {
     const api = crearApiFalsa({ ...manejadoresBase(), 'GET /api/productos': () => json(paginado([])) });
     const { usuario } = renderizarApp('/catalogo', api.fetch);
@@ -190,34 +218,21 @@ describe('nueva venta', () => {
       'POST /api/ventas': () => {
         intentos += 1;
         if (intentos === 1) throw new TypeError('Failed to fetch');
-        return json(
-          {
-            ventaId: 10,
-            numeroVenta: 'VEN-000010',
-            facturaId: 42,
-            numeroFactura: 'FAC-000042',
-            encf: 'E310000000042',
-            total: 1180,
-            estadoDgii: 'Aceptado',
-            esReintento: true,
-            mensaje: 'La venta ya estaba registrada.',
-          },
-          200,
-        );
+        return json(pendiente(true, 'La venta ya estaba registrada.'), 200);
       },
     });
     const usuario = await armarVenta(api);
 
-    await usuario.click(screen.getByRole('button', { name: 'Emitir factura' }));
+    await usuario.click(screen.getByRole('button', { name: 'Enviar a autorización' }));
 
     expect(await screen.findByText('No sabemos si la venta se registró.')).toBeInTheDocument();
     // El carrito queda bloqueado para que el reintento sea exactamente la misma operación.
     expect(screen.getByLabelText('Cantidad de Laptop Pro 14')).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Emitir factura' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Enviar a autorización' })).toBeDisabled();
 
     await usuario.click(screen.getByRole('button', { name: 'Reintentar envío' }));
 
-    expect(await screen.findByRole('heading', { name: 'Factura FAC-000042' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Venta VEN-000010' })).toBeInTheDocument();
     expect(screen.getByText('La venta ya estaba registrada.', { selector: '.aviso__titulo' })).toBeInTheDocument();
 
     const [primera, segunda] = ventasEnviadas(api.solicitudes);
@@ -238,24 +253,11 @@ describe('nueva venta', () => {
       'POST /api/ventas': () => {
         intentos += 1;
         if (intentos === 1) throw new TypeError('Failed to fetch');
-        return json(
-          {
-            ventaId: 10,
-            numeroVenta: 'VEN-000010',
-            facturaId: 42,
-            numeroFactura: 'FAC-000042',
-            encf: 'E310000000042',
-            total: 1180,
-            estadoDgii: 'Aceptado',
-            esReintento: true,
-            mensaje: 'La venta ya estaba registrada.',
-          },
-          200,
-        );
+        return json(pendiente(true, 'La venta ya estaba registrada.'), 200);
       },
     });
     const usuario = await armarVenta(api);
-    await usuario.click(screen.getByRole('button', { name: 'Emitir factura' }));
+    await usuario.click(screen.getByRole('button', { name: 'Enviar a autorización' }));
     expect(await screen.findByText('No sabemos si la venta se registró.')).toBeInTheDocument();
 
     // Se va al catálogo y se vuelve: el intento incierto no puede olvidarse.
@@ -264,9 +266,9 @@ describe('nueva venta', () => {
     await usuario.click(screen.getByRole('link', { name: /Nueva venta/ }));
 
     expect(await screen.findByText('No sabemos si la venta se registró.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Emitir factura' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Enviar a autorización' })).toBeDisabled();
     await usuario.click(screen.getByRole('button', { name: 'Reintentar envío' }));
-    expect(await screen.findByRole('heading', { name: 'Factura FAC-000042' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Venta VEN-000010' })).toBeInTheDocument();
 
     const [primera, segunda] = ventasEnviadas(api.solicitudes);
     expect(segunda!.claveOperacion).toBe(primera!.claveOperacion);
@@ -288,7 +290,7 @@ describe('nueva venta', () => {
     });
     const usuario = await armarVenta(api);
 
-    await usuario.click(screen.getByRole('button', { name: 'Emitir factura' }));
+    await usuario.click(screen.getByRole('button', { name: 'Enviar a autorización' }));
 
     const alerta = await screen.findByRole('alert');
     expect(alerta).toHaveTextContent('No hay existencia suficiente de uno de los productos.');
@@ -296,34 +298,19 @@ describe('nueva venta', () => {
     expect(alerta).toHaveTextContent('Referencia para soporte');
     // Un rechazo es definitivo: el carrito se puede editar de nuevo.
     expect(screen.getByLabelText('Cantidad de Laptop Pro 14')).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Emitir factura' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Enviar a autorización' })).toBeEnabled();
 
-    await usuario.click(screen.getByRole('button', { name: 'Emitir factura' }));
+    await usuario.click(screen.getByRole('button', { name: 'Enviar a autorización' }));
     expect(await screen.findByText(/Otro usuario modificó los mismos datos/)).toBeInTheDocument();
     const [primera, segunda] = ventasEnviadas(api.solicitudes);
     expect(segunda!.claveOperacion).toMatch(UUID);
     expect(segunda!.claveOperacion).not.toBe(primera!.claveOperacion);
   });
 
-  it('a crédito envía los días de crédito y una venta nueva (201) usa una clave distinta a la siguiente', async () => {
+  it('a crédito envía los días de crédito y la venta queda pendiente, sin factura, hasta que la autoricen', async () => {
     const api = crearApiFalsa({
       ...manejadoresBase(),
-      'POST /api/ventas': () =>
-        json(
-          {
-            ventaId: 11,
-            numeroVenta: 'VEN-000011',
-            facturaId: 42,
-            numeroFactura: 'FAC-000042',
-            encf: 'E310000000042',
-            total: 1180,
-            estadoDgii: 'Aceptado',
-            esReintento: false,
-            mensaje: '',
-          },
-          201,
-          { Location: '/api/facturas/42' },
-        ),
+      'POST /api/ventas': () => json(pendiente(false), 202, { Location: '/api/ventas/10' }),
     });
     const usuario = await armarVenta(api);
 
@@ -331,15 +318,117 @@ describe('nueva venta', () => {
     const dias = screen.getByLabelText('Días de crédito');
     await usuario.clear(dias);
     await usuario.type(dias, '45');
-    await usuario.click(screen.getByRole('button', { name: 'Emitir factura' }));
+    await usuario.click(screen.getByRole('button', { name: 'Enviar a autorización' }));
 
-    expect(await screen.findByText('Venta registrada y factura emitida.')).toBeInTheDocument();
+    expect(await screen.findByText('Venta enviada a autorización.')).toBeInTheDocument();
+    expect(screen.getByText('Espera la autorización de un supervisor. Nadie autoriza su propia venta.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Autorizar y emitir factura' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rechazar venta' })).not.toBeInTheDocument();
     const [venta] = ventasEnviadas(api.solicitudes);
     expect(venta).toMatchObject({ metodoPago: 'Credito', diasCredito: 45 });
+    expect(api.solicitudes.some((s) => s.ruta.startsWith('/api/facturas'))).toBe(false);
+  });
+});
 
-    // La factura queda en "Emitidas en esta sesión".
+describe('autorización de ventas', () => {
+  const porAutorizar = { ...VENTA, puedeAutorizar: true, puedeRechazar: true };
+
+  it('el supervisor abre su cola de pendientes, autoriza la venta y llega a la factura emitida', async () => {
+    const api = crearApiFalsa({
+      ...manejadoresBase(PERMISOS_SUPERVISOR),
+      'GET /api/ventas': () => json(paginado([{ ...VENTA, cliente: 'Comercial Caribe SRL', numeroFactura: null }])),
+      'GET /api/ventas/10': () => json(porAutorizar),
+      'POST /api/ventas/10/autorizar': () =>
+        json({
+          ventaId: 10,
+          numeroVenta: 'VEN-000010',
+          facturaId: 42,
+          numeroFactura: 'FAC-000042',
+          encf: 'E310000000042',
+          total: 1180,
+          estadoDgii: 'Aceptado',
+          esReintento: false,
+          mensaje: '',
+        }),
+    });
+    const { usuario } = renderizarApp('/ventas', api.fetch);
+    await iniciarSesion(usuario, screen);
+
+    expect(await screen.findByRole('heading', { name: 'Ventas por autorizar' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.solicitudes.some((s) => s.ruta === '/api/ventas' && s.url.searchParams.get('estado') === 'Pendiente')).toBe(true),
+    );
+    await usuario.click(await screen.findByRole('link', { name: 'VEN-000010' }));
+    expect(await screen.findByTestId('total-venta')).toHaveTextContent('RD$1,180.00');
+
+    await usuario.click(screen.getByRole('button', { name: 'Autorizar y emitir factura' }));
+
+    expect(await screen.findByText('Venta autorizada y factura emitida.')).toBeInTheDocument();
+    expect(api.solicitudes.find((s) => s.ruta === '/api/ventas/10/autorizar')!.cuerpo).toEqual({ totalConfirmado: 1180 });
     await usuario.click(within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', { name: 'Facturas' }));
     expect(await screen.findByRole('link', { name: 'FAC-000042' })).toBeInTheDocument();
+  });
+
+  it('rechazar exige un motivo, lo envía y la venta queda rechazada con ese motivo', async () => {
+    let rechazada = false;
+    const revisada = {
+      ...VENTA,
+      estado: 'Rechazada',
+      motivoRechazo: 'Cliente sin documentos',
+      revisadaPor: 'Sara Supervisora',
+      fechaRevision: '2026-12-03T15:00:00Z',
+    };
+    const api = crearApiFalsa({
+      ...manejadoresBase(PERMISOS_SUPERVISOR),
+      'GET /api/ventas/10': () => json(rechazada ? revisada : porAutorizar),
+      'POST /api/ventas/10/rechazar': () => {
+        rechazada = true;
+        return json(revisada);
+      },
+    });
+    const { usuario } = renderizarApp('/ventas/10', api.fetch);
+    await iniciarSesion(usuario, screen);
+
+    const boton = await screen.findByRole('button', { name: 'Rechazar venta' });
+    await usuario.type(screen.getByLabelText('Motivo del rechazo'), 'No');
+    expect(boton).toBeDisabled();
+    await usuario.clear(screen.getByLabelText('Motivo del rechazo'));
+    await usuario.type(screen.getByLabelText('Motivo del rechazo'), '  Cliente sin documentos  ');
+    await usuario.click(boton);
+
+    expect(await screen.findByText('Venta rechazada.')).toBeInTheDocument();
+    expect(screen.getByText('Cliente sin documentos')).toBeInTheDocument();
+    expect(api.solicitudes.find((s) => s.ruta === '/api/ventas/10/rechazar')!.cuerpo).toEqual({ motivo: 'Cliente sin documentos' });
+    expect(screen.queryByRole('button', { name: 'Autorizar y emitir factura' })).not.toBeInTheDocument();
+  });
+
+  it('si el servidor niega la autorización (403, regla de los cuatro ojos), lo explica y no factura', async () => {
+    const api = crearApiFalsa({
+      ...manejadoresBase(PERMISOS_SUPERVISOR),
+      'GET /api/ventas/10': () => json(porAutorizar),
+      'POST /api/ventas/10/autorizar': () =>
+        problema(403, { title: 'Prohibido', codigo: 'AutorizacionNoPermitida', detail: 'No puede autorizar su propia venta.' }),
+    });
+    const { usuario } = renderizarApp('/ventas/10', api.fetch);
+    await iniciarSesion(usuario, screen);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Autorizar y emitir factura' }));
+
+    const alerta = await screen.findByRole('alert');
+    expect(alerta).toHaveTextContent('Debe autorizarla otra persona con permiso.');
+    expect(alerta).toHaveTextContent('No puede autorizar su propia venta.');
+    expect(screen.getByRole('heading', { name: 'Venta VEN-000010' })).toBeInTheDocument();
+  });
+
+  it('el vendedor ve "Mis ventas" y no tiene acceso a autorizar', async () => {
+    const api = crearApiFalsa({ ...manejadoresBase(), 'GET /api/ventas': () => json(paginado([])) });
+    const { usuario } = renderizarApp('/ventas', api.fetch);
+    await iniciarSesion(usuario, screen);
+
+    expect(await screen.findByRole('heading', { name: 'Mis ventas' })).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', { name: 'Mis ventas' })).toBeInTheDocument();
+    await waitFor(() => expect(api.solicitudes.some((s) => s.ruta === '/api/ventas')).toBe(true));
+    expect(api.solicitudes.find((s) => s.ruta === '/api/ventas')!.url.searchParams.has('estado')).toBe(false);
   });
 });
 

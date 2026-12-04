@@ -3,12 +3,16 @@ import type {
   CategoriaApi,
   ClienteApi,
   ClienteSolicitud,
+  EstadoVenta,
   FacturaApi,
   Paginado,
   ProductoApi,
   ProductoSolicitud,
+  SolicitudVentaRespuesta,
   TokenRespuesta,
+  VentaApi,
   VentaRespuesta,
+  VentaResumenApi,
   VentaSolicitud,
 } from './tipos';
 
@@ -73,10 +77,45 @@ export async function crearProducto(http: ClienteHttp, solicitud: ProductoSolici
   return (await http.post<ProductoApi>('/api/productos', solicitud)).datos;
 }
 
-/** 201 = venta nueva; 200 = reintento con la misma claveOperacion (devuelve la venta original). */
-export async function crearVenta(http: ClienteHttp, solicitud: VentaSolicitud) {
-  const r = await http.post<VentaRespuesta>('/api/ventas', solicitud);
-  return { ...r.datos, esReintento: r.datos.esReintento || r.status === 200, ubicacion: r.encabezados.get('Location') };
+/**
+ * 202 = venta nueva, pendiente de autorización; 200 = reintento con la misma claveOperacion (devuelve la venta
+ * original, en el estado en que esté). Nada se factura ni se descuenta del inventario hasta que se autorice.
+ */
+export async function solicitarVenta(http: ClienteHttp, solicitud: VentaSolicitud) {
+  const r = await http.post<SolicitudVentaRespuesta>('/api/ventas', solicitud);
+  return { ...r.datos, esReintento: r.datos.esReintento || r.status === 200 };
+}
+
+export interface FiltroVentas {
+  estado?: EstadoVenta;
+  pagina?: number;
+  tamanoPagina?: number;
+}
+
+/** Ventas visibles para el usuario: las propias o, con permiso, todas. */
+export function listarVentas(http: ClienteHttp, filtro: FiltroVentas, signal?: AbortSignal) {
+  return http.get<Paginado<VentaResumenApi>>(
+    '/api/ventas',
+    { estado: filtro.estado, pagina: filtro.pagina, tamanoPagina: filtro.tamanoPagina },
+    signal,
+  );
+}
+
+export function obtenerVenta(http: ClienteHttp, id: number, signal?: AbortSignal) {
+  return http.get<VentaApi>(`/api/ventas/${id}`, undefined, signal);
+}
+
+/**
+ * Autoriza la venta pendiente de otra persona: la factura, descuenta el inventario y emite el e-CF.
+ * `totalConfirmado` es el total que vio quien autoriza; si el precio cambió, el servidor responde 409.
+ */
+export async function autorizarVenta(http: ClienteHttp, id: number, totalConfirmado: number) {
+  return (await http.post<VentaRespuesta>(`/api/ventas/${id}/autorizar`, { totalConfirmado })).datos;
+}
+
+/** Rechaza una venta pendiente con un motivo; el rechazo es definitivo. */
+export async function rechazarVenta(http: ClienteHttp, id: number, motivo: string) {
+  return (await http.post<VentaApi>(`/api/ventas/${id}/rechazar`, { motivo })).datos;
 }
 
 export function obtenerFactura(http: ClienteHttp, id: number, signal?: AbortSignal) {
