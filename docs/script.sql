@@ -1611,3 +1611,72 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204034952_V34_CierresCaja'
+)
+BEGIN
+    CREATE TABLE [CierresCaja] (
+        [Id] int NOT NULL IDENTITY,
+        [Fecha] date NOT NULL,
+        [CajeroId] int NOT NULL,
+        [SistemaEfectivo] decimal(18,2) NOT NULL,
+        [SistemaTarjeta] decimal(18,2) NOT NULL,
+        [SistemaTransferencia] decimal(18,2) NOT NULL,
+        [SistemaDevoluciones] decimal(18,2) NOT NULL,
+        [EfectivoDeclarado] decimal(18,2) NOT NULL,
+        [TarjetaDeclarado] decimal(18,2) NOT NULL,
+        [TransferenciaDeclarado] decimal(18,2) NOT NULL,
+        [Observacion] nvarchar(500) NULL,
+        [Estado] nvarchar(20) NOT NULL,
+        [FechaEnvio] datetime2 NOT NULL,
+        [RevisadoPorId] int NULL,
+        [FechaRevision] datetime2 NULL,
+        [MotivoRechazo] nvarchar(500) NULL,
+        [IsActive] bit NOT NULL DEFAULT CAST(1 AS bit),
+        [CreatedAt] datetime2 NOT NULL DEFAULT (GETUTCDATE()),
+        [CreatedBy] nvarchar(256) NULL,
+        [ModifiedAt] datetime2 NULL,
+        [ModifiedBy] nvarchar(256) NULL,
+        CONSTRAINT [PK_CierresCaja] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_CierresCaja_Declarado] CHECK ([EfectivoDeclarado] >= 0 AND [TarjetaDeclarado] >= 0 AND [TransferenciaDeclarado] >= 0),
+        CONSTRAINT [FK_CierresCaja_Usuarios_CajeroId] FOREIGN KEY ([CajeroId]) REFERENCES [Usuarios] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_CierresCaja_Usuarios_RevisadoPorId] FOREIGN KEY ([RevisadoPorId]) REFERENCES [Usuarios] ([Id]) ON DELETE NO ACTION
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204034952_V34_CierresCaja'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_CierresCaja_CajeroId_Fecha] ON [CierresCaja] ([CajeroId], [Fecha]) WHERE [Estado] <> ''Rechazado''');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204034952_V34_CierresCaja'
+)
+BEGIN
+    CREATE INDEX [IX_CierresCaja_RevisadoPorId] ON [CierresCaja] ([RevisadoPorId]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204034952_V34_CierresCaja'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261204034952_V34_CierresCaja', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

@@ -250,6 +250,61 @@ public record CuadreCajaDto
 
 public record OpcionCajero(int Id, string Nombre);
 
+/// <summary>Lo que el cajero contó al cerrar el día y envía para aprobación.</summary>
+public class CierreCajaViewModel
+{
+    [Required(ErrorMessage = "Indique el día que cuadra.")]
+    [Display(Name = "Día")]
+    public DateOnly Fecha { get; set; }
+
+    [Range(typeof(decimal), "0", "999999999", ErrorMessage = "El efectivo contado no puede ser negativo.")]
+    [Display(Name = "Efectivo contado")]
+    public decimal EfectivoDeclarado { get; set; }
+
+    [Range(typeof(decimal), "0", "999999999", ErrorMessage = "El total de vouchers no puede ser negativo.")]
+    [Display(Name = "Vouchers de tarjeta")]
+    public decimal TarjetaDeclarado { get; set; }
+
+    [Range(typeof(decimal), "0", "999999999", ErrorMessage = "El total de transferencias no puede ser negativo.")]
+    [Display(Name = "Transferencias")]
+    public decimal TransferenciaDeclarado { get; set; }
+
+    [StringLength(500, ErrorMessage = "La observación no puede exceder los 500 caracteres.")]
+    [Display(Name = "Observación")]
+    public string? Observacion { get; set; }
+}
+
+public record ResultadoCierreCaja(bool Exito, string Mensaje, int? CierreId = null);
+
+public record CierreCajaDto
+{
+    public required int Id { get; init; }
+    public required DateOnly Fecha { get; init; }
+    public required int CajeroId { get; init; }
+    public required string Cajero { get; init; }
+    public required EstadoCierreCaja Estado { get; init; }
+    public required decimal SistemaEfectivo { get; init; }
+    public required decimal SistemaTarjeta { get; init; }
+    public required decimal SistemaTransferencia { get; init; }
+    public required decimal SistemaDevoluciones { get; init; }
+    public required decimal EfectivoDeclarado { get; init; }
+    public required decimal TarjetaDeclarado { get; init; }
+    public required decimal TransferenciaDeclarado { get; init; }
+    public string? Observacion { get; init; }
+    public required DateTime FechaEnvio { get; init; }
+    public int? RevisadoPorId { get; init; }
+    public string? RevisadoPor { get; init; }
+    public DateTime? FechaRevision { get; init; }
+    public string? MotivoRechazo { get; init; }
+    public bool PuedeAprobar { get; init; }
+
+    /// <summary>Lo que debía quedar en caja según el sistema: lo cobrado menos lo devuelto al cliente.</summary>
+    public decimal NetoSistema => SistemaEfectivo + SistemaTarjeta + SistemaTransferencia - SistemaDevoluciones;
+    public decimal TotalDeclarado => EfectivoDeclarado + TarjetaDeclarado + TransferenciaDeclarado;
+    /// <summary>Negativa si falta dinero; positiva si sobra.</summary>
+    public decimal Diferencia => TotalDeclarado - NetoSistema;
+}
+
 // ------------------------------------------------------------------------------------------------------------
 // Indicadores de facturación
 // ------------------------------------------------------------------------------------------------------------

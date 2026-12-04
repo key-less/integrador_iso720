@@ -101,7 +101,9 @@ public class CifrasFacturacionTests
         facturacion.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true)
             .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().Select(a => a.Policy).Should().Contain(Permisos.FacturacionVer);
         Politica(facturacion, "EstadoCuenta").Should().Be(Permisos.ClientesVer);
-        Politica(facturacion, "CuadreCaja").Should().Be(Permisos.FacturacionCobrar);
+        Politica(facturacion, "CuadreCaja").Should().Be(Permisos.CajaCuadrar);
+        Politica(facturacion, "AprobarCuadre").Should().Be(Permisos.CajaAprobarCuadre);
+        Politica(facturacion, "RechazarCuadre").Should().Be(Permisos.CajaAprobarCuadre);
         Politica(reportes, "Antiguedad").Should().Be(Permisos.ReporteCuentasPorCobrar);
         Politica(reportes, "Formato607").Should().Be(Permisos.ReporteFiscal);
     }
@@ -419,7 +421,7 @@ public class CifrasFacturacionTests
         var credito = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 5));      // 590.00
         await CobrarAsync(e, credito, 200m, MetodoPago.Efectivo, otro);
         await CobrarAsync(e, credito, 100m, MetodoPago.Transferencia, otro);
-        await CobrarAsync(e, credito, 90m, MetodoPago.Tarjeta, e.Autorizador);             // cobra quien autorizó y emitió las ventas
+        await CobrarAsync(e, credito, 90m, MetodoPago.Tarjeta, e.Autorizador);             // cobra quien autorizó las ventas
         await NotaTotalAsync(e, contadoTransferencia);                                      // devolución de 118.00 al cliente
         await NotaDeUnaUnidadAsync(e, credito);                                             // 118.00 que se aplican a la deuda, no a caja
 
@@ -440,9 +442,10 @@ public class CifrasFacturacionTests
         cuadre.PorMetodo.Sum(t => t.Cantidad).Should().Be(cuadre.CantidadDocumentos);
 
         cuadre.PorCajero.Sum(t => t.Monto).Should().Be(cuadre.TotalCobrado);
-        cuadre.PorCajero.Should().HaveCount(2);
-        cuadre.PorCajero.Single(t => t.Concepto == $"Usuario autoriza@test.com").Monto.Should().Be(385m);
-        cuadre.PorCajero.Single(t => t.Concepto != $"Usuario autoriza@test.com").Monto.Should().Be(300m);
+        cuadre.PorCajero.Should().HaveCount(3);
+        cuadre.PorCajero.Single(t => t.Concepto == "Usuario actor@test.com").Monto.Should().Be(295m, "las ventas de contado van a la caja de quien vendió");
+        cuadre.PorCajero.Single(t => t.Concepto == "Usuario autoriza@test.com").Monto.Should().Be(90m, "quien autoriza solo cuadra lo que él mismo cobró");
+        cuadre.PorCajero.Single(t => t.Concepto != "Usuario actor@test.com" && t.Concepto != "Usuario autoriza@test.com").Monto.Should().Be(300m);
 
         cuadre.Notas.Should().HaveCount(2);
         cuadre.TotalNotas.Should().Be(236m);
@@ -476,13 +479,14 @@ public class CifrasFacturacionTests
     {
         var e = await EscenarioFacturacion.CrearAsync(RolesSistema.Vendedor, stockA: 100);
         var credito = await e.FacturarAsync(e.Empresa, MetodoPago.Credito, (e.A, 1));
-        await e.FacturarAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 2));                    // 236.00 en la caja de quien autorizó
-        await CobrarAsync(e, credito, 50m);                                                // 50.00 en la caja del vendedor
+        await e.FacturarAsync(e.Empresa, MetodoPago.Efectivo, (e.A, 2));                    // 236.00: la vendió él, aunque la autorizó otro
+        await CobrarAsync(e, credito, 50m);                                                // 50.00 que cobró él
+        await CobrarAsync(e, credito, 30m, MetodoPago.Efectivo, e.Autorizador);            // 30.00 en la caja del supervisor
         e.Context.ChangeTracker.Clear();
 
         var cuadre = await ServicioCuadre(e).ObtenerAsync(Hoy(), e.Autorizador.Id);
 
-        cuadre.TotalCobrado.Should().Be(50m, "aunque pida la caja de otro, un vendedor solo ve la suya");
+        cuadre.TotalCobrado.Should().Be(286m, "aunque pida la caja de otro, un vendedor solo ve la suya");
     }
 
     [Fact]
@@ -503,7 +507,7 @@ public class CifrasFacturacionTests
     }
 
     [Fact]
-    public async Task TC207_CuadreDeCaja_AtribuyeVentaContadoAlUsuarioQueLaEmitio()
+    public async Task TC207_CuadreDeCaja_AtribuyeVentaContadoAQuienLaVendio_NoAQuienLaAutorizo()
     {
         var e = await EscenarioFacturacion.CrearAsync(stockA: 100);
         var creador = await e.OtroUsuarioAsync(RolesSistema.Vendedor);
@@ -516,14 +520,16 @@ public class CifrasFacturacionTests
         resultado.Exito.Should().BeTrue(resultado.Mensaje);
         e.Context.ChangeTracker.Clear();
 
-        var usuarioEmisor = await e.Context.Usuarios.AsNoTracking().SingleAsync(u => u.Id == e.Actor.Id);
+        var vendedor = await e.Context.Usuarios.AsNoTracking().SingleAsync(u => u.Id == creador.Id);
         (await e.Context.Ventas.AsNoTracking().Where(v => v.Id == ventaId).Select(v => v.UsuarioId).SingleAsync())
             .Should().Be(creador.Id, "la atribución comercial sigue perteneciendo a quien creó la prefactura");
         (await e.Context.Facturas.AsNoTracking().Where(f => f.VentaId == ventaId).Select(f => f.UsuarioEmisorId).SingleAsync())
             .Should().Be(e.Actor.Id);
-        var cuadre = await ServicioCuadre(e).ObtenerAsync(Hoy(), e.Actor.Id);
+        var cuadreVendedor = await ServicioCuadre(e).ObtenerAsync(Hoy(), creador.Id);
+        var cuadreAutorizador = await ServicioCuadre(e).ObtenerAsync(Hoy(), e.Actor.Id);
 
-        cuadre.Ingresos.Should().ContainSingle().Which.Cajero.Should().Be(usuarioEmisor.NombreCompleto);
+        cuadreVendedor.Ingresos.Should().ContainSingle().Which.Cajero.Should().Be(vendedor.NombreCompleto);
+        cuadreAutorizador.Ingresos.Should().BeEmpty("quien autoriza no recibió ese dinero");
     }
 
     // ---- Estado de cuenta -----------------------------------------------------------------------------------

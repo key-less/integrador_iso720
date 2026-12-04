@@ -330,6 +330,40 @@ public class Parte2IntegracionTests : IClassFixture<NovaTechWebFactory>
         (await supervisor.GetStringAsync("/Facturacion/Nueva")).Should().Contain("data-stock=\"37\"");
     }
 
+    [Fact]
+    public async Task TC262_Web_ElVendedorEnviaSuCuadre_LoApruebaElSupervisorYNoElVendedor()
+    {
+        var vendedor = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.VendedorEmail);
+        var supervisor = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.SupervisorEmail);
+        var hoy = DateOnly.FromDateTime(NovaTech.Application.Services.HoraDominicana.Hoy()).ToString("yyyy-MM-dd");
+
+        WebUtility.HtmlDecode(await vendedor.GetStringAsync("/Facturacion/CuadreCaja")).Should().Contain("Enviar cuadre para aprobación");
+        var envio = await NovaTechWebFactory.EnviarFormularioAsync(vendedor, "/Facturacion/EnviarCuadre", new Dictionary<string, string>
+        {
+            ["Fecha"] = hoy,
+            ["EfectivoDeclarado"] = "0",
+            ["TarjetaDeclarado"] = "0",
+            ["TransferenciaDeclarado"] = "0",
+            ["Observacion"] = "Sin novedad"
+        });
+
+        envio.Headers.Location!.OriginalString.Should().Contain("/Facturacion/CuadreCaja");
+        var cierre = await _factory.EnContextoAsync(c => c.CierresCaja.AsNoTracking().SingleAsync(x => x.Cajero.Email == NovaTechWebFactory.VendedorEmail));
+        cierre.Estado.Should().Be(EstadoCierreCaja.Pendiente);
+        WebUtility.HtmlDecode(await vendedor.GetStringAsync("/Facturacion/CuadreCaja"))
+            .Should().Contain("Pendiente de aprobación").And.NotContain("Enviar cuadre para aprobación");
+        (await supervisor.GetStringAsync("/Facturacion/CierresCaja")).Should().Contain($"/Facturacion/CierreCaja/{cierre.Id}");
+
+        var delVendedor = await NovaTechWebFactory.EnviarFormularioAsync(vendedor, $"/Facturacion/AprobarCuadre/{cierre.Id}", new Dictionary<string, string>());
+        delVendedor.Headers.Location!.OriginalString.Should().Contain("AccessDenied");
+
+        var aprobacion = await NovaTechWebFactory.EnviarFormularioAsync(supervisor, $"/Facturacion/AprobarCuadre/{cierre.Id}", new Dictionary<string, string>());
+
+        aprobacion.Headers.Location!.OriginalString.Should().Contain($"/Facturacion/CierreCaja/{cierre.Id}");
+        (await _factory.EnContextoAsync(c => c.CierresCaja.Where(x => x.Id == cierre.Id).Select(x => x.Estado).SingleAsync()))
+            .Should().Be(EstadoCierreCaja.Aprobado);
+    }
+
     [Theory]
     [InlineData("/Ventas")]
     [InlineData("/Ventas/Create")]

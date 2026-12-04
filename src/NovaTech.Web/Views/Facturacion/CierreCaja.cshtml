@@ -1,0 +1,77 @@
+@model CierreCajaDto
+@using NovaTech.Application.Services
+@using NovaTech.Application.Validation
+@{
+    ViewData["Title"] = $"Cuadre de caja del {Model.Fecha:dd/MM/yyyy}";
+    string Dinero(decimal valor) => $"RD$ {valor:N2}";
+    string Hora(DateTime utc) => HoraDominicana.DesdeUtc(utc).ToString("dd/MM/yyyy HH:mm");
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h2 class="h3 mb-1 text-gray-800">@ViewData["Title"]</h2>
+        <div class="text-muted">Cajero: <strong>@Model.Cajero</strong> · enviado el @Hora(Model.FechaEnvio) · <partial name="_EstadoCierreCaja" model="Model.Estado" /></div>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="CuadreCaja" asp-route-fecha="@Model.Fecha.ToString("yyyy-MM-dd")" asp-route-usuarioId="@Model.CajeroId" class="btn btn-outline-secondary">Ver movimientos</a>
+        <a asp-action="CierresCaja" class="btn btn-outline-primary">Volver</a>
+    </div>
+</div>
+
+<div class="card shadow mb-4">
+    <table class="table mb-0 align-middle">
+        <thead><tr><th>Concepto</th><th class="text-end">Según el sistema</th><th class="text-end">Contado por el cajero</th></tr></thead>
+        <tbody>
+            <tr><td>Efectivo</td><td class="text-end">@Model.SistemaEfectivo.ToString("N2")</td><td class="text-end">@Model.EfectivoDeclarado.ToString("N2")</td></tr>
+            <tr><td>Tarjeta (vouchers)</td><td class="text-end">@Model.SistemaTarjeta.ToString("N2")</td><td class="text-end">@Model.TarjetaDeclarado.ToString("N2")</td></tr>
+            <tr><td>Transferencias</td><td class="text-end">@Model.SistemaTransferencia.ToString("N2")</td><td class="text-end">@Model.TransferenciaDeclarado.ToString("N2")</td></tr>
+            <tr><td>Devoluciones con notas de crédito</td><td class="text-end">-@Model.SistemaDevoluciones.ToString("N2")</td><td class="text-end text-muted">—</td></tr>
+        </tbody>
+        <tfoot class="table-light fw-bold">
+            <tr><td>Neto</td><td class="text-end">@Dinero(Model.NetoSistema)</td><td class="text-end">@Dinero(Model.TotalDeclarado)</td></tr>
+            <tr>
+                <td>Diferencia (contado menos sistema)</td>
+                <td></td>
+                <td class="text-end @(Model.Diferencia < 0 ? "text-danger" : Model.Diferencia > 0 ? "text-warning" : "text-success")">@Dinero(Model.Diferencia)</td>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.Observacion))
+{
+    <div class="alert alert-light border"><strong>Observación del cajero:</strong> @Model.Observacion</div>
+}
+
+@if (Model.RevisadoPor is not null)
+{
+    <div class="alert @(Model.Estado == EstadoCierreCaja.Rechazado ? "alert-danger" : "alert-success")">
+        @(Model.Estado == EstadoCierreCaja.Rechazado ? "Rechazado" : "Aprobado") por <strong>@Model.RevisadoPor</strong>
+        el @Hora(Model.FechaRevision!.Value).
+        @if (Model.MotivoRechazo is not null) { <span>Motivo: @Model.MotivoRechazo</span> }
+    </div>
+}
+
+@if (Model.PuedeAprobar)
+{
+    <div class="card shadow">
+        <div class="card-body d-flex flex-wrap align-items-end gap-3">
+            <form asp-action="AprobarCuadre" asp-route-id="@Model.Id" method="post"
+                  data-confirmar="¿Aprobar el cuadre de @Model.Cajero del @Model.Fecha.ToString("dd/MM/yyyy") con una diferencia de @Dinero(Model.Diferencia)?">
+                <button type="submit" class="btn btn-success"><i class="bi bi-check2-circle me-1"></i> Aprobar cuadre</button>
+            </form>
+            <form asp-action="RechazarCuadre" asp-route-id="@Model.Id" method="post" class="d-flex flex-wrap align-items-end gap-2 flex-grow-1">
+                <div class="flex-grow-1">
+                    <label for="motivo-rechazo" class="form-label small mb-1">Motivo del rechazo</label>
+                    <input id="motivo-rechazo" name="motivo" class="form-control" required
+                           minlength="@PoliticaAutorizacion.MotivoLongitudMinima" maxlength="@PoliticaAutorizacion.MotivoLongitudMaxima" />
+                </div>
+                <button type="submit" class="btn btn-outline-danger"><i class="bi bi-x-circle me-1"></i> Rechazar cuadre</button>
+            </form>
+        </div>
+    </div>
+}
+else if (Model.Estado == EstadoCierreCaja.Pendiente)
+{
+    <p class="text-muted">Pendiente de que lo apruebe un supervisor o administrador distinto del cajero.</p>
+}

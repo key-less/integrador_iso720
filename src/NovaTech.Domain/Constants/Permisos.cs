@@ -38,6 +38,11 @@ public static class Permisos
     /// <summary>Corregir o anular una factura emitida con una nota de crédito, y reemitir un comprobante rechazado.</summary>
     public const string FacturacionNotaCredito = "Facturacion.NotaCredito";
 
+    /// <summary>Ver el cuadre de su propia caja del día y enviarlo para aprobación.</summary>
+    public const string CajaCuadrar = "Caja.Cuadrar";
+    /// <summary>Aprobar o rechazar el cuadre de caja de otra persona. Nadie aprueba su propio cuadre.</summary>
+    public const string CajaAprobarCuadre = "Caja.AprobarCuadre";
+
     public const string ReporteVentas = "Reportes.Ventas";
     public const string ReporteInventario = "Reportes.Inventario";
     public const string ReporteProductosVendidos = "Reportes.ProductosVendidos";
@@ -57,6 +62,7 @@ public static class Permisos
         InventarioVer, InventarioGestionar,
         VentasCrear, VentasVerPropias, VentasVerTodas, VentasAutorizar,
         FacturacionVer, FacturacionCobrar, FacturacionEmitir, FacturacionNotaCredito,
+        CajaCuadrar, CajaAprobarCuadre,
         ReporteVentas, ReporteInventario, ReporteProductosVendidos, ReporteCuentasPorCobrar, ReportesExportar, ReporteFiscal,
         UsuariosGestionar, RolesVer
     ];

@@ -1,5 +1,30 @@
 # Project Handoff — NovaTech (ISO720 Integrador)
 
+## Estado actual — 2026-12-03 (cuadre de caja con aprobación e integración de los PR #6 y #8)
+
+### Estado actual del proyecto
+
+- **Cuadre de caja:** por decisión del cliente, la venta de contado se cuenta en la caja de quien la vendió, no de quien la autorizó. El cajero envía su cuadre del día (efectivo, vouchers y transferencias contados) desde **Facturación → Cuadre de caja**. Un Supervisor o un Administrador distinto lo aprueba o lo rechaza con motivo en **Cuadres por aprobar**. Permisos nuevos `Caja.Cuadrar` y `Caja.AprobarCuadre`, entidad `CierreCaja`, migración `V34_CierresCaja` y `docs/script.sql` regenerado. Diseño en `docs/10` («Cuadre de caja con aprobación»).
+- **PR integrados en esta rama:** #8 (arranque del Punto de venta en `/punto-de-venta/`) y #6 (filtros de estado y existencia del catálogo). #6 se adaptó para no revelar existencias: `existencia=BajoMinimo` exige `Inventario.Ver` (TC254) y la SPA ofrece solo Todas, Disponibles y Agotados. Los borradores #5 y #7 quedaron sobre esta rama para que no choquen.
+- Verificación: .NET **895/903 en net8.0 y en net10.0** (8 omitidas por RabbitMQ); SPA Vitest **99/99** y Playwright **2/2**; Newman **47 solicitudes, 67 aserciones, 0 fallidas** contra la Web en LocalDB, con V34 aplicada al arrancar. Pruebas nuevas TC254–TC262.
+
+### En qué falló
+
+- No se revisaron los PR abiertos antes de empezar la autorización de ventas, aunque el usuario lo pidió. #6 chocaba en `Catalogo.tsx`, `App.test.tsx`, `docs/11` y `handoff.md`, y en el fondo con el filtro «Bajo mínimo». Se resolvió integrándolos después.
+- Dos scripts de edición de documentos fallaron por escapes `\N` en rutas de Windows dentro de cadenas de Python; un commit de merge salió sin la documentación y se completó con `--amend` antes de subirlo.
+- Las pruebas HTTP comparan HTML: Razor codifica los acentos (`aprobaci&#xF3;n`), así que la aserción se hace sobre `WebUtility.HtmlDecode`.
+
+### En qué podemos mejorar
+
+- Antes de tocar archivos compartidos, listar los PR abiertos y sus archivos (`gh pr list` y `gh pr view --json files`) y decidir el orden de integración.
+- Las notas de crédito no guardan el método de devolución: el cuadre resta las devoluciones del neto, no de un método en particular.
+- El cuadre con aprobación solo existe en la Web; la SPA y la API no lo exponen.
+
+### Qué hicimos para resolverlo
+
+- TDD: TC255–TC262 antes del servicio y de las pantallas; TC168, TC170, TC207 y TC154 se actualizaron al nuevo contrato.
+- Merge de #8 y #6 con conflictos resueltos a mano, TC239 adaptada (el vendedor ya no recibe `stock`) y TC240 con el Supervisor.
+
 ## Estado actual — 2026-12-03 (autorización de ventas y existencias ocultas en el punto de venta)
 
 ### Estado actual del proyecto
@@ -22,7 +47,7 @@
 
 ### En qué podemos mejorar
 
-- El cuadre de caja atribuye las ventas de contado a quien emite (ahora quien autoriza), no a quien vendió. Confirmar con el cliente cuál es la caja correcta.
+- Cuadre de caja: resuelto en la entrada siguiente (caja del vendedor y aprobación de un Supervisor o Administrador).
 - Los PR #8 (arranque del Punto de venta) y #6 (filtros del catálogo) se integraron en esta rama. Para que #6 no revele existencias: `existencia=BajoMinimo` exige `Inventario.Ver` (TC254, 403 al Vendedor) y la SPA solo ofrece Todas/Disponibles/Agotados.
 - Sin notificación al supervisor cuando entra una venta pendiente (la cola se consulta a demanda); se podría publicar un evento `VentaPendiente` por el outbox.
 - El repositorio no pasa `dotnet format --verify-no-changes` (saltos de línea y estilo previos); conviene normalizarlo en un commit aparte, igual que fijar la configuración de Prettier de la SPA.

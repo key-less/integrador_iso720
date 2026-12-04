@@ -183,6 +183,19 @@ Pedido del cliente: el punto de venta no debe mostrar cuánta mercancía hay, y 
 
 Base de datos: migración `V33_AutorizacionVentas` (columnas nulas `RevisadaPorId` con FK restringida a `Usuarios`, `FechaRevision` y `MotivoRechazo`), incluida en `docs/script.sql`.
 
-Efecto a tener en cuenta: el cuadre de caja atribuye las ventas de contado a quien **emitió** la factura, que ahora es quien autoriza, no quien vendió. El evento `VentaRealizada` sí conserva en `usuarioId` al vendedor.
+### Cuadre de caja con aprobación
+
+Decisión del cliente (2026-12-03): la venta de contado se cuenta en la caja de **quien la vendió** y cobró al cliente, no en la de quien la autorizó. El cuadre del día lo envía ese cajero y lo aprueba un Supervisor o un Administrador distinto, con la misma regla de cuatro ojos que las ventas.
+
+| Regla | Implementación |
+|---|---|
+| Atribución | `CuadreCajaService` toma `Venta.UsuarioId` para las ventas de contado; los cobros de CxC siguen yendo a quien registró el recibo y las notas de crédito a quien las emitió. El evento `VentaRealizada` también lleva al vendedor. |
+| Permisos | `Caja.Cuadrar` (Vendedor, Supervisor, Facturación y Administrador) abre **Facturación → Cuadre de caja** y envía el cuadre propio. `Caja.AprobarCuadre` (Supervisor y Administrador) abre **Cuadres por aprobar**. Quien no ve todas las ventas solo ve su caja. |
+| Envío | El cajero declara efectivo, vouchers de tarjeta y transferencias contados, con una observación opcional. `CierreCajaService.EnviarAsync` guarda además lo que el sistema registró en ese momento (por método y devoluciones). Un cuadre vigente por cajero y día: índice único filtrado `IX_CierresCaja_CajeroId_Fecha` (`Estado <> 'Rechazado'`). No se cuadra un día futuro. |
+| Aprobación | Muestra sistema contra contado y la diferencia (negativa si falta dinero). Nadie aprueba ni rechaza su propio cuadre. Si la caja cambió después del envío, no se aprueba: se rechaza para que el cajero lo reenvíe. El UPDATE es condicional al estado `Pendiente`. |
+| Rechazo | Motivo de 5 a 500 caracteres. El cajero lo ve en su cuadre y envía uno nuevo. |
+| Auditoría | `CuadreCajaEnviado`, `CuadreCajaAprobado` y `CuadreCajaRechazado`. |
+
+Base de datos: migración `V34_CierresCaja` (tabla `CierresCaja`, con FK restringidas a `Usuarios` para el cajero y el revisor), incluida en `docs/script.sql`. Pruebas: TC255–TC262 y TC168, TC170 y TC207 actualizadas.
 
 Pruebas: TC241–TC253 en `docs/11`; Newman carpeta «3. Ventas» (`docs/evidencias/130_newman_autorizacion_ventas.txt`).
