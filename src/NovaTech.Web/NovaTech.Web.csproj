@@ -8,6 +8,38 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <PuntoVentaProyecto>$(MSBuildProjectDirectory)/../../clients/novatech-spa</PuntoVentaProyecto>
+    <!-- Los frameworks comparten node_modules. Evitar dos npm ci en el build exterior. -->
+    <BuildInParallel Condition="'$(TargetFramework)' == ''">false</BuildInParallel>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <UpToDateCheckInput Include="$(PuntoVentaProyecto)/src/**/*;$(PuntoVentaProyecto)/public/**/*;$(PuntoVentaProyecto)/index.html;$(PuntoVentaProyecto)/package*.json;$(PuntoVentaProyecto)/vite.config.ts;$(PuntoVentaProyecto)/tsconfig*.json" />
+  </ItemGroup>
+
+  <Target Name="RestaurarPuntoVenta"
+          Inputs="$(PuntoVentaProyecto)/package.json;$(PuntoVentaProyecto)/package-lock.json"
+          Outputs="$(PuntoVentaProyecto)/node_modules/.novatech-restaurado;$(PuntoVentaProyecto)/node_modules/vite/package.json">
+    <Exec Command="npm ci --include=dev" WorkingDirectory="$(PuntoVentaProyecto)" />
+    <Touch Files="$(PuntoVentaProyecto)/node_modules/.novatech-restaurado" AlwaysCreate="true" />
+  </Target>
+
+  <Target Name="CompilarPuntoVenta" BeforeTargets="AssignTargetPaths" DependsOnTargets="RestaurarPuntoVenta"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <PuntoVentaSalida>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'punto-de-venta'))</PuntoVentaSalida>
+    </PropertyGroup>
+    <Exec Command="npm run build -- --mode integrado --base /punto-de-venta/ --outDir &quot;$(PuntoVentaSalida)&quot; --emptyOutDir"
+          WorkingDirectory="$(PuntoVentaProyecto)" />
+    <ItemGroup>
+      <PuntoVentaArchivo Include="$(PuntoVentaSalida)/**/*" />
+      <Content Include="@(PuntoVentaArchivo)"
+               Link="punto-de-venta/%(PuntoVentaArchivo.RecursiveDir)%(PuntoVentaArchivo.Filename)%(PuntoVentaArchivo.Extension)"
+               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>

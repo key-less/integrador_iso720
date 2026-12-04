@@ -22,7 +22,7 @@ export function Layout() {
   const { usuario, salir, tienePermiso } = useAuth();
   const { carrito } = useCarrito();
   const articulos = carrito.lineas.reduce((n, l) => n + l.cantidad, 0);
-  const puedeVender = tienePermiso(PERMISOS.ventasCrear, PERMISOS.facturacionEmitir);
+  const puedeVender = tienePermiso(PERMISOS.ventasCrear);
 
   return (
     <div className="app">
@@ -44,6 +44,11 @@ export function Layout() {
                     {articulos}
                   </span>
                 )}
+              </NavLink>
+            )}
+            {tienePermiso(PERMISOS.ventasVerPropias) && (
+              <NavLink to="/ventas" end>
+                {tienePermiso(PERMISOS.ventasAutorizar) ? 'Por autorizar' : 'Mis ventas'}
               </NavLink>
             )}
             {tienePermiso(PERMISOS.facturacionVer) && <NavLink to="/facturas">Facturas</NavLink>}

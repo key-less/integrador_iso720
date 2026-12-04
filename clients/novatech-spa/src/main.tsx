@@ -11,7 +11,7 @@ if (!raiz) throw new Error('No se encontró el elemento #root en index.html.');
 createRoot(raiz).render(
   <StrictMode>
     <AuthProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
         <App />
       </BrowserRouter>
     </AuthProvider>

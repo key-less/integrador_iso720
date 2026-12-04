@@ -103,7 +103,7 @@
                 <option value="">Seleccione...</option>
                 @foreach (var p in formulario.Productos)
                 {
-                    <option value="@p.Id" data-precio="@p.PrecioUnitario.ToString(cultura)" data-stock="@p.Disponible">@p.CodigoSKU - @p.Nombre</option>
+                    <option value="@p.Id" data-precio="@p.PrecioUnitario.ToString(cultura)" data-stock="@p.Existencia" data-disponible="@(p.HayExistencia ? "true" : "false")">@p.CodigoSKU - @p.Nombre</option>
                 }
             </select>
         </td>

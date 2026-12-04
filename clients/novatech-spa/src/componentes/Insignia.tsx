@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { EstadoDgii, EstadoFactura } from '../api/tipos';
-import { TEXTO_ESTADO_DGII, TEXTO_ESTADO_FACTURA, texto } from '../formato';
+import type { EstadoDgii, EstadoFactura, EstadoVenta } from '../api/tipos';
+import { TEXTO_ESTADO_DGII, TEXTO_ESTADO_FACTURA, TEXTO_ESTADO_VENTA, texto } from '../formato';
 
 export type TonoInsignia = 'neutro' | 'exito' | 'advertencia' | 'peligro' | 'info';
 
@@ -29,4 +29,15 @@ const TONO_FACTURA: Record<EstadoFactura, TonoInsignia> = {
 
 export function InsigniaFactura({ estado }: { estado: EstadoFactura | string }) {
   return <Insignia tono={TONO_FACTURA[estado as EstadoFactura] ?? 'neutro'}>{texto(TEXTO_ESTADO_FACTURA, estado)}</Insignia>;
+}
+
+const TONO_VENTA: Record<EstadoVenta, TonoInsignia> = {
+  Pendiente: 'advertencia',
+  Facturada: 'exito',
+  Rechazada: 'peligro',
+  Anulada: 'neutro',
+};
+
+export function InsigniaVenta({ estado }: { estado: EstadoVenta | string }) {
+  return <Insignia tono={TONO_VENTA[estado as EstadoVenta] ?? 'neutro'}>{texto(TEXTO_ESTADO_VENTA, estado)}</Insignia>;
 }

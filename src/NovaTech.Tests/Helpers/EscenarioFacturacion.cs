@@ -14,8 +14,10 @@ namespace NovaTech.Tests.Helpers;
 /// <summary>
 /// Datos mínimos para probar el ciclo prefactura → factura electrónica → nota de crédito → cobro:
 /// un cliente con RNC (recibe E31), un consumidor sin RNC (recibe E32) y dos productos con existencia.
+/// <see cref="Actor"/> vende (guarda la prefactura) y <see cref="Autorizador"/>, un Supervisor distinto, la autoriza:
+/// nadie autoriza su propia venta.
 /// </summary>
-public sealed record EscenarioFacturacion(ApplicationDbContext Context, UsuarioActualFalso Actor, Cliente Empresa, Cliente Consumidor, Producto A, Producto B)
+public sealed record EscenarioFacturacion(ApplicationDbContext Context, UsuarioActualFalso Actor, UsuarioActualFalso Autorizador, Cliente Empresa, Cliente Consumidor, Producto A, Producto B)
 {
     public const decimal PrecioA = 100m;
     public const decimal PrecioB = 50m;
@@ -25,6 +27,7 @@ public sealed record EscenarioFacturacion(ApplicationDbContext Context, UsuarioA
         var context = TestDbContextFactory.Create();
         var categoria = await TestData.AgregarCategoriaAsync(context, "Redes");
         var usuario = await TestData.AgregarUsuarioAsync(context, await TestData.AgregarRolAsync(context, rol), "actor@test.com");
+        var autorizador = await TestData.AgregarUsuarioAsync(context, await TestData.AgregarRolAsync(context, "Supervisor que autoriza"), "autoriza@test.com");
 
         var a = new Producto { CategoriaId = categoria.Id, CodigoSKU = "A-1", Nombre = "Producto A", PrecioUnitario = PrecioA, CostoUnitario = 60m, Inventario = new Inventario { CantidadStock = stockA } };
         var b = new Producto { CategoriaId = categoria.Id, CodigoSKU = "B-1", Nombre = "Producto B", PrecioUnitario = PrecioB, CostoUnitario = 30m, Inventario = new Inventario { CantidadStock = stockB } };
@@ -33,11 +36,13 @@ public sealed record EscenarioFacturacion(ApplicationDbContext Context, UsuarioA
         context.AddRange(a, b, empresa, consumidor);
         await context.SaveChangesAsync();
 
-        return new EscenarioFacturacion(context, new UsuarioActualFalso { Id = usuario.Id, Rol = rol }, empresa, consumidor, a, b);
+        return new EscenarioFacturacion(context, new UsuarioActualFalso { Id = usuario.Id, Rol = rol },
+            new UsuarioActualFalso { Id = autorizador.Id, Rol = RolesSistema.Supervisor }, empresa, consumidor, a, b);
     }
 
     public VentaService Ventas => ServiciosPrueba.Ventas(Context, Actor);
-    public EmisionService Emision => ServiciosPrueba.Emision(Context, Actor);
+    /// <summary>Emisión en nombre de <see cref="Autorizador"/>: autorizar una prefactura es emitirla.</summary>
+    public EmisionService Emision => ServiciosPrueba.Emision(Context, Autorizador);
     public NotaCreditoService Notas => ServiciosPrueba.NotasCredito(Context, Actor);
     public FacturacionService Facturacion => ServiciosPrueba.Facturacion(Context, Actor);
 

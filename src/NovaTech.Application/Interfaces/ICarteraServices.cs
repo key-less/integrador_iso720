@@ -1,4 +1,5 @@
 using NovaTech.Application.DTOs;
+using NovaTech.Domain.Enums;
 
 namespace NovaTech.Application.Interfaces;
 
@@ -18,4 +19,20 @@ public interface IFormato607Service
 public interface ICuadreCajaService
 {
     Task<CuadreCajaDto> ObtenerAsync(DateOnly? fecha, int? usuarioId);
+}
+
+/// <summary>
+/// Cuadre de caja con aprobación: el cajero envía lo que contó y otra persona con
+/// <c>Caja.AprobarCuadre</c> lo aprueba o lo rechaza. Nadie aprueba su propio cuadre.
+/// </summary>
+public interface ICierreCajaService
+{
+    Task<ResultadoCierreCaja> EnviarAsync(CierreCajaViewModel model);
+    Task<ResultadoCierreCaja> AprobarAsync(int id);
+    Task<ResultadoCierreCaja> RechazarAsync(int id, string? motivo);
+    /// <summary>Quien aprueba ve los de todos; el resto, solo los suyos.</summary>
+    Task<IReadOnlyList<CierreCajaDto>> ListarAsync(EstadoCierreCaja? estado);
+    Task<CierreCajaDto?> ObtenerAsync(int id);
+    /// <summary>El cuadre vigente (pendiente o aprobado) del cajero en ese día, o el último rechazado.</summary>
+    Task<CierreCajaDto?> DelDiaAsync(DateOnly fecha, int cajeroId);
 }

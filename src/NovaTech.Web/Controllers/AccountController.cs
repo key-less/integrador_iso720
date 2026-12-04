@@ -64,13 +64,13 @@ public class AccountController : Controller
 
     /// <summary>
     /// Login único con la SPA: con la sesión de la Web ya iniciada (si no, la cookie lleva primero al login),
-    /// emite un código de un solo uso atado al desafío PKCE y vuelve a la SPA configurada en <c>Spa:Url</c>.
+    /// emite un código de un solo uso atado al desafío PKCE y vuelve a la SPA integrada o configurada en <c>Spa:Url</c>.
     /// El código va en el fragmento (#) para que no llegue a ningún servidor ni quede en registros.
     /// </summary>
     [HttpGet]
     public IActionResult AutorizarSpa(string? state, string? desafio)
     {
-        if (ConfiguracionSpa.Url(_configuracion) is not { } urlSpa) return NotFound();
+        if (ConfiguracionSpa.UrlPublica(_configuracion) is not { } urlSpa) return NotFound();
         if (!CodigosAccesoSpa.EsEstadoValido(state) || !CodigosAccesoSpa.EsDesafioValido(desafio)) return BadRequest();
         if (SesionUsuario.ObtenerId(User) is not { } id) return Challenge();
 

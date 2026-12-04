@@ -9,6 +9,8 @@ export type TipoDocumento = 'RNC' | 'Cedula' | 'Pasaporte';
 export type TipoComprobante = 'CreditoFiscal' | 'Consumo' | 'NotaCredito';
 export type EstadoFactura = 'Emitida' | 'Pagada' | 'Anulada';
 export type EstadoDgii = 'PendienteEnvio' | 'EnProceso' | 'Aceptado' | 'AceptadoCondicional' | 'Rechazado';
+/** Pendiente = espera la autorización de otra persona con permiso; al autorizarse se factura. */
+export type EstadoVenta = 'Pendiente' | 'Facturada' | 'Anulada' | 'Rechazada';
 
 /** Códigos de rechazo de una venta (`MotivoRechazoVenta` en el servidor). */
 export type MotivoRechazoVenta =
@@ -21,7 +23,8 @@ export type MotivoRechazoVenta =
   | 'DescuentoNoPermitido'
   | 'Concurrencia'
   | 'SecuenciaAgotada'
-  | 'ErrorEmision';
+  | 'ErrorEmision'
+  | 'AutorizacionNoPermitida';
 
 export interface UsuarioApi {
   id: number;
@@ -48,7 +51,10 @@ export interface Paginado<T> {
   totalRegistros: number;
 }
 
-/** Producto tal como lo expone la API. El costo no viaja: es un dato interno. */
+/**
+ * Producto tal como lo expone la API. El costo no viaja: es un dato interno. La cantidad en existencia
+ * tampoco se usa en el punto de venta: solo si hay existencia (`disponible`).
+ */
 export interface ProductoApi {
   id: number;
   sku: string;
@@ -56,8 +62,7 @@ export interface ProductoApi {
   descripcion: string | null;
   categoria: string | null;
   precio: number;
-  stock: number;
-  stockMinimo: number;
+  disponible: boolean;
   activo: boolean;
 }
 
@@ -122,7 +127,65 @@ export interface VentaSolicitud {
   lineas: LineaVentaSolicitud[];
 }
 
-/** Respuesta 201/200 de `POST /api/ventas`. */
+/** Respuesta 202/200 de `POST /api/ventas`: la venta queda pendiente de autorización, sin factura. */
+export interface SolicitudVentaRespuesta {
+  ventaId: number;
+  numeroVenta: string;
+  estado: EstadoVenta;
+  total: number;
+  esReintento: boolean;
+  mensaje: string;
+}
+
+/** Venta en el listado de `GET /api/ventas`. */
+export interface VentaResumenApi {
+  id: number;
+  numeroVenta: string;
+  fecha: string;
+  estado: EstadoVenta;
+  cliente: string;
+  vendedor: string;
+  metodoPago: MetodoPago | null;
+  total: number;
+  numeroFactura: string | null;
+}
+
+export interface LineaVentaApi {
+  productoId: number;
+  sku: string;
+  producto: string;
+  cantidad: number;
+  precioUnitario: number;
+  descuentoPorcentaje: number;
+  total: number;
+}
+
+/** Respuesta de `GET /api/ventas/{id}` y de `POST /api/ventas/{id}/rechazar`. */
+export interface VentaApi {
+  id: number;
+  numeroVenta: string;
+  fecha: string;
+  estado: EstadoVenta;
+  cliente: { id: number; nombre: string; documento: string };
+  vendedor: string;
+  metodoPago: MetodoPago;
+  diasCredito: number;
+  lineas: LineaVentaApi[];
+  subTotal: number;
+  descuentoTotal: number;
+  itbis: number;
+  total: number;
+  revisadaPor: string | null;
+  fechaRevision: string | null;
+  motivoRechazo: string | null;
+  facturaId: number | null;
+  numeroFactura: string | null;
+  /** Calculados por el servidor para el usuario actual: nadie autoriza su propia venta. */
+  puedeAutorizar: boolean;
+  puedeRechazar: boolean;
+}
+
+/** Respuesta 200 de `POST /api/ventas/{id}/autorizar`: la venta quedó facturada. */
 export interface VentaRespuesta {
   ventaId: number;
   numeroVenta: string;

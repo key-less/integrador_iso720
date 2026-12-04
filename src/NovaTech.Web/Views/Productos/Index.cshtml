@@ -3,6 +3,7 @@
 @using NovaTech.Web.Security
 @{
     ViewData["Title"] = "Catálogo de Productos";
+    var verExistencias = User.TienePermiso(Permisos.InventarioVer);
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -77,7 +78,7 @@
                         <th>Categoría</th>
                         <th>Precio</th>
                         <th>Costo</th>
-                        <th>Stock</th>
+                        <th>@(verExistencias ? "Stock" : "Existencia")</th>
                         <th>Estado</th>
                         <th class="text-end">Acciones</th>
                     </tr>
@@ -94,9 +95,20 @@
                                 <td class="text-success fw-bold">@item.PrecioUnitario.ToString("C")</td>
                                 <td>@item.CostoUnitario.ToString("C")</td>
                                 <td>
-                                    <span class="badge @(item.StockActual <= item.StockMinimo ? "bg-warning text-dark" : "bg-info")">
-                                        @item.StockActual
-                                    </span>
+                                    @if (verExistencias)
+                                    {
+                                        <span class="badge @(item.StockActual <= item.StockMinimo ? "bg-warning text-dark" : "bg-info")">
+                                            @item.StockActual
+                                        </span>
+                                    }
+                                    else if (item.StockActual > 0)
+                                    {
+                                        <span class="badge bg-success">Disponible</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger">Agotado</span>
+                                    }
                                 </td>
                                 <td>
                                     @if (item.IsActive)

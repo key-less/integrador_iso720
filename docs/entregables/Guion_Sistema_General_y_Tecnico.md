@@ -1,7 +1,7 @@
 # Guion — Funcionamiento general y técnico de NovaTech
 
 **Duración estimada:** 14 a 16 minutos leído con calma (editorial, no cronometrado con una exposición real).
-**Cómo usarlo:** cada bloque tiene lo que se **dice** y una nota **[Mostrar]** con lo que conviene tener en pantalla. Las partes marcadas **NUEVO** son lo agregado en las últimas ramas (del 01 al 02/12/2026); lo demás es lo establecido desde las Partes 1 y 2 y la base de la Parte 3.
+**Cómo usarlo:** cada bloque tiene lo que se **dice** y una nota **[Mostrar]** con lo que conviene tener en pantalla. Las partes marcadas **NUEVO** son lo agregado en las últimas ramas (del 01 al 03/12/2026); lo demás es lo establecido desde las Partes 1 y 2 y la base de la Parte 3.
 
 ---
 
@@ -55,7 +55,7 @@
 - Tres niveles de control: **rol/permiso**, **fila** (un vendedor solo ve lo suyo; cambiar el ID en la URL da 404, contra IDOR) y **atributo** (el descuento máximo depende del rol: 30 %, 20 %, 10 %).
 - **Auditoría** de acciones y protección web: HTTPS/HSTS, CSRF global, Content-Security-Policy y cabeceras de seguridad.
 - **Reportería** con exportación a PDF y Excel (ventas, productos más vendidos, inventario, cuentas por cobrar).
-- **Venta transaccional:** el precio nunca viene del formulario, se lee de la base; el stock se descuenta con un `UPDATE` condicionado; el crédito del cliente se valida.
+- **Venta transaccional:** el precio nunca viene del formulario, se lee de la base; el stock se descuenta con un `UPDATE` condicionado; el crédito del cliente se valida. Desde la sección 3.6 eso ocurre al **autorizar** la venta, no al registrarla.
 - **Cobros y anulación**, y **cuentas por cobrar** con cobros parciales.
 
 ### 2.3 Parte 3 (base) — Facturación electrónica, API, mensajería (6:00 – 8:00)
@@ -64,7 +64,7 @@
 
 **Facturación e-CF.** Numeración automática, sin que nadie escriba números: prefactura `P-AAAA-000001`, venta `V-…`, factura `F-…`, nota de crédito `NC-…` y e-NCF simulado `E31/E32/E34`. Se emite con el total que la persona confirmó; si el recálculo difiere, revierte. La anulación emite una nota de crédito E34 vinculada. Hay recibo de ingreso en PDF, estado de cuenta, cuadre de caja, antigüedad de saldos y Formato 607. **Importante decirlo:** el proveedor fiscal es `EmisorEcfSimulado`; es una demostración, no homologación con la DGII.
 
-**API REST con JWT.** HS256, 30 minutos de vigencia, con un esquema separado del de cookies. En cada solicitud se valida que el usuario siga activo y con el mismo rol. `POST /api/ventas` es **idempotente**: una `claveOperacion` hace que reintentar devuelva la misma factura (200) en lugar de duplicar la venta (201). Errores como `application/problem+json`, CORS nombrado para la SPA y contrato en `docs/api/openapi.json`.
+**API REST con JWT.** HS256, 30 minutos de vigencia, con un esquema separado del de cookies. En cada solicitud se valida que el usuario siga activo y con el mismo rol. `POST /api/ventas` es **idempotente**: una `claveOperacion` hace que reintentar devuelva la misma venta (200) en lugar de duplicarla. Hoy la venta nace pendiente (202) y la factura se emite al autorizarla (sección 3.6). Errores como `application/problem+json`, CORS nombrado para la SPA y contrato en `docs/api/openapi.json`.
 
 **Mensajería con RabbitMQ — el patrón Outbox:**
 
@@ -82,7 +82,7 @@
 
 ## 3. Lo nuevo (8:00 – 13:00)
 
-> «Ahora lo que cambió en las últimas ramas. Son cuatro cosas.»
+> «Ahora lo que cambió en las últimas ramas. Son cuatro cosas, más los controles que pidió el cliente al final.»
 
 ### 3.1 NUEVO — Altas de clientes y productos por la API (8:00 – 9:00)
 
@@ -133,10 +133,21 @@ Paso a paso:
 
 ### 3.5 NUEVO — Pruebas y documentación (complemento)
 
-- Colección Postman/Newman ampliada: **38 solicitudes, 56 aserciones, 0 fallidas**, incluida la carpeta «6. Login único Web → SPA».
+- Colección Postman/Newman ampliada: **38 solicitudes, 56 aserciones, 0 fallidas**, incluida la carpeta «6. Login único Web → SPA» (con la sección 3.6 pasó a 47 y 67).
 - Pruebas nuevas TC220–TC238 (altas por API, código de acceso, login único, layout).
 - Suite completa: **849/857 en net8.0 y net10.0** (las 8 omitidas necesitan RabbitMQ), SPA con Vitest **89/89** y Playwright **2/2**.
 - Se actualizaron README, `docs/10`, `docs/11`, instrucciones de apertura, OpenAPI y los entregables.
+
+### 3.6 NUEVO — Ventas con autorización, existencias ocultas y cuadre aprobado (pedido del cliente, 03/12/2026)
+
+> «El cliente pidió dos controles: que el punto de venta no muestre cuánta mercancía hay y que ninguna venta salga sin que otra persona la apruebe.»
+
+- **Existencias ocultas:** el Vendedor ya no tiene `Inventario.Ver`. La API omite `stock` y `stockMinimo` para él y la Web y la SPA muestran solo **Disponible/Agotado**. El filtro «Bajo mínimo» exige ese permiso (403 sin él).
+- **Cuatro ojos en cada venta:** toda venta queda **pendiente** (`POST /api/ventas` responde **202**, número `P-…`, sin factura y sin tocar el inventario). Un Supervisor o Administrador **distinto** de quien vendió la autoriza —recién ahí se descuenta el stock y se emite la factura— o la rechaza con motivo. Nadie autoriza su propia venta (403 `AutorizacionNoPermitida`) y autorizar dos veces da 409.
+- **Cuadre de caja aprobado:** la venta de contado cuenta en la caja de **quien la vendió**. Ese cajero envía su cuadre del día (efectivo, vouchers y transferencias contados) y un Supervisor o Administrador distinto lo aprueba o lo rechaza; si la caja cambió después del envío, no se aprueba.
+- Migraciones `V33_AutorizacionVentas` y `V34_CierresCaja`; Newman **47 solicitudes, 67 aserciones, 0 fallidas**; pruebas TC241–TC262.
+
+**[Mostrar]** el catálogo como vendedor (sin cantidades), la bandeja «Por autorizar» como supervisor y **Facturación → Cuadres por aprobar**.
 
 ---
 
@@ -144,7 +155,7 @@ Paso a paso:
 
 1. Abrir la SPA sin sesión → redirige al login de la Web → entrar → aterriza en el catálogo.
 2. «Nuevo cliente»: crearlo (201) y repetirlo (409 `Duplicado` explicado en lenguaje de negocio).
-3. Catálogo → carrito → nueva venta → factura → **Descargar PDF**.
+3. Como vendedor: catálogo (solo Disponible/Agotado) → carrito → nueva venta → queda **pendiente**. Como supervisor: «Por autorizar» → **Autorizar** → factura → **Descargar PDF**.
 4. «Sistema completo» y «Punto de venta»: saltar entre apps **sin** volver a pedir clave.
 5. `docker compose ps` y la pantalla `/Mensajería` para mostrar el outbox y el Worker.
 6. Cerrar sesión desde la SPA → confirmación en la Web.
@@ -153,7 +164,7 @@ Paso a paso:
 
 ## 5. Cierre (15:00 – 16:00)
 
-> «En resumen: una sola lógica de negocio, tres puertas de entrada —formularios MVC, API REST y SPA—, seguridad por roles y permisos aplicada siempre en el servidor, y un flujo de eventos durable que no pierde ventas aunque el broker falle. Lo último que hicimos fue completar la API con altas, dar una identidad visual única y unificar el login con PKCE. Lo que queda abierto, y lo decimos con claridad: editar y desactivar desde la SPA, un almacén compartido para los códigos de acceso y la revocación de tokens por `jti`. La facturación es simulada; no hay homologación con la DGII.»
+> «En resumen: una sola lógica de negocio, tres puertas de entrada —formularios MVC, API REST y SPA—, seguridad por roles y permisos aplicada siempre en el servidor, y un flujo de eventos durable que no pierde ventas aunque el broker falle. Lo último que hicimos fue completar la API con altas, dar una identidad visual única, unificar el login con PKCE y, a pedido del cliente, ocultar las existencias al vendedor y exigir que otra persona autorice cada venta y apruebe cada cuadre de caja. Lo que queda abierto, y lo decimos con claridad: editar y desactivar desde la SPA, un almacén compartido para los códigos de acceso y la revocación de tokens por `jti`. La facturación es simulada; no hay homologación con la DGII.»
 
 ---
 
@@ -162,7 +173,8 @@ Paso a paso:
 - **¿Por qué dos aplicaciones y no una?** Para cumplir con un cliente independiente que solo consume la API; el login único y la marca común hacen que se perciban como una.
 - **¿Por qué outbox y no publicar directo?** Para no depender de una transacción distribuida; se acepta entrega «al menos una vez» y se compensa con idempotencia.
 - **¿Qué pasa si RabbitMQ se cae?** La venta se confirma igual; los eventos quedan pendientes en el outbox y se publican después.
-- **¿Qué evita una venta duplicada si se corta la red?** La `claveOperacion`: el reintento devuelve la factura existente.
+- **¿Qué evita una venta duplicada si se corta la red?** La `claveOperacion`: el reintento devuelve la venta existente.
+- **¿Y si dos supervisores autorizan la misma venta a la vez?** El `UPDATE` es condicional al estado Pendiente: uno gana y el otro recibe 409; el inventario se descuenta una sola vez.
 - **¿Por qué el token en memoria?** Un script no puede leerlo del almacenamiento; la recarga lo recupera con el login único.
 - **¿La facturación es real?** No: `EmisorEcfSimulado`; los estados «Aceptado» no acreditan recepción de la DGII.
 

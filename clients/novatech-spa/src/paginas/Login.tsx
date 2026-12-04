@@ -13,7 +13,7 @@ export function PantallaAcceso({ children }: { children: ReactNode }) {
         <Marca claro />
         <p className="login__lema">Ventas y facturación electrónica e-CF, desde cualquier navegador.</p>
         <ul className="login__puntos">
-          <li>Catálogo con existencia en tiempo real</li>
+          <li>Catálogo con disponibilidad en tiempo real</li>
           <li>Facturas con e-NCF y estado ante la DGII</li>
           <li>Ventas idempotentes: un doble clic no factura dos veces</li>
         </ul>

@@ -4,6 +4,11 @@
 @{
     ViewData["Title"] = "Cuadre de caja";
     string Dinero(decimal valor) => $"RD$ {valor:N2}";
+    var cierre = ViewBag.Cierre as CierreCajaDto;
+    var declaracion = (CierreCajaViewModel)ViewBag.Declaracion;
+    var usuarioActual = SesionUsuario.ObtenerId(User);
+    var esMiCaja = Model.UsuarioId is not null && Model.UsuarioId == usuarioActual;
+    var vigente = cierre is not null && cierre.Estado != EstadoCierreCaja.Rechazado;
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
@@ -35,6 +40,66 @@
         </div>
     </div>
 </form>
+
+<div class="card shadow mb-4 border-start border-4 @(vigente ? (cierre!.Estado == EstadoCierreCaja.Aprobado ? "border-success" : "border-warning") : "border-primary")">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h3 class="h6 fw-bold mb-0"><i class="bi bi-safe2 me-1"></i> Cierre del día</h3>
+            <a asp-action="CierresCaja" class="small">@(User.TienePermiso(Permisos.CajaAprobarCuadre) ? "Cuadres por aprobar" : "Mis cuadres enviados")</a>
+        </div>
+        @if (vigente)
+        {
+            <p class="mb-0">
+                <span class="badge @(cierre!.Estado == EstadoCierreCaja.Aprobado ? "bg-success" : "bg-warning text-dark")">@cierre.Estado.Texto()</span>
+                Cuadre de @cierre.Cajero enviado con @Dinero(cierre.TotalDeclarado) contados
+                (diferencia @Dinero(cierre.Diferencia)).
+                <a asp-action="CierreCaja" asp-route-id="@cierre.Id">Ver cuadre</a>
+            </p>
+        }
+        else if (esMiCaja)
+        {
+            @if (cierre is not null)
+            {
+                <div class="alert alert-danger py-2">Su cuadre anterior fue rechazado: @cierre.MotivoRechazo. Corríjalo y envíelo de nuevo.</div>
+            }
+            <p class="small text-muted">Cuente el efectivo, los vouchers y las transferencias de su caja. Un supervisor o administrador revisa el cuadre; nadie aprueba el suyo.</p>
+            <form asp-action="EnviarCuadre" method="post" class="row g-2 align-items-end"
+                  data-confirmar="¿Enviar el cuadre del @Model.Fecha.ToString("dd/MM/yyyy")? Solo se puede reenviar si se lo rechazan.">
+                <input type="hidden" name="Fecha" value="@declaracion.Fecha.ToString("yyyy-MM-dd")" />
+                <div class="col-sm-6 col-lg-2">
+                    <label class="form-label small" for="EfectivoDeclarado">Efectivo contado</label>
+                    <input class="form-control" id="EfectivoDeclarado" name="EfectivoDeclarado" type="number" min="0" step="0.01" required value="0" />
+                </div>
+                <div class="col-sm-6 col-lg-2">
+                    <label class="form-label small" for="TarjetaDeclarado">Vouchers de tarjeta</label>
+                    <input class="form-control" id="TarjetaDeclarado" name="TarjetaDeclarado" type="number" min="0" step="0.01" required value="0" />
+                </div>
+                <div class="col-sm-6 col-lg-2">
+                    <label class="form-label small" for="TransferenciaDeclarado">Transferencias</label>
+                    <input class="form-control" id="TransferenciaDeclarado" name="TransferenciaDeclarado" type="number" min="0" step="0.01" required value="0" />
+                </div>
+                <div class="col-sm-6 col-lg-3">
+                    <label class="form-label small" for="Observacion">Observación (opcional)</label>
+                    <input class="form-control" id="Observacion" name="Observacion" maxlength="500" />
+                </div>
+                <div class="col-lg-3">
+                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-send me-1"></i> Enviar cuadre para aprobación</button>
+                </div>
+            </form>
+        }
+        else if (Model.UsuarioId is not null)
+        {
+            <p class="mb-0 text-muted">@Model.Cajero aún no envía el cuadre de este día.</p>
+        }
+        else
+        {
+            <p class="mb-0 text-muted">
+                Elija un cajero para ver su cierre, o
+                <a asp-action="CuadreCaja" asp-route-fecha="@Model.Fecha.ToString("yyyy-MM-dd")" asp-route-usuarioId="@usuarioActual">cuadre su propia caja</a>.
+            </p>
+        }
+    </div>
+</div>
 
 <div class="row row-cols-2 row-cols-lg-5 g-3 mb-4">
     <div class="col"><div class="card shadow-sm h-100"><div class="card-body">

@@ -7,12 +7,12 @@
 
 - No reinicializar `NovaTechDb`: contiene datos demo y facturas de las corridas de integración. Está prohibido ejecutar `database drop`.
 - Iniciar RabbitMQ con `docker compose up -d` y comprobar `docker compose ps` hasta verlo `healthy`.
-- Iniciar Web, Worker y SPA en `https://localhost:7180`, RabbitMQ en loopback y `https://localhost:5173`. Para repetir los comandos locales usados:
+- Iniciar la Web en `https://localhost:7180` y el Worker. El Punto de venta se abre desde el menú de Gestión.
+  Para iniciar desde PowerShell:
 
   ```powershell
-  dotnet run --no-build --framework net8.0 --project src/NovaTech.Web/NovaTech.Web.csproj --launch-profile https
-  dotnet run --no-build --framework net8.0 --project src/NovaTech.Worker/NovaTech.Worker.csproj --launch-profile NovaTech.Worker
-  npm run dev --prefix clients/novatech-spa -- --host 127.0.0.1 --port 5173
+  dotnet run --framework net8.0 --project src/NovaTech.Web/NovaTech.Web.csproj --launch-profile https
+  dotnet run --framework net8.0 --project src/NovaTech.Worker/NovaTech.Worker.csproj --launch-profile NovaTech.Worker
   ```
 
 - La clave de administrador se configura en user-secrets. **No escribirla en las diapositivas, consola grabada ni este guion.** El script Newman la toma sin mostrarla y borra el environment temporal al finalizar.

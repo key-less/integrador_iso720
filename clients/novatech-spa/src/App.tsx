@@ -11,6 +11,8 @@ import { NuevoCliente } from './paginas/NuevoCliente';
 import { NuevoProducto } from './paginas/NuevoProducto';
 import { ProductoDetalle } from './paginas/ProductoDetalle';
 import { Sso } from './paginas/Sso';
+import { VentaDetalle } from './paginas/VentaDetalle';
+import { Ventas } from './paginas/Ventas';
 import { CarritoProvider } from './ventas/CarritoContext';
 
 function NoEncontrada() {
@@ -76,8 +78,24 @@ export function App() {
             <Route
               path="/ventas/nueva"
               element={
-                <RutaProtegida permisos={[PERMISOS.ventasCrear, PERMISOS.facturacionEmitir]}>
+                <RutaProtegida permisos={[PERMISOS.ventasCrear]}>
                   <NuevaVenta />
+                </RutaProtegida>
+              }
+            />
+            <Route
+              path="/ventas"
+              element={
+                <RutaProtegida permisos={[PERMISOS.ventasVerPropias]}>
+                  <Ventas />
+                </RutaProtegida>
+              }
+            />
+            <Route
+              path="/ventas/:id"
+              element={
+                <RutaProtegida permisos={[PERMISOS.ventasVerPropias]}>
+                  <VentaDetalle />
                 </RutaProtegida>
               }
             />
