@@ -56,7 +56,8 @@ acumulativas, y las tres están terminadas:
 | `GET /api/facturas/{id}`, `GET /api/facturas/{id}/pdf` | Consultar la factura y descargar su PDF |
 
 Contrato completo en Swagger (`https://localhost:7180/swagger`) y en [`docs/api/openapi.json`](docs/api/openapi.json).
-La colección Postman está en [`docs/api/`](docs/api/).
+La colección Postman está en [`docs/api/`](docs/api/); la guía para ejecutarla en Postman o Newman, en
+[`docs/12_PRUEBAS_API_POSTMAN.md`](docs/12_PRUEBAS_API_POSTMAN.md).
 
 ### Un solo login y una sola identidad visual
 

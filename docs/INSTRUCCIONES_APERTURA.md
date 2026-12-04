@@ -245,6 +245,7 @@ Para desarrollar el cliente con recarga en caliente, consulta el
 Importa `docs\api\NovaTech.postman_collection.json` y `docs\api\NovaTech.postman_environment.json` en Postman, o
 córrela entera con `newman run docs\api\NovaTech.postman_collection.json -e docs\api\NovaTech.postman_environment.json --insecure`.
 El script `scripts\demo-flujo-integral.ps1` hace lo mismo leyendo la contraseña desde tus user-secrets.
+Paso a paso en Postman (importar, Runner, casos y evidencias): [`docs/12_PRUEBAS_API_POSTMAN.md`](12_PRUEBAS_API_POSTMAN.md).
 
 ---
 
