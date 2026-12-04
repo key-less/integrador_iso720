@@ -102,7 +102,7 @@ src/NovaTech.Web`. Los detalles, los demás roles y los problemas frecuentes est
 |---|---|
 | .NET net8.0 y net10.0 | 849/857 en cada una; las 8 omitidas necesitan RabbitMQ (`-ConRabbitMq`) |
 | SPA: Vitest y Playwright | 89/89 y 2/2 |
-| Newman (colección Postman contra la API) | 38 solicitudes, 56 aserciones, 0 fallidas |
+| Newman (colección Postman contra la API) | 47 solicitudes, 67 aserciones, 0 fallidas |
 
 Cada caso (TC-01 a TC238) está enlazado con su prueba en las matrices [`docs/07`](docs/07_MATRIZ_PRUEBAS_Y_ENTREGABLES.md),
 [`docs/09`](docs/09_MATRIZ_PRUEBAS_PARTE2.md) y [`docs/11`](docs/11_MATRIZ_PRUEBAS_PARTE3.md).
