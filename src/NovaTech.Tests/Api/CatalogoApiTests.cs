@@ -36,9 +36,29 @@ public class CatalogoApiTests : IClassFixture<NovaTechWebFactory>
         producto["sku"]!.GetValue<string>().Should().Be("API-cat1");
         producto["categoria"]!.GetValue<string>().Should().Be("Cat API cat1");
         producto["precio"]!.GetValue<decimal>().Should().Be(datos.Precio);
-        producto["stock"]!.GetValue<int>().Should().Be(7);
-        producto["stockMinimo"]!.GetValue<int>().Should().Be(2);
+        producto["disponible"]!.GetValue<bool>().Should().BeTrue();
+        producto.AsObject().Should().NotContainKey("stock", "el punto de venta no conoce la cantidad en existencia")
+            .And.NotContainKey("stockMinimo");
         producto["activo"]!.GetValue<bool>().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task TC251_Productos_QuienVeInventarioRecibeLaCantidad_ElVendedorSoloSiHayExistencia()
+    {
+        var datos = await _factory.SembrarAsync("cat251", stock: 7);
+        var supervisor = await _factory.ClienteApiAsync(NovaTechWebFactory.SupervisorEmail);
+        var vendedor = await _factory.ClienteApiAsync(NovaTechWebFactory.VendedorEmail);
+
+        var conCantidad = await (await supervisor.GetAsync($"/api/productos/{datos.ProductoId}")).JsonAsync();
+        var sinCantidad = await (await vendedor.GetAsync($"/api/productos/{datos.ProductoId}")).JsonAsync();
+        var agotado = await (await vendedor.GetAsync($"/api/productos/{datos.ProductoSinStockId}")).JsonAsync();
+
+        conCantidad["stock"]!.GetValue<int>().Should().Be(7);
+        conCantidad["stockMinimo"]!.GetValue<int>().Should().Be(2);
+        conCantidad["disponible"]!.GetValue<bool>().Should().BeTrue();
+        sinCantidad.AsObject().Should().NotContainKey("stock").And.NotContainKey("stockMinimo");
+        sinCantidad["disponible"]!.GetValue<bool>().Should().BeTrue();
+        agotado["disponible"]!.GetValue<bool>().Should().BeFalse();
     }
 
     [Fact]
@@ -51,6 +71,102 @@ public class CatalogoApiTests : IClassFixture<NovaTechWebFactory>
         var json = await (await cliente.GetAsync($"/api/productos?categoriaId={categoriaId}")).JsonAsync();
 
         json["items"]!.AsArray().Select(p => p!["sku"]!.GetValue<string>()).Should().BeEquivalentTo(["API-cat2", "AGO-cat2"]);
+    }
+
+    [Fact]
+    public async Task TC239_Productos_FiltroDeEstado_MuestraInactivosSoloSiSePiden()
+    {
+        var categoriaId = await SembrarConInactivoAsync("cat6");
+        var cliente = await _factory.ClienteApiAsync(NovaTechWebFactory.VendedorEmail);
+
+        async Task<IEnumerable<string>> SkusAsync(string filtro) =>
+            (await (await cliente.GetAsync($"/api/productos?categoriaId={categoriaId}{filtro}")).JsonAsync())["items"]!
+                .AsArray().Select(p => p!["sku"]!.GetValue<string>());
+
+        (await SkusAsync("")).Should().BeEquivalentTo(["API-cat6", "AGO-cat6"], "sin filtro se listan solo los activos, con y sin existencia");
+        (await SkusAsync("&estado=Activos")).Should().BeEquivalentTo(["API-cat6", "AGO-cat6"]);
+        (await SkusAsync("&estado=Inactivos")).Should().BeEquivalentTo(["INA-cat6"]);
+        (await SkusAsync("&estado=todos")).Should().BeEquivalentTo(["API-cat6", "AGO-cat6", "INA-cat6"]);
+        (await SkusAsync("&estado=Todos&existencia=Agotados")).Should().BeEquivalentTo(["AGO-cat6", "INA-cat6"]);
+        (await SkusAsync("&estado=Todos&existencia=ConStock")).Should().BeEquivalentTo(["API-cat6"]);
+        (await SkusAsync("&estado=Todos&soloConStock=true")).Should().BeEquivalentTo(["API-cat6"]);
+    }
+
+    [Fact]
+    public async Task TC239_Productos_InactivoTraeActivoFalse()
+    {
+        var categoriaId = await SembrarConInactivoAsync("cat7");
+        var cliente = await _factory.ClienteApiAsync(NovaTechWebFactory.VendedorEmail);
+
+        var json = await (await cliente.GetAsync($"/api/productos?categoriaId={categoriaId}&estado=Inactivos")).JsonAsync();
+
+        var producto = json["items"]![0]!;
+        producto["activo"]!.GetValue<bool>().Should().BeFalse();
+        producto["disponible"]!.GetValue<bool>().Should().BeFalse();
+        producto.AsObject().ContainsKey("stock").Should().BeFalse("el vendedor no ve cantidades");
+    }
+
+    [Fact]
+    public async Task TC240_Productos_ExistenciaBajoMinimo_SoloConStockIgualOMenorAlMinimo()
+    {
+        var datos = await _factory.SembrarAsync("cat8", stock: 2);
+        var categoriaId = await _factory.EnContextoAsync(ctx => Task.FromResult(ctx.Productos.Single(p => p.Id == datos.ProductoId).CategoriaId));
+        var cliente = await _factory.ClienteApiAsync(NovaTechWebFactory.SupervisorEmail);
+
+        var bajo = await (await cliente.GetAsync($"/api/productos?categoriaId={categoriaId}&existencia=BajoMinimo")).JsonAsync();
+        var agotados = await (await cliente.GetAsync($"/api/productos?categoriaId={categoriaId}&existencia=agotados")).JsonAsync();
+
+        bajo["items"]!.AsArray().Select(p => p!["sku"]!.GetValue<string>()).Should().BeEquivalentTo(["API-cat8"], "stock 2 con mínimo 2 está en el mínimo; el agotado no cuenta como bajo mínimo");
+        agotados["items"]!.AsArray().Select(p => p!["sku"]!.GetValue<string>()).Should().BeEquivalentTo(["AGO-cat8"]);
+    }
+
+    [Fact]
+    public async Task TC254_Productos_BajoMinimoSinInventarioVer_403SinRevelarNada()
+    {
+        var cliente = await _factory.ClienteApiAsync(NovaTechWebFactory.VendedorEmail);
+
+        var problema = await (await cliente.GetAsync("/api/productos?existencia=BajoMinimo")).DebeSerProblemaAsync(HttpStatusCode.Forbidden);
+
+        problema.ToJsonString().Should().NotContain("items");
+        (await cliente.GetAsync("/api/productos?existencia=Agotados")).StatusCode.Should().Be(HttpStatusCode.OK, "agotado o disponible sí lo ve el vendedor");
+    }
+
+    [Theory]
+    [InlineData("/api/productos?estado=quizas", "estado")]
+    [InlineData("/api/productos?estado=7", "estado")]
+    [InlineData("/api/productos?existencia=poca", "existencia")]
+    [InlineData("/api/productos?existencia=Agotados&soloConStock=true", "soloConStock")]
+    public async Task TC240_FiltrosDeEstadoYExistenciaInvalidos_400ConElCampo(string ruta, string campo)
+    {
+        var cliente = await _factory.ClienteApiAsync(NovaTechWebFactory.VendedorEmail);
+
+        var problema = await (await cliente.GetAsync(ruta)).DebeSerProblemaAsync(HttpStatusCode.BadRequest);
+
+        problema["errors"]!.AsObject().Select(e => e.Key).Should().Contain(k => k.Equals(campo, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Siembra los productos de <see cref="ApiPrueba.SembrarAsync"/> y uno descontinuado en la misma categoría.</summary>
+    private async Task<int> SembrarConInactivoAsync(string sufijo)
+    {
+        var datos = await _factory.SembrarAsync(sufijo, stock: 7);
+        return await _factory.EnContextoAsync(async ctx =>
+        {
+            var categoriaId = ctx.Productos.Single(p => p.Id == datos.ProductoId).CategoriaId;
+            var descontinuado = new NovaTech.Domain.Entities.Producto
+            {
+                CategoriaId = categoriaId,
+                CodigoSKU = "INA-" + sufijo,
+                Nombre = "Descontinuado API " + sufijo,
+                PrecioUnitario = 500m,
+                CostoUnitario = 300m
+            };
+            ctx.Productos.Add(descontinuado);
+            await ctx.SaveChangesAsync();
+            // El contexto activa toda entidad nueva al guardarla: se desactiva en un segundo guardado.
+            descontinuado.IsActive = false;
+            await ctx.SaveChangesAsync();
+            return categoriaId;
+        });
     }
 
     [Theory]
@@ -107,7 +223,7 @@ public class CatalogoApiTests : IClassFixture<NovaTechWebFactory>
     {
         var datos = await _factory.SembrarAsync("cli2", limiteCredito: 10_000m, precio: 1_000m);
         var cliente = await _factory.ClienteApiAsync(NovaTechWebFactory.SupervisorEmail);
-        await cliente.VenderAsync(datos, cantidad: 2, metodoPago: "Credito");
+        await cliente.VenderAsync(_factory, datos, cantidad: 2, metodoPago: "Credito", autorizaEmail: NovaTechWebFactory.AdminEmail);
 
         var json = await (await cliente.GetAsync($"/api/clientes/{datos.ClienteId}")).JsonAsync();
 
@@ -121,7 +237,7 @@ public class CatalogoApiTests : IClassFixture<NovaTechWebFactory>
     {
         var datos = await _factory.SembrarAsync("cli3", limiteCredito: 10_000m);
         var cliente = await _factory.ClienteApiAsync(NovaTechWebFactory.SupervisorEmail);
-        var facturaId = await cliente.VenderAsync(datos, metodoPago: "Credito");
+        var facturaId = await cliente.VenderAsync(_factory, datos, metodoPago: "Credito", autorizaEmail: NovaTechWebFactory.AdminEmail);
         await _factory.EnContextoAsync(async ctx =>
         {
             var cuenta = ctx.CuentasPorCobrar.Single(c => c.FacturaId == facturaId);

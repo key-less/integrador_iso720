@@ -9,7 +9,7 @@ import { Insignia, InsigniaDgii, InsigniaFactura } from '../componentes/Insignia
 import { guardarBlob, nombreArchivoPdf, resumenCobro, situacionCobro, tramoAntiguedad, urlSegura } from '../facturas/cobro';
 import { TEXTO_METODO_PAGO, TEXTO_TIPO_COMPROBANTE, formatoFecha, formatoFechaHora, formatoMoneda, texto } from '../formato';
 import { useCarga } from '../hooks';
-import type { EstadoVentaEmitida } from './NuevaVenta';
+import type { EstadoVentaEmitida } from './VentaDetalle';
 
 function SituacionCobro({ factura }: { factura: FacturaApi }) {
   const s = situacionCobro(factura);
@@ -108,7 +108,11 @@ export function Factura() {
       </nav>
 
       {recienEmitida && (
-        <Aviso ref={avisoRef} tipo={recienEmitida.esReintento ? 'info' : 'exito'} titulo={recienEmitida.esReintento ? 'La venta ya estaba registrada.' : 'Venta registrada y factura emitida.'}>
+        <Aviso
+          ref={avisoRef}
+          tipo={recienEmitida.esReintento ? 'info' : 'exito'}
+          titulo={recienEmitida.esReintento ? 'La venta ya estaba facturada.' : 'Venta autorizada y factura emitida.'}
+        >
           <p>
             {recienEmitida.mensaje ||
               (recienEmitida.esReintento

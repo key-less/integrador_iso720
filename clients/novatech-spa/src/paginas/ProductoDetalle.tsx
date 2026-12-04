@@ -4,9 +4,9 @@ import { obtenerProducto } from '../api/endpoints';
 import { PERMISOS, useAuth } from '../auth/AuthContext';
 import { EntradaNumero } from '../componentes/EntradaNumero';
 import { Aviso, Cargando, ErrorCarga } from '../componentes/Estados';
+import { MAXIMA_CANTIDAD } from '../config';
 import { formatoMoneda } from '../formato';
 import { useCarga } from '../hooks';
-import { cantidadMaxima } from '../ventas/carrito';
 import { useCarrito } from '../ventas/CarritoContext';
 import { EstadoExistencia } from './Catalogo';
 
@@ -17,7 +17,7 @@ export function ProductoDetalle() {
   const { carrito, despachar, incierto } = useCarrito();
   const [cantidad, setCantidad] = useState(1);
   const [agregado, setAgregado] = useState<number | null>(null);
-  const puedeVender = tienePermiso(PERMISOS.ventasCrear, PERMISOS.facturacionEmitir);
+  const puedeVender = tienePermiso(PERMISOS.ventasCrear);
 
   const idValido = Number.isInteger(productoId) && productoId > 0;
   const carga = useCarga(
@@ -35,7 +35,7 @@ export function ProductoDetalle() {
 
   const p = carga.datos;
   const yaEnCarrito = p ? (carrito.lineas.find((l) => l.productoId === p.id)?.cantidad ?? 0) : 0;
-  const disponible = p ? Math.max(0, Math.min(p.stock, cantidadMaxima(p)) - yaEnCarrito) : 0;
+  const disponible = p && p.activo && p.disponible ? Math.max(0, MAXIMA_CANTIDAD - yaEnCarrito) : 0;
 
   return (
     <section className="pagina" aria-labelledby="titulo-producto">
@@ -58,14 +58,10 @@ export function ProductoDetalle() {
                 <dd>{p.categoria ?? '—'}</dd>
               </div>
               <div>
-                <dt>Existencia</dt>
+                <dt>Disponibilidad</dt>
                 <dd>
-                  {p.stock} <EstadoExistencia producto={p} />
+                  <EstadoExistencia producto={p} />
                 </dd>
-              </div>
-              <div>
-                <dt>Existencia mínima</dt>
-                <dd>{p.stockMinimo}</dd>
               </div>
             </dl>
           </div>
@@ -94,7 +90,7 @@ export function ProductoDetalle() {
                   />
                   {yaEnCarrito > 0 && <p className="campo__ayuda">Ya tiene {yaEnCarrito} en el carrito.</p>}
                 </div>
-                <button type="submit" className="boton boton--primario boton--bloque" disabled={!p.activo || disponible <= 0 || incierto !== null}>
+                <button type="submit" className="boton boton--primario boton--bloque" disabled={disponible <= 0 || incierto !== null}>
                   Agregar al carrito
                 </button>
               </form>

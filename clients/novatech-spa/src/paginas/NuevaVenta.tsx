@@ -1,23 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { buscarClientes, crearVenta, listarProductos } from '../api/endpoints';
+import { buscarClientes, listarProductos, solicitarVenta } from '../api/endpoints';
 import { ApiError, ErrorRed } from '../api/errores';
-import type { ClienteApi, MetodoPago, VentaRespuesta } from '../api/tipos';
+import type { ClienteApi, MetodoPago, SolicitudVentaRespuesta } from '../api/tipos';
 import { PERMISOS, useAuth } from '../auth/AuthContext';
 import { EntradaNumero } from '../componentes/EntradaNumero';
 import { Aviso, Cargando, DetalleError, ErrorCarga, Vacio } from '../componentes/Estados';
 import { Insignia } from '../componentes/Insignia';
-import { MAXIMO_DIAS_CREDITO, MAXIMO_LINEAS, TASA_ITBIS_REFERENCIA, descuentoMaximoPorRol } from '../config';
+import { MAXIMA_CANTIDAD, MAXIMO_DIAS_CREDITO, MAXIMO_LINEAS, TASA_ITBIS_REFERENCIA, descuentoMaximoPorRol } from '../config';
 import { TEXTO_METODO_PAGO, TEXTO_TIPO_COMPROBANTE, TEXTO_TIPO_DOCUMENTO, formatoMoneda, texto } from '../formato';
 import { useCarga, useRetardo } from '../hooks';
-import { avisosCredito, avisosLineas, calcularLinea, calcularTotales, cantidadMaxima, lineasSolicitud } from '../ventas/carrito';
+import { avisosCredito, avisosLineas, calcularLinea, calcularTotales, lineasSolicitud } from '../ventas/carrito';
 import { useCarrito } from '../ventas/CarritoContext';
 
 const METODOS: MetodoPago[] = ['Efectivo', 'Tarjeta', 'Transferencia', 'Credito'];
 
-/** Estado navegable que recibe la pantalla de la factura al terminar una venta. */
-export interface EstadoVentaEmitida {
-  venta: VentaRespuesta;
+/** Estado navegable que recibe el detalle de la venta al enviarla a autorización. */
+export interface EstadoSolicitudEnviada {
+  solicitud: SolicitudVentaRespuesta;
 }
 
 type Envio =
@@ -158,7 +158,6 @@ function AgregarProducto() {
                 </span>
                 <span className="lista-elegir__extra">
                   <span className="num">{formatoMoneda(p.precio)}</span>
-                  <span className="texto-tenue">{p.stock} disp.</span>
                 </span>
               </button>
             </li>
@@ -173,7 +172,7 @@ function AgregarProducto() {
 
 export function NuevaVenta() {
   const { http, usuario, tienePermiso } = useAuth();
-  const { carrito, despachar, registrarFactura, intento, incierto, marcarIncierto } = useCarrito();
+  const { carrito, despachar, intento, incierto, marcarIncierto } = useCarrito();
   const navegar = useNavigate();
   const enviandoRef = useRef(false);
   const [envio, setEnvio] = useState<Envio>(incierto ? { fase: 'incierto', error: incierto.error } : { fase: 'inactivo' });
@@ -191,14 +190,14 @@ export function NuevaVenta() {
     if (envio.fase === 'rechazado' || envio.fase === 'incierto') avisoRef.current?.focus();
   }, [envio]);
 
-  async function emitir() {
+  async function enviar() {
     if (!carrito.cliente || carrito.lineas.length === 0 || enviandoRef.current) return;
     // Doble protección contra el doble clic: el botón se deshabilita y, además, la ref corta envíos simultáneos.
     enviandoRef.current = true;
     const claveOperacion = intento.claveParaEnvio();
     setEnvio({ fase: 'enviando' });
     try {
-      const venta = await crearVenta(http, {
+      const solicitud = await solicitarVenta(http, {
         claveOperacion,
         clienteId: carrito.cliente.id,
         metodoPago: carrito.metodoPago,
@@ -207,16 +206,9 @@ export function NuevaVenta() {
       });
       intento.registrar('exito');
       marcarIncierto(null);
-      registrarFactura({
-        facturaId: venta.facturaId,
-        numeroFactura: venta.numeroFactura,
-        encf: venta.encf,
-        total: venta.total,
-        emitidaEn: new Date().toISOString(),
-      });
       despachar({ tipo: 'vaciar' });
-      const estado: EstadoVentaEmitida = { venta };
-      navegar(`/facturas/${venta.facturaId}`, { state: estado });
+      const estado: EstadoSolicitudEnviada = { solicitud };
+      navegar(`/ventas/${solicitud.ventaId}`, { state: estado });
     } catch (error) {
       const definitivo = error instanceof ApiError && error.status < 500;
       intento.registrar(definitivo ? 'rechazo' : 'incierto');
@@ -238,7 +230,10 @@ export function NuevaVenta() {
       <header className="pagina__encabezado">
         <div>
           <h1 id="titulo-venta">Nueva venta</h1>
-          <p className="texto-tenue">La factura electrónica (e-CF) se emite al confirmar.</p>
+          <p className="texto-tenue">
+            La venta queda pendiente hasta que otra persona con permiso la autorice; al autorizarla se emite la factura electrónica
+            (e-CF) y se descarga el inventario.
+          </p>
         </div>
         {carrito.lineas.length > 0 && !bloqueado && (
           <button type="button" className="boton boton--fantasma-oscuro" onClick={() => despachar({ tipo: 'vaciar' })}>
@@ -254,7 +249,7 @@ export function NuevaVenta() {
           titulo={envio.error instanceof ApiError ? envio.error.explicacion : 'La venta no se registró.'}
         >
           <DetalleError error={envio.error} />
-          <p className="texto-tenue">La venta no se registró. Corrija lo indicado y vuelva a emitirla.</p>
+          <p className="texto-tenue">La venta no se registró. Corrija lo indicado y vuelva a enviarla.</p>
         </Aviso>
       )}
 
@@ -265,7 +260,7 @@ export function NuevaVenta() {
           titulo="No sabemos si la venta se registró."
           acciones={
             <>
-              <button type="button" className="boton boton--primario" onClick={emitir}>
+              <button type="button" className="boton boton--primario" onClick={enviar}>
                 Reintentar envío
               </button>
               <button type="button" className="boton boton--secundario" onClick={descartarIntento}>
@@ -276,7 +271,7 @@ export function NuevaVenta() {
         >
           <p>{envio.error instanceof ErrorRed ? envio.error.message : envio.error instanceof ApiError ? envio.error.explicacion : 'Error inesperado.'}</p>
           <p>
-            Reintentar es seguro: se envía la misma operación y, si ya se había registrado, el servidor devuelve la factura original sin
+            Reintentar es seguro: se envía la misma operación y, si ya se había registrado, el servidor devuelve la venta original sin
             duplicarla. El carrito queda bloqueado hasta confirmar el resultado.
           </p>
         </Aviso>
@@ -349,7 +344,7 @@ export function NuevaVenta() {
                               id={`cant-${l.productoId}`}
                               className="entrada-numero"
                               min={1}
-                              max={cantidadMaxima(l)}
+                              max={MAXIMA_CANTIDAD}
                               valor={l.cantidad}
                               alCambiar={(cantidad) => despachar({ tipo: 'cantidad', productoId: l.productoId, cantidad })}
                             />
@@ -460,11 +455,11 @@ export function NuevaVenta() {
             </div>
           </dl>
           <p className="nota">
-            Total de referencia. El total oficial lo calcula el servidor al emitir la factura, con el precio y la tasa vigentes.
+            Total de referencia. El total oficial lo calcula el servidor al autorizar la venta, con el precio y la tasa vigentes.
           </p>
 
           {avisos.length > 0 && (
-            <Aviso tipo="advertencia" titulo="Revise antes de emitir">
+            <Aviso tipo="advertencia" titulo="Revise antes de enviar">
               <ul className="aviso__lista">
                 {avisos.map((a) => (
                   <li key={a}>{a}</li>
@@ -476,14 +471,14 @@ export function NuevaVenta() {
           <button
             type="button"
             className="boton boton--primario boton--bloque boton--grande"
-            onClick={emitir}
+            onClick={enviar}
             disabled={!listo || bloqueado}
-            aria-describedby={!listo ? 'ayuda-emitir' : undefined}
+            aria-describedby={!listo ? 'ayuda-enviar' : undefined}
           >
-            {envio.fase === 'enviando' ? 'Emitiendo factura…' : 'Emitir factura'}
+            {envio.fase === 'enviando' ? 'Enviando…' : 'Enviar a autorización'}
           </button>
           {!listo && (
-            <p id="ayuda-emitir" className="campo__ayuda">
+            <p id="ayuda-enviar" className="campo__ayuda">
               Elija un cliente y agregue al menos un producto.
             </p>
           )}

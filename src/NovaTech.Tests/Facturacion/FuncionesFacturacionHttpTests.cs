@@ -48,7 +48,9 @@ public class FuncionesFacturacionHttpTests : IClassFixture<NovaTechWebFactory>
             ["Lineas[0].DescuentoPorcentaje"] = "0"
         });
         var ventaId = guardar.Headers.Location!.OriginalString.Split('/').Last();
-        var emitir = await NovaTechWebFactory.EnviarFormularioAsync(cliente, $"/Facturacion/Emitir/{ventaId}", new Dictionary<string, string>());
+        // Autoriza otra persona: nadie emite su propia venta.
+        var autorizador = await _factory.CrearClienteAutenticadoAsync(NovaTechWebFactory.AdminEmail);
+        var emitir = await NovaTechWebFactory.EnviarFormularioAsync(autorizador, $"/Facturacion/Emitir/{ventaId}", new Dictionary<string, string>());
         emitir.Headers.Location!.OriginalString.Should().Contain("/Facturacion/Details/");
         var facturaId = int.Parse(emitir.Headers.Location.OriginalString.Split('/').Last());
         var cuentaId = await _factory.EnContextoAsync(c => c.CuentasPorCobrar.Where(x => x.FacturaId == facturaId).Select(x => x.Id).SingleAsync());

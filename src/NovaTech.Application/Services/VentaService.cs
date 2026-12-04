@@ -59,6 +59,7 @@ public class VentaService : IVentaService
                 CalculoVenta.TipoPara(c.TipoDocumento)))
             .ToList();
 
+        var veExistencias = MatrizPermisos.Tiene(_usuario.Rol, Permisos.InventarioVer);
         var productos = await _context.Productos
             .AsNoTracking()
             // Se listan también los agotados: una prefactura es una cotización y la existencia se valida al emitir.
@@ -70,7 +71,8 @@ public class VentaService : IVentaService
                 p.CodigoSKU,
                 p.Nombre,
                 p.PrecioUnitario,
-                p.Inventario!.CantidadStock))
+                veExistencias ? p.Inventario!.CantidadStock : null,
+                p.Inventario!.CantidadStock > 0))
             .ToListAsync();
 
         return new FormularioVentaDto(clientes, productos, _opciones.TasaItbis, PoliticaVentas.DescuentoMaximoPorcentaje(_usuario.Rol));
@@ -82,24 +84,47 @@ public class VentaService : IVentaService
     // Prefactura: una venta en estado Pendiente. No descuenta inventario, no consume e-NCF y se puede borrar.
     // ----------------------------------------------------------------------------------------------------------
 
+    public const string MensajeClaveAjena = "La clave de operación ya está en uso. Genere una clave nueva.";
+
     private const string MensajeNoEsPrefactura = "La prefactura no existe o ya fue emitida.";
 
     private IQueryable<Venta> Prefacturas() =>
         _context.Ventas.IgnoreQueryFilters().AlcanceDeVentas(_usuario).Where(v => v.EstadoVenta == EstadoVenta.Pendiente);
 
-    public async Task<ResultadoVenta> GuardarPrefacturaAsync(VentaCreateViewModel model)
+    /// <summary>
+    /// Solo quien vendió cambia su venta pendiente. Quien autoriza la revisa, la autoriza o la rechaza, pero no la edita:
+    /// si pudiera, terminaría autorizando un cambio suyo y el control de cuatro ojos se perdería.
+    /// </summary>
+    private IQueryable<Venta> PrefacturasPropias()
     {
-        if (_usuario.Id is not { } usuarioId) return new ResultadoVenta(false, "No se pudo identificar al usuario que registra la venta.");
+        var id = _usuario.Id ?? -1;
+        return Prefacturas().Where(v => v.UsuarioId == id);
+    }
+
+    public Task<ResultadoVenta> GuardarPrefacturaAsync(VentaCreateViewModel model) => GuardarAsync(model, esSolicitud: false);
+
+    public Task<ResultadoVenta> SolicitarAsync(VentaCreateViewModel model) => GuardarAsync(model, esSolicitud: true);
+
+    /// <param name="esSolicitud">Venta del punto de venta: verifica de entrada que haya existencia y trata cualquier reintento
+    /// con la misma clave como idempotente, aunque la venta ya se haya autorizado o rechazado.</param>
+    private async Task<ResultadoVenta> GuardarAsync(VentaCreateViewModel model, bool esSolicitud)
+    {
+        if (_usuario.Id is not { } usuarioId) return new ResultadoVenta(false, "No se pudo identificar al usuario que registra la venta.", Motivo: MotivoRechazoVenta.Validacion);
 
         // Idempotencia: un doble clic en Guardar no crea dos prefacturas.
-        if (await BuscarPorClaveAsync(model.ClaveOperacion) is { } previa) return previa;
+        if (await BuscarPorClaveAsync(model.ClaveOperacion, esSolicitud) is { } previa) return previa;
 
         try
         {
             await using var transaccion = await _context.Database.BeginTransactionAsync();
 
             var construido = await ConstructorPrefactura.ConstruirAsync(_context, _usuario.Rol, model);
-            if (construido.Error is not null) return new ResultadoVenta(false, construido.Error);
+            if (construido.Error is not null) return new ResultadoVenta(false, construido.Error, Motivo: construido.Motivo);
+
+            if (esSolicitud && await SinExistenciaAsync(construido.Lineas!) is { } agotado)
+            {
+                return new ResultadoVenta(false, agotado, Motivo: MotivoRechazoVenta.StockInsuficiente);
+            }
 
             var ahora = DateTime.UtcNow;
             var venta = new Venta
@@ -122,21 +147,76 @@ public class VentaService : IVentaService
             await _context.SaveChangesAsync();
             await transaccion.CommitAsync();
 
-            return new ResultadoVenta(true, $"Prefactura {venta.NumeroVenta} guardada. Todavía no tiene valor fiscal.", venta.Id, venta.NumeroVenta);
+            var mensaje = esSolicitud
+                ? $"Venta {venta.NumeroVenta} enviada. Queda pendiente hasta que la autorice un supervisor; el inventario se descuenta al autorizarla."
+                : $"Prefactura {venta.NumeroVenta} guardada. Todavía no tiene valor fiscal: queda pendiente de autorización.";
+            return new ResultadoVenta(true, mensaje, venta.Id, venta.NumeroVenta);
         }
         catch (DbUpdateException)
         {
             _context.ChangeTracker.Clear();
-            if (await BuscarPorClaveAsync(model.ClaveOperacion) is { } concurrente) return concurrente;
+            if (await BuscarPorClaveAsync(model.ClaveOperacion, esSolicitud) is { } concurrente) return concurrente;
             throw;
         }
+    }
+
+    /// <summary>
+    /// Primera línea sin existencia suficiente, con un mensaje que no dice cuántas unidades hay: el punto de venta solo sabe
+    /// si alcanza o no. La verificación definitiva, atómica, ocurre al autorizar.
+    /// </summary>
+    private async Task<string?> SinExistenciaAsync(IReadOnlyCollection<DetalleVenta> lineas)
+    {
+        var ids = lineas.Select(l => l.ProductoId).ToList();
+        var existencias = await _context.Inventarios.AsNoTracking()
+            .Where(i => ids.Contains(i.ProductoId))
+            .ToDictionaryAsync(i => i.ProductoId, i => i.CantidadStock);
+
+        var faltante = lineas.FirstOrDefault(l => existencias.GetValueOrDefault(l.ProductoId) < l.Cantidad);
+        return faltante is null
+            ? null
+            : $"No hay existencia suficiente de {faltante.Producto.CodigoSKU} - {faltante.Producto.Nombre} para la cantidad pedida. La venta no se envió.";
+    }
+
+    public async Task<ResultadoVenta> RechazarAsync(int id, string motivo)
+    {
+        if (!PoliticaAutorizacion.PuedeRevisar(_usuario))
+        {
+            return new ResultadoVenta(false, PoliticaAutorizacion.MensajeSinPermiso, Motivo: MotivoRechazoVenta.AutorizacionNoPermitida);
+        }
+
+        if (PoliticaAutorizacion.NormalizarMotivo(motivo) is not { } texto)
+        {
+            return new ResultadoVenta(false, PoliticaAutorizacion.MensajeMotivo, Motivo: MotivoRechazoVenta.Validacion);
+        }
+
+        var ahora = DateTime.UtcNow;
+        await using var transaccion = await _context.Database.BeginTransactionAsync();
+
+        // UPDATE condicionado: si otra persona la autorizó o la rechazó al mismo tiempo, esta solicitud no afecta la fila.
+        var filas = await Prefacturas()
+            .Where(v => v.Id == id)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(v => v.EstadoVenta, EstadoVenta.Rechazada)
+                .SetProperty(v => v.RevisadaPorId, _usuario.Id)
+                .SetProperty(v => v.FechaRevision, ahora)
+                .SetProperty(v => v.MotivoRechazo, texto)
+                .SetProperty(v => v.ModifiedAt, ahora)
+                .SetProperty(v => v.ModifiedBy, _usuario.Nombre));
+        if (filas == 0) return new ResultadoVenta(false, "La venta no existe o ya no está pendiente de autorización.", Motivo: MotivoRechazoVenta.Concurrencia);
+
+        var numero = await _context.Ventas.IgnoreQueryFilters().Where(v => v.Id == id).Select(v => v.NumeroVenta).SingleAsync();
+        _context.RegistrosAuditoria.Add(AuditoriaService.Crear(_usuario, "VentaRechazada", nameof(Venta), numero, $"Motivo: {texto}"));
+        await _context.SaveChangesAsync();
+        await transaccion.CommitAsync();
+
+        return new ResultadoVenta(true, $"Venta {numero} rechazada. El inventario no se tocó.", id, numero);
     }
 
     public async Task<ResultadoVenta> ActualizarPrefacturaAsync(int id, VentaCreateViewModel model)
     {
         if (model.RowVersion is not { Length: > 0 } version) return new ResultadoVenta(false, MensajesNegocio.VersionRegistroRequerida);
 
-        var venta = await Prefacturas().Include(v => v.Detalles).FirstOrDefaultAsync(v => v.Id == id);
+        var venta = await PrefacturasPropias().Include(v => v.Detalles).FirstOrDefaultAsync(v => v.Id == id);
         if (venta is null) return new ResultadoVenta(false, MensajeNoEsPrefactura);
 
         var construido = await ConstructorPrefactura.ConstruirAsync(_context, _usuario.Rol, model);
@@ -168,7 +248,7 @@ public class VentaService : IVentaService
 
     public async Task<ResultadoVenta> EliminarPrefacturaAsync(int id)
     {
-        var venta = await Prefacturas().Include(v => v.Detalles).FirstOrDefaultAsync(v => v.Id == id);
+        var venta = await PrefacturasPropias().Include(v => v.Detalles).FirstOrDefaultAsync(v => v.Id == id);
         if (venta is null) return new ResultadoVenta(false, MensajeNoEsPrefactura);
 
         _context.DetallesVenta.RemoveRange(venta.Detalles);
@@ -192,7 +272,7 @@ public class VentaService : IVentaService
 
     public async Task<VentaCreateViewModel?> ObtenerPrefacturaParaEdicionAsync(int id)
     {
-        var venta = await Prefacturas().AsNoTracking().Include(v => v.Detalles).FirstOrDefaultAsync(v => v.Id == id);
+        var venta = await PrefacturasPropias().AsNoTracking().Include(v => v.Detalles).FirstOrDefaultAsync(v => v.Id == id);
 
         return venta is null
             ? null
@@ -223,6 +303,7 @@ public class VentaService : IVentaService
         if (venta is null) return null;
 
         var avisos = new List<string>();
+        var veExistencias = MatrizPermisos.Tiene(_usuario.Rol, Permisos.InventarioVer);
         if (!venta.Cliente.IsActive) avisos.Add($"El cliente {venta.Cliente.NombreCompleto} está inactivo; no se podrá emitir.");
 
         var cambioPrecio = false;
@@ -240,7 +321,9 @@ public class VentaService : IVentaService
             var existencia = producto.Inventario?.CantidadStock ?? 0;
             if (existencia < linea.Cantidad)
             {
-                avisos.Add($"Existencia insuficiente de {producto.CodigoSKU} - {producto.Nombre}: hay {existencia} y la prefactura pide {linea.Cantidad}.");
+                avisos.Add(veExistencias
+                    ? $"Existencia insuficiente de {producto.CodigoSKU} - {producto.Nombre}: hay {existencia} y la prefactura pide {linea.Cantidad}."
+                    : $"No hay existencia suficiente de {producto.CodigoSKU} - {producto.Nombre} para la cantidad pedida.");
             }
         }
 
@@ -274,7 +357,7 @@ public class VentaService : IVentaService
             Total = venta.TotalGeneral
         };
 
-        return new PrefacturaVistaPreviaDto(venta.Id, documento, avisos, tipo);
+        return new PrefacturaVistaPreviaDto(venta.Id, documento, avisos, tipo, venta.UsuarioId == _usuario.Id);
     }
 
     public Task<ResultadoPaginado<VentaListItemDto>> ListarPrefacturasAsync(VentaFiltroViewModel filtro)
@@ -283,7 +366,7 @@ public class VentaService : IVentaService
         return ListarAsync(filtro);
     }
 
-    private async Task<ResultadoVenta?> BuscarPorClaveAsync(Guid clave)
+    private async Task<ResultadoVenta?> BuscarPorClaveAsync(Guid clave, bool esSolicitud)
     {
         var existente = await _context.Ventas
             .AsNoTracking()
@@ -294,7 +377,13 @@ public class VentaService : IVentaService
         if (existente is null) return null;
         if (existente.UsuarioId != _usuario.Id)
         {
-            return new ResultadoVenta(false, "La clave de operación ya está en uso. Genere una clave nueva.");
+            return new ResultadoVenta(false, MensajeClaveAjena, Motivo: MotivoRechazoVenta.Concurrencia);
+        }
+
+        // El punto de venta reintenta tras un corte de red: devuelve la venta original en el estado en que esté.
+        if (esSolicitud)
+        {
+            return new ResultadoVenta(true, $"La venta {existente.NumeroVenta} ya había sido enviada; no se duplicó.", existente.Id, existente.NumeroVenta, EsReintento: true);
         }
 
         return existente.EstadoVenta == EstadoVenta.Pendiente
@@ -358,10 +447,17 @@ public class VentaService : IVentaService
                 v.Id,
                 v.NumeroVenta,
                 v.FechaVenta,
+                v.ClienteId,
                 Cliente = v.Cliente.NombreCompleto,
                 Documento = v.Cliente.NumeroDocumento,
+                v.UsuarioId,
                 Vendedor = v.Usuario.NombreCompleto,
                 v.EstadoVenta,
+                v.MetodoPago,
+                v.DiasCredito,
+                RevisadaPor = v.RevisadaPor != null ? v.RevisadaPor.NombreCompleto : null,
+                v.FechaRevision,
+                v.MotivoRechazo,
                 v.SubTotal,
                 v.DescuentoTotal,
                 v.ImpuestoTotal,
@@ -370,15 +466,16 @@ public class VentaService : IVentaService
                 NumeroFactura = v.Factura != null ? v.Factura.NumeroFactura : null,
                 Lineas = v.Detalles
                     .OrderBy(d => d.Id)
-                    .Select(d => new VentaLineaDetalleDto(d.Producto.CodigoSKU, d.Producto.Nombre, d.Cantidad, d.PrecioUnitario, d.Descuento, d.SubTotalLinea))
+                    .Select(d => new VentaLineaDetalleDto(d.ProductoId, d.Producto.CodigoSKU, d.Producto.Nombre, d.Cantidad, d.PrecioUnitario, d.DescuentoPorcentaje, d.Descuento, d.SubTotalLinea))
                     .ToList()
             })
             .FirstOrDefaultAsync();
 
         return venta is null
             ? null
-            : new VentaDetalleDto(venta.Id, venta.NumeroVenta, venta.FechaVenta, venta.Cliente, venta.Documento, venta.Vendedor, venta.EstadoVenta,
-                venta.SubTotal, venta.DescuentoTotal, venta.ImpuestoTotal, venta.TotalGeneral, venta.FacturaId, venta.NumeroFactura, venta.Lineas);
+            : new VentaDetalleDto(venta.Id, venta.NumeroVenta, venta.FechaVenta, venta.ClienteId, venta.Cliente, venta.Documento, venta.UsuarioId, venta.Vendedor,
+                venta.EstadoVenta, venta.MetodoPago, venta.DiasCredito, venta.SubTotal, venta.DescuentoTotal, venta.ImpuestoTotal, venta.TotalGeneral,
+                venta.FacturaId, venta.NumeroFactura, venta.RevisadaPor, venta.FechaRevision, venta.MotivoRechazo, venta.Lineas);
     }
 }
 

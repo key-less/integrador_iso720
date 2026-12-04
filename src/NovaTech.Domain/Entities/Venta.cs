@@ -18,10 +18,15 @@ public class Venta : BaseEntity
     /// <summary>Forma de pago elegida en la prefactura; la factura la copia al emitirse.</summary>
     public MetodoPago MetodoPago { get; set; } = MetodoPago.Efectivo;
     public int DiasCredito { get; set; }
+    /// <summary>Quien autorizó (y emitió) o rechazó la venta. Nunca es quien la vendió.</summary>
+    public int? RevisadaPorId { get; set; }
+    public DateTime? FechaRevision { get; set; }
+    public string? MotivoRechazo { get; set; }
     public byte[] RowVersion { get; set; } = [];
 
     public Cliente Cliente { get; set; } = null!;
     public Usuario Usuario { get; set; } = null!;
+    public Usuario? RevisadaPor { get; set; }
     public ICollection<DetalleVenta> Detalles { get; set; } = new HashSet<DetalleVenta>();
     public Factura? Factura { get; set; }
 }

@@ -151,6 +151,7 @@ export const PERMISOS = {
   clientesVer: 'Clientes.Ver',
   clientesCrear: 'Clientes.Crear',
   ventasCrear: 'Ventas.Crear',
-  facturacionEmitir: 'Facturacion.Emitir',
+  ventasVerPropias: 'Ventas.VerPropias',
+  ventasAutorizar: 'Ventas.Autorizar',
   facturacionVer: 'Facturacion.Ver',
 } as const;

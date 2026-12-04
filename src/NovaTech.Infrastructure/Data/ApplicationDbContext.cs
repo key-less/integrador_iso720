@@ -40,6 +40,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<NotificacionVenta> NotificacionesVenta { get; set; } = null!;
     public DbSet<NotificacionPago> NotificacionesPago { get; set; } = null!;
     public DbSet<ResumenVentasDiario> ResumenesVentasDiarios { get; set; } = null!;
+    public DbSet<CierreCaja> CierresCaja { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

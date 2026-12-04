@@ -21,7 +21,7 @@ Los controladores y rutas son:
 | `POST /api/auth/token` | `AuthApiController` | Emitir token para un usuario autenticado. |
 | `POST /api/auth/intercambio` | `AuthApiController` | Canjear el código del login único y su verificador PKCE por un token: 200, 400 datos inválidos, 401 código vencido, usado, con otro verificador o de un usuario desactivado. Límite de 10 canjes por minuto por IP. |
 | `GET /api/clientes`, `GET /api/clientes/{id}` | `ClientesApiController` | Consultar clientes y crédito disponible. |
-| `GET /api/productos`, `GET /api/productos/{id}` | `ProductosApiController` | Consultar catálogo, existencia y filtros. |
+| `GET /api/productos`, `GET /api/productos/{id}` | `ProductosApiController` | Consultar catálogo, existencia y filtros: `q`, `categoriaId`, `estado` (`Activos` por defecto, `Inactivos`, `Todos`) y `existencia` (`Todas`, `ConStock`, `Agotados`, `BajoMinimo`; `soloConStock=true` se mantiene como equivalente de `ConStock`). `BajoMinimo` exige `Inventario.Ver` (403 al Vendedor), porque revela el nivel de existencia. |
 | `POST /api/clientes` | `ClientesApiController` | Registrar un cliente (permiso `Clientes.Crear`): 201, 400 datos inválidos, 409 documento o email repetido. |
 | `POST /api/productos` | `ProductosApiController` | Registrar un producto con existencia 0 (permiso `Productos.Crear`): 201, 400, 409 SKU repetido, 422 categoría no disponible o precio menor que costo. |
 | `GET /api/categorias` | `CategoriasApiController` | Listar las categorías activas, ordenadas por nombre (permiso `Categorias.Ver`); alimenta el formulario de alta de productos. |
@@ -80,9 +80,9 @@ Archivos de referencia: `src/NovaTech.Worker/Consumo/{ConsumidorVentasRabbitMq,M
 
 ## SPA React
 
-La SPA en `clients/novatech-spa` se sirve por HTTPS en `https://localhost:5173` y consulta la API configurada en `VITE_API_URL` (por defecto `https://localhost:7180`). La SPA no tiene formulario de contraseña: entra por el login único de la Web (sección siguiente). `AuthContext` conserva el JWT sólo en memoria: no lo escribe en `localStorage` ni `sessionStorage`; al recargar, pide otro código a la Web, que lo emite sin volver a pedir la contraseña mientras su sesión siga abierta. `RutaProtegida` y los permisos del menú guían la interfaz, mientras el servidor valida cada solicitud.
+NovaTech.Web compila la SPA en `clients/novatech-spa` y la sirve en `/punto-de-venta/` con la API en el mismo origen. En desarrollo independiente, Vite escucha en `https://localhost:5173` y consulta la API configurada en `VITE_API_URL` (por defecto `https://localhost:7180`). La SPA no tiene formulario de contraseña: entra por el login único de la Web (sección siguiente). `AuthContext` conserva el JWT sólo en memoria: no lo escribe en `localStorage` ni `sessionStorage`; al recargar, pide otro código a la Web, que lo emite sin volver a pedir la contraseña mientras su sesión siga abierta. `RutaProtegida` y los permisos del menú guían la interfaz, mientras el servidor valida cada solicitud.
 
-`Catalogo` lista/busca productos y administra el carrito. `NuevaVenta` envía `POST /api/ventas` con una clave de operación estable para poder reintentar sin duplicar una venta. `carrito.ts` calcula en centavos un total referencial; `CalculoVenta` del servidor decide el precio, descuento e impuesto oficiales. `Facturas` permite abrir por ID y `Factura` muestra el detalle, cobros/recibos, notas de crédito, estado DGII y descarga del PDF como Blob.
+`Catalogo` lista/busca productos y administra el carrito. Filtra por categoría, estado y existencia; por defecto muestra también los descontinuados (insignia «Inactivo») y los agotados, con el botón Agregar deshabilitado, para que el vendedor sepa qué no puede vender. `NuevaVenta` envía `POST /api/ventas` con una clave de operación estable para poder reintentar sin duplicar una venta. `carrito.ts` calcula en centavos un total referencial; `CalculoVenta` del servidor decide el precio, descuento e impuesto oficiales. `Facturas` permite abrir por ID y `Factura` muestra el detalle, cobros/recibos, notas de crédito, estado DGII y descarga del PDF como Blob.
 
 `NuevoCliente` (`/clientes/nuevo`) y `NuevoProducto` (`/productos/nuevo`) registran clientes y productos con `POST /api/clientes` y `POST /api/productos`. Solo aparecen para los roles con `Clientes.Crear` o con `Productos.Crear` y `Categorias.Ver`. `altas/validacion.ts` repite en el navegador las reglas de forma de la API (obligatorios, largos, RNC de 9 dígitos, cédula de 11, precio no menor que el costo); el dígito verificador y los duplicados los decide el servidor. Un 400 se muestra junto a cada campo, un 409 `Duplicado` o un 422 se explica en lenguaje de negocio y, si no hubo respuesta, se avisa que reintentar es seguro porque la API rechaza el registro repetido. Capturas `111` a `114`.
 
@@ -106,7 +106,7 @@ un solo sistema: la misma marca **N**, la misma paleta y un solo login, el de la
    solo hasta volver y abre `GET /Account/AutorizarSpa?state=…&desafio=…`, con el desafío = SHA-256 del verificador.
 2. `AccountController.AutorizarSpa` exige la cookie de la Web. Sin sesión, el usuario pasa por el login de la Web y
    vuelve a la misma URL. Con sesión, `CodigosAccesoSpa` emite un código aleatorio de 32 bytes y responde
-   `302` a `https://localhost:5173/sso#codigo=…&state=…` con `Cache-Control: no-store`.
+   `302` a `/punto-de-venta/sso#codigo=…&state=…` con `Cache-Control: no-store`. En modo independiente, el destino usa la URL HTTPS de `Spa:Url`.
 3. `/sso` borra el fragmento de la barra de direcciones, comprueba que el `state` sea el que generó esa pestaña y canjea
    el código con el verificador en `POST /api/auth/intercambio`. La respuesta es la misma de `POST /api/auth/token`.
 4. **Cerrar sesión** en la SPA descarta el token y abre `GET /Account/Logout`, que pide confirmar; el `POST` (con
@@ -163,6 +163,39 @@ Ningún formulario pide escribir números. La prefactura recibe `P-AAAA-000001` 
 ### Límites
 
 - La edición de parámetros fiscales requiere definir permisos, auditoría y efectos sobre comprobantes futuros; la pantalla actual solo consulta.
-- La SPA emite directamente por `POST /api/ventas`; los flujos de prefactura, devolución y anulación se operan desde la Web Razor.
+- Desde el 2026-12-03 ninguna venta se factura sin autorización (sección siguiente); los flujos de devolución y anulación se operan desde la Web Razor.
 - Los rangos e-NCF de demostración (`1..5000`) vencen el 31/12/2027.
 - Las notas E34 sobre facturas de más de 30 días usan la misma fórmula de ITBIS; adaptarla queda fuera del alcance de la demostración.
+
+## Autorización de ventas y existencias ocultas (2026-12-03)
+
+Pedido del cliente: el punto de venta no debe mostrar cuánta mercancía hay, y ninguna venta descarga inventario sin la autorización de alguien con permiso. Se eligió el modelo de **cola de aprobación** (opción A): toda venta queda pendiente y otra persona la autoriza o la rechaza.
+
+| Regla | Implementación |
+|---|---|
+| Toda venta queda pendiente | Web: guardar la prefactura. API: `POST /api/ventas` responde **202** con `estado: Pendiente` y `Location: /api/ventas/{id}`; no crea factura ni toca inventario. El reintento con la misma `claveOperacion` devuelve 200 con la venta en el estado que tenga. |
+| Autorizar = emitir | `EmisionService.EmitirAsync` exige `Ventas.Autorizar` (Supervisor y Administrador). Descuenta el inventario, numera, firma el e-CF y graba el outbox en la misma transacción, y registra `RevisadaPorId`, `FechaRevision` y la auditoría `VentaAutorizada`. Web: botón «Autorizar y emitir factura». API: `POST /api/ventas/{id}/autorizar` (cuerpo opcional `totalConfirmado`). |
+| Cuatro ojos | Nadie autoriza su propia venta, aunque sea Administrador (`PoliticaAutorizacion.ImpedimentoParaAutorizar`, en el servicio). La API responde 403 con `codigo: AutorizacionNoPermitida`. Solo quien vendió edita o borra su venta pendiente: así quien autoriza no puede cambiarla y luego aprobarla. |
+| Rechazo | `POST /api/ventas/{id}/rechazar` con `motivo` (5 a 500 caracteres). El estado `Rechazada` es definitivo; se guarda el motivo, quién y cuándo (auditoría `VentaRechazada`). El UPDATE es condicional al estado `Pendiente`, así dos revisores simultáneos no pisan su decisión. |
+| Consulta | `GET /api/ventas?estado=` (propias, o todas con `Ventas.VerTodas`) y `GET /api/ventas/{id}` con `puedeAutorizar` y `puedeRechazar` calculados para el usuario. |
+| Existencias ocultas | El Vendedor pierde `Inventario.Ver`, `Reporte.Inventario` y `Facturacion.Emitir`. Sin `Inventario.Ver`, `ProductoApi` trae `disponible` y omite `stock` y `stockMinimo`; la Web muestra Disponible/Agotado en el catálogo y en el formulario de venta, y el aviso de existencia insuficiente no dice cuánto hay. La SPA nunca muestra cantidades, para ningún rol. |
+| SPA | «Nueva venta» envía a autorización y abre el detalle de la venta. «Mis ventas» (vendedor) y «Por autorizar» (supervisor) listan las ventas; el detalle permite autorizar (lleva a la factura) o rechazar con motivo. |
+
+Base de datos: migración `V33_AutorizacionVentas` (columnas nulas `RevisadaPorId` con FK restringida a `Usuarios`, `FechaRevision` y `MotivoRechazo`), incluida en `docs/script.sql`.
+
+### Cuadre de caja con aprobación
+
+Decisión del cliente (2026-12-03): la venta de contado se cuenta en la caja de **quien la vendió** y cobró al cliente, no en la de quien la autorizó. El cuadre del día lo envía ese cajero y lo aprueba un Supervisor o un Administrador distinto, con la misma regla de cuatro ojos que las ventas.
+
+| Regla | Implementación |
+|---|---|
+| Atribución | `CuadreCajaService` toma `Venta.UsuarioId` para las ventas de contado; los cobros de CxC siguen yendo a quien registró el recibo y las notas de crédito a quien las emitió. El evento `VentaRealizada` también lleva al vendedor. |
+| Permisos | `Caja.Cuadrar` (Vendedor, Supervisor, Facturación y Administrador) abre **Facturación → Cuadre de caja** y envía el cuadre propio. `Caja.AprobarCuadre` (Supervisor y Administrador) abre **Cuadres por aprobar**. Quien no ve todas las ventas solo ve su caja. |
+| Envío | El cajero declara efectivo, vouchers de tarjeta y transferencias contados, con una observación opcional. `CierreCajaService.EnviarAsync` guarda además lo que el sistema registró en ese momento (por método y devoluciones). Un cuadre vigente por cajero y día: índice único filtrado `IX_CierresCaja_CajeroId_Fecha` (`Estado <> 'Rechazado'`). No se cuadra un día futuro. |
+| Aprobación | Muestra sistema contra contado y la diferencia (negativa si falta dinero). Nadie aprueba ni rechaza su propio cuadre. Si la caja cambió después del envío, no se aprueba: se rechaza para que el cajero lo reenvíe. El UPDATE es condicional al estado `Pendiente`. |
+| Rechazo | Motivo de 5 a 500 caracteres. El cajero lo ve en su cuadre y envía uno nuevo. |
+| Auditoría | `CuadreCajaEnviado`, `CuadreCajaAprobado` y `CuadreCajaRechazado`. |
+
+Base de datos: migración `V34_CierresCaja` (tabla `CierresCaja`, con FK restringidas a `Usuarios` para el cajero y el revisor), incluida en `docs/script.sql`. Pruebas: TC255–TC262 y TC168, TC170 y TC207 actualizadas.
+
+Pruebas: TC241–TC253 en `docs/11`; Newman carpeta «3. Ventas» (`docs/evidencias/130_newman_autorizacion_ventas.txt`).

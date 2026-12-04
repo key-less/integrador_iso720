@@ -21,7 +21,7 @@ public class FacturasApiTests : IClassFixture<NovaTechWebFactory>
     {
         var datos = await _factory.SembrarAsync("f60a", stock: 20, precio: 1_000m);
         var vendedor = await _factory.ClienteApiAsync(NovaTechWebFactory.VendedorEmail);
-        var facturaId = await vendedor.VenderAsync(datos, cantidad: 2);
+        var facturaId = await vendedor.VenderAsync(_factory, datos, cantidad: 2);
 
         var respuesta = await vendedor.GetAsync($"/api/facturas/{facturaId}");
 
@@ -62,7 +62,7 @@ public class FacturasApiTests : IClassFixture<NovaTechWebFactory>
     {
         var datos = await _factory.SembrarAsync("f60b", stock: 20, precio: 1_000m);
         var vendedor = await _factory.ClienteApiAsync(NovaTechWebFactory.VendedorEmail);
-        var facturaId = await vendedor.VenderAsync(datos, cantidad: 2, metodoPago: "Credito");
+        var facturaId = await vendedor.VenderAsync(_factory, datos, cantidad: 2, metodoPago: "Credito");
 
         var json = await (await vendedor.GetAsync($"/api/facturas/{facturaId}")).JsonAsync();
 
@@ -78,7 +78,7 @@ public class FacturasApiTests : IClassFixture<NovaTechWebFactory>
         var datos = await _factory.SembrarAsync("f60c", stock: 20);
         var admin = await _factory.ClienteApiAsync(NovaTechWebFactory.AdminEmail);
         var vendedor = await _factory.ClienteApiAsync(NovaTechWebFactory.VendedorEmail);
-        var facturaId = await admin.VenderAsync(datos);
+        var facturaId = await admin.VenderAsync(_factory, datos);
 
         var problema = await (await vendedor.GetAsync($"/api/facturas/{facturaId}"))
             .DebeSerProblemaAsync(HttpStatusCode.NotFound);
@@ -99,7 +99,7 @@ public class FacturasApiTests : IClassFixture<NovaTechWebFactory>
     {
         var datos = await _factory.SembrarAsync("f60d", stock: 20);
         var vendedor = await _factory.ClienteApiAsync(NovaTechWebFactory.VendedorEmail);
-        var facturaId = await vendedor.VenderAsync(datos);
+        var facturaId = await vendedor.VenderAsync(_factory, datos);
 
         var respuesta = await vendedor.GetAsync($"/api/facturas/{facturaId}/pdf");
 
@@ -118,7 +118,7 @@ public class FacturasApiTests : IClassFixture<NovaTechWebFactory>
         var datos = await _factory.SembrarAsync("f60e", stock: 20);
         var admin = await _factory.ClienteApiAsync(NovaTechWebFactory.AdminEmail);
         var vendedor = await _factory.ClienteApiAsync(NovaTechWebFactory.VendedorEmail);
-        var facturaId = await admin.VenderAsync(datos);
+        var facturaId = await admin.VenderAsync(_factory, datos);
 
         await (await vendedor.GetAsync($"/api/facturas/{facturaId}/pdf"))
             .DebeSerProblemaAsync(HttpStatusCode.NotFound);

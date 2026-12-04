@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { API, crearApiFalsa, json, problema } from '../test/apiFalsa';
 import { construirUrl, crearClienteApi } from './cliente';
-import { crearVenta, canjearCodigo } from './endpoints';
+import { autorizarVenta, canjearCodigo, rechazarVenta, solicitarVenta } from './endpoints';
 import { ApiError, ErrorRed, explicarRechazo } from './errores';
 
 function cliente(fetch: typeof globalThis.fetch, token: string | null = 'abc', alNoAutorizado = vi.fn()) {
@@ -187,25 +187,51 @@ describe('cliente HTTP', () => {
   });
 });
 
-describe('crearVenta', () => {
-  it('201 es una venta nueva y expone el Location', async () => {
+describe('ventas con autorización', () => {
+  it('202 es una venta nueva, pendiente de autorización', async () => {
     const api = crearApiFalsa({
-      'POST /api/ventas': () => json({ ventaId: 1, facturaId: 42, esReintento: false }, 201, { Location: '/api/facturas/42' }),
+      'POST /api/ventas': () =>
+        json({ ventaId: 1, numeroVenta: 'VEN-1', estado: 'Pendiente', esReintento: false }, 202, { Location: '/api/ventas/1' }),
     });
     const { http } = cliente(api.fetch);
 
-    const r = await crearVenta(http, { claveOperacion: 'k', clienteId: 7, metodoPago: 'Efectivo', lineas: [] });
+    const r = await solicitarVenta(http, { claveOperacion: 'k', clienteId: 7, metodoPago: 'Efectivo', lineas: [] });
 
-    expect(r.esReintento).toBe(false);
-    expect(r.ubicacion).toBe('/api/facturas/42');
+    expect(r).toMatchObject({ ventaId: 1, estado: 'Pendiente', esReintento: false });
   });
 
   it('200 se trata como reintento aunque el cuerpo no lo diga', async () => {
-    const api = crearApiFalsa({ 'POST /api/ventas': () => json({ ventaId: 1, facturaId: 42, esReintento: false }, 200) });
+    const api = crearApiFalsa({ 'POST /api/ventas': () => json({ ventaId: 1, estado: 'Pendiente', esReintento: false }, 200) });
     const { http } = cliente(api.fetch);
 
-    const r = await crearVenta(http, { claveOperacion: 'k', clienteId: 7, metodoPago: 'Efectivo', lineas: [] });
+    const r = await solicitarVenta(http, { claveOperacion: 'k', clienteId: 7, metodoPago: 'Efectivo', lineas: [] });
 
     expect(r.esReintento).toBe(true);
+  });
+
+  it('autorizar envía el total que vio quien autoriza; rechazar envía el motivo', async () => {
+    const api = crearApiFalsa({
+      'POST /api/ventas/5/autorizar': () => json({ ventaId: 5, facturaId: 42 }),
+      'POST /api/ventas/6/rechazar': () => json({ id: 6, estado: 'Rechazada' }),
+    });
+    const { http } = cliente(api.fetch);
+
+    expect((await autorizarVenta(http, 5, 1180)).facturaId).toBe(42);
+    expect((await rechazarVenta(http, 6, 'Cliente sin documentos')).estado).toBe('Rechazada');
+    expect(api.solicitudes.map((s) => s.cuerpo)).toEqual([{ totalConfirmado: 1180 }, { motivo: 'Cliente sin documentos' }]);
+  });
+
+  it('un 403 por la regla de los cuatro ojos se explica en lenguaje de negocio', async () => {
+    const api = crearApiFalsa({
+      'POST /api/ventas/5/autorizar': () =>
+        problema(403, { title: 'Prohibido', codigo: 'AutorizacionNoPermitida', detail: 'No puede autorizar su propia venta.' }),
+    });
+    const { http } = cliente(api.fetch);
+
+    const error = (await autorizarVenta(http, 5, 1).catch((e: unknown) => e)) as ApiError;
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.explicacion).toBe(explicarRechazo('AutorizacionNoPermitida'));
+    expect(error.detalle).toBe('No puede autorizar su propia venta.');
   });
 });

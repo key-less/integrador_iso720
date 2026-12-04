@@ -71,7 +71,8 @@ public record ClienteVentaDto(int Id, string NombreCompleto, string NumeroDocume
     public decimal CreditoDisponible => Math.Max(0, LimiteCredito - SaldoPendiente);
 }
 
-public record ProductoVentaDto(int Id, string CodigoSKU, string Nombre, decimal PrecioUnitario, int Disponible);
+/// <param name="Existencia">Cantidad en inventario; <c>null</c> para quien no tiene <c>Inventario.Ver</c>, que solo sabe si hay existencia.</param>
+public record ProductoVentaDto(int Id, string CodigoSKU, string Nombre, decimal PrecioUnitario, int? Existencia, bool HayExistencia);
 
 public record FormularioVentaDto(IReadOnlyList<ClienteVentaDto> Clientes, IReadOnlyList<ProductoVentaDto> Productos, decimal TasaItbis, decimal DescuentoMaximoPorcentaje);
 
@@ -100,7 +101,9 @@ public enum MotivoRechazoVenta
     /// <summary>El rango de e-NCF autorizado por la DGII está agotado o vencido.</summary>
     SecuenciaAgotada,
     /// <summary>No se pudo generar o firmar el comprobante electrónico.</summary>
-    ErrorEmision
+    ErrorEmision,
+    /// <summary>El usuario no puede autorizar o rechazar esta venta: le falta el permiso o la venta es suya.</summary>
+    AutorizacionNoPermitida
 }
 
 public record ResultadoVenta(bool Exito, string Mensaje, int? VentaId = null, string? NumeroVenta = null, string? NumeroFactura = null, bool EsReintento = false, int? FacturaId = null,
@@ -117,22 +120,29 @@ public record VentaListItemDto(
     EstadoVenta EstadoVenta,
     decimal TotalGeneral);
 
-public record VentaLineaDetalleDto(string CodigoSKU, string Producto, int Cantidad, decimal PrecioUnitario, decimal Descuento, decimal SubTotalLinea);
+public record VentaLineaDetalleDto(int ProductoId, string CodigoSKU, string Producto, int Cantidad, decimal PrecioUnitario, decimal DescuentoPorcentaje, decimal Descuento, decimal SubTotalLinea);
 
 public record VentaDetalleDto(
     int Id,
     string NumeroVenta,
     DateTime FechaVenta,
+    int ClienteId,
     string Cliente,
     string DocumentoCliente,
+    int VendedorId,
     string Vendedor,
     EstadoVenta EstadoVenta,
+    MetodoPago MetodoPago,
+    int DiasCredito,
     decimal SubTotal,
     decimal DescuentoTotal,
     decimal ImpuestoTotal,
     decimal TotalGeneral,
     int? FacturaId,
     string? NumeroFactura,
+    string? RevisadaPor,
+    DateTime? FechaRevision,
+    string? MotivoRechazo,
     IReadOnlyList<VentaLineaDetalleDto> Lineas);
 
 public class VentaFiltroViewModel : IValidatableObject

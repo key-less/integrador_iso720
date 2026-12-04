@@ -17,20 +17,23 @@ public static class MatrizPermisos
                 Permisos.ProductosVer, Permisos.ProductosCrear, Permisos.ProductosEditar,
                 Permisos.CategoriasVer, Permisos.CategoriasGestionar,
                 Permisos.InventarioVer, Permisos.InventarioGestionar,
-                Permisos.VentasCrear, Permisos.VentasVerPropias, Permisos.VentasVerTodas,
+                Permisos.VentasCrear, Permisos.VentasVerPropias, Permisos.VentasVerTodas, Permisos.VentasAutorizar,
                 Permisos.FacturacionVer, Permisos.FacturacionCobrar, Permisos.FacturacionEmitir, Permisos.FacturacionNotaCredito,
+                Permisos.CajaCuadrar, Permisos.CajaAprobarCuadre,
                 Permisos.ReporteVentas, Permisos.ReporteInventario, Permisos.ReporteProductosVendidos,
                 Permisos.ReporteCuentasPorCobrar, Permisos.ReportesExportar, Permisos.ReporteFiscal
             },
 
+            // El vendedor solicita ventas, pero no las autoriza ni ve cantidades en existencia: solo si un producto
+            // está disponible o agotado. Su venta queda pendiente hasta que un Supervisor o un Administrador la autoriza.
+            // Cobra al cliente, así que cuadra su caja; el cuadre lo aprueba un Supervisor o un Administrador.
             [RolesSistema.Vendedor] = new HashSet<string>
             {
                 Permisos.ClientesVer, Permisos.ClientesCrear,
                 Permisos.ProductosVer, Permisos.CategoriasVer,
-                Permisos.InventarioVer,
                 Permisos.VentasCrear, Permisos.VentasVerPropias,
-                Permisos.FacturacionVer, Permisos.FacturacionEmitir,
-                Permisos.ReporteVentas, Permisos.ReporteInventario, Permisos.ReporteProductosVendidos,
+                Permisos.FacturacionVer, Permisos.CajaCuadrar,
+                Permisos.ReporteVentas, Permisos.ReporteProductosVendidos,
                 Permisos.ReportesExportar
             },
 
@@ -43,7 +46,7 @@ public static class MatrizPermisos
 
             [RolesSistema.Facturacion] = new HashSet<string>
             {
-                Permisos.ClientesVer, Permisos.FacturacionVer, Permisos.FacturacionCobrar,
+                Permisos.ClientesVer, Permisos.FacturacionVer, Permisos.FacturacionCobrar, Permisos.CajaCuadrar,
                 Permisos.ReporteCuentasPorCobrar, Permisos.ReportesExportar, Permisos.VentasVerTodas,
                 Permisos.ReporteFiscal
             }

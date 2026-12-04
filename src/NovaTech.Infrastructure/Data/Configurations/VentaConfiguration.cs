@@ -6,6 +6,8 @@ namespace NovaTech.Infrastructure.Data.Configurations;
 
 public class VentaConfiguration : IEntityTypeConfiguration<Venta>
 {
+    public const int MotivoRechazoLongitudMaxima = 500;
+
     public void Configure(EntityTypeBuilder<Venta> builder)
     {
         builder.ToTable("Ventas", t =>
@@ -25,6 +27,7 @@ public class VentaConfiguration : IEntityTypeConfiguration<Venta>
         builder.Property(x => x.TotalGeneral).HasColumnType("decimal(18,2)");
         builder.Property(x => x.EstadoVenta).IsRequired().HasConversion<string>().HasMaxLength(20);
         builder.Property(x => x.MetodoPago).IsRequired().HasConversion<string>().HasMaxLength(30);
+        builder.Property(x => x.MotivoRechazo).HasMaxLength(MotivoRechazoLongitudMaxima);
         builder.Property(x => x.RowVersion).IsRowVersion();
 
         builder.HasIndex(x => x.NumeroVenta).IsUnique();
@@ -36,6 +39,11 @@ public class VentaConfiguration : IEntityTypeConfiguration<Venta>
         builder.HasMany(x => x.Detalles)
                .WithOne(x => x.Venta)
                .HasForeignKey(x => x.VentaId)
+               .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.RevisadaPor)
+               .WithMany()
+               .HasForeignKey(x => x.RevisadaPorId)
                .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(x => x.Factura)

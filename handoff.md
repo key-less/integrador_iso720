@@ -1,5 +1,116 @@
 # Project Handoff — NovaTech (ISO720 Integrador)
 
+## Estado actual — 2026-12-03 (cuadre de caja con aprobación e integración de los PR #6 y #8)
+
+### Estado actual del proyecto
+
+- **Cuadre de caja:** por decisión del cliente, la venta de contado se cuenta en la caja de quien la vendió, no de quien la autorizó. El cajero envía su cuadre del día (efectivo, vouchers y transferencias contados) desde **Facturación → Cuadre de caja**. Un Supervisor o un Administrador distinto lo aprueba o lo rechaza con motivo en **Cuadres por aprobar**. Permisos nuevos `Caja.Cuadrar` y `Caja.AprobarCuadre`, entidad `CierreCaja`, migración `V34_CierresCaja` y `docs/script.sql` regenerado. Diseño en `docs/10` («Cuadre de caja con aprobación»).
+- **PR integrados en esta rama:** #8 (arranque del Punto de venta en `/punto-de-venta/`) y #6 (filtros de estado y existencia del catálogo). #6 se adaptó para no revelar existencias: `existencia=BajoMinimo` exige `Inventario.Ver` (TC254) y la SPA ofrece solo Todas, Disponibles y Agotados. Los borradores #5 y #7 quedaron sobre esta rama para que no choquen.
+- Verificación: .NET **895/903 en net8.0 y en net10.0** (8 omitidas por RabbitMQ); SPA Vitest **99/99** y Playwright **2/2**; Newman **47 solicitudes, 67 aserciones, 0 fallidas** contra la Web en LocalDB, con V34 aplicada al arrancar. Pruebas nuevas TC254–TC262.
+
+### En qué falló
+
+- No se revisaron los PR abiertos antes de empezar la autorización de ventas, aunque el usuario lo pidió. #6 chocaba en `Catalogo.tsx`, `App.test.tsx`, `docs/11` y `handoff.md`, y en el fondo con el filtro «Bajo mínimo». Se resolvió integrándolos después.
+- Dos scripts de edición de documentos fallaron por escapes `\N` en rutas de Windows dentro de cadenas de Python; un commit de merge salió sin la documentación y se completó con `--amend` antes de subirlo.
+- Las pruebas HTTP comparan HTML: Razor codifica los acentos (`aprobaci&#xF3;n`), así que la aserción se hace sobre `WebUtility.HtmlDecode`.
+
+### En qué podemos mejorar
+
+- Antes de tocar archivos compartidos, listar los PR abiertos y sus archivos (`gh pr list` y `gh pr view --json files`) y decidir el orden de integración.
+- Las notas de crédito no guardan el método de devolución: el cuadre resta las devoluciones del neto, no de un método en particular.
+- El cuadre con aprobación solo existe en la Web; la SPA y la API no lo exponen.
+
+### Qué hicimos para resolverlo
+
+- TDD: TC255–TC262 antes del servicio y de las pantallas; TC168, TC170, TC207 y TC154 se actualizaron al nuevo contrato.
+- Merge de #8 y #6 con conflictos resueltos a mano, TC239 adaptada (el vendedor ya no recibe `stock`) y TC240 con el Supervisor.
+
+## Estado actual — 2026-12-03 (autorización de ventas y existencias ocultas en el punto de venta)
+
+### Estado actual del proyecto
+
+- **Pedido urgente del cliente:** el punto de venta no muestra cuánta mercancía hay, y ninguna venta descarga inventario sin autorización. Se investigaron opciones (POS con aprobación de gerente, cola de aprobación tipo ERP, umbrales) y el usuario eligió la **opción A: toda venta queda pendiente y otra persona con `Ventas.Autorizar` la autoriza o la rechaza**, en la Web y en la SPA, sin excepción para Supervisor ni Administrador.
+- Dominio: permiso `Ventas.Autorizar` (Supervisor y Administrador); estado `Rechazada`; `Venta.RevisadaPorId`, `FechaRevision`, `MotivoRechazo` (migración `V33_AutorizacionVentas`, `docs/script.sql` regenerado). El Vendedor pierde `Facturacion.Emitir`, `Inventario.Ver` y `Reporte.Inventario`.
+- Reglas en servicios (`PoliticaAutorizacion`, `EmisionService`, `VentaService`): autorizar = emitir; regla de los cuatro ojos; rechazo con motivo 5–500 y UPDATE condicional; solo quien vendió edita o borra su venta pendiente; el aviso de existencia insuficiente no revela la cantidad a quien no tiene `Inventario.Ver`.
+- API: `POST /api/ventas` → 202 pendiente; `GET /api/ventas`, `GET /api/ventas/{id}`, `POST /api/ventas/{id}/autorizar`, `POST /api/ventas/{id}/rechazar`; `ProductoApi.disponible` y `stock`/`stockMinimo` omitidos sin `Inventario.Ver`. `docs/api/openapi.json` regenerado.
+- Web: vista previa con «Autorizar y emitir factura» y «Rechazar» (motivo) para quien revisa; el vendedor ve «Espera la autorización de un supervisor». Catálogo, detalle de producto, formulario de venta e inicio sin cantidades para el Vendedor.
+- SPA: catálogo y detalle solo con Disponible/Agotado; «Nueva venta» → «Enviar a autorización» → detalle de la venta; páginas nuevas `Ventas.tsx` («Mis ventas» / «Por autorizar») y `VentaDetalle.tsx` (autorizar → factura; rechazar con motivo).
+- Verificación: .NET **874/882 en net8.0 y en net10.0** (8 omitidas por RabbitMQ); SPA typecheck y build OK, **Vitest 97/97**, **Playwright 2/2**; **Newman 47 solicitudes, 67 aserciones, 0 fallidas** contra la Web real en LocalDB (`docs/evidencias/130_newman_autorizacion_ventas.txt`). Pruebas nuevas TC241–TC253 en `docs/11`; diseño en `docs/10` (sección «Autorización de ventas y existencias ocultas»).
+
+### En qué falló
+
+- Varias pruebas antiguas asumían que el mismo usuario crea y emite la venta, o que el Vendedor ve inventario. Se adaptaron: `EscenarioFacturacion` tiene un `Autorizador` distinto del `Actor`, y los helpers HTTP autorizan con otro usuario.
+- El evento `VentaRealizada` tomaba el usuario actual (ahora el autorizador). Se fijó al vendedor (`venta.UsuarioId`).
+- Se detectó un hueco de los cuatro ojos: un Supervisor podía editar la prefactura de otro y luego autorizarla. Se cerró con `PrefacturasPropias()` (TC245).
+- Newman: el límite de 5 logins por minuto por IP no admitía el token del supervisor además de los otros cinco; se quitó el login de almacén (su 403 lo cubre «Vendedor no autoriza (403)»). Corridas seguidas dan 429 en cascada: hay que esperar un minuto entre corridas.
+- Prettier sin configuración volvió a reformatear toda la SPA; se restauró desde HEAD y se reaplicaron solo los cambios.
+
+### En qué podemos mejorar
+
+- Cuadre de caja: resuelto en la entrada siguiente (caja del vendedor y aprobación de un Supervisor o Administrador).
+- Los PR #8 (arranque del Punto de venta) y #6 (filtros del catálogo) se integraron en esta rama. Para que #6 no revele existencias: `existencia=BajoMinimo` exige `Inventario.Ver` (TC254, 403 al Vendedor) y la SPA solo ofrece Todas/Disponibles/Agotados.
+- Sin notificación al supervisor cuando entra una venta pendiente (la cola se consulta a demanda); se podría publicar un evento `VentaPendiente` por el outbox.
+- El repositorio no pasa `dotnet format --verify-no-changes` (saltos de línea y estilo previos); conviene normalizarlo en un commit aparte, igual que fijar la configuración de Prettier de la SPA.
+
+### Qué hicimos para resolverlo
+
+- TDD: pruebas nuevas de servicio, API, Web y SPA antes de cada pieza; luego se adaptaron las pruebas antiguas al flujo de dos personas.
+- `docs/script.sql`, OpenAPI, colección y environment de Postman, `README` de la SPA, `docs/10`, `docs/11` e `INSTRUCCIONES_APERTURA.md` actualizados.
+
+## Estado actual — 2026-12-03 (arranque automático del Punto de venta)
+
+### Estado actual del proyecto
+
+- Abrir `NovaTech.sln`, iniciar `NovaTech.Web` con el perfil `https` y entrar por **Punto de venta** en el menú de Gestión. La Web sirve el cliente en `/punto-de-venta/` con el mismo acceso y certificado HTTPS.
+- La compilación desde el código fuente requiere Node.js y npm. MSBuild restaura el lockfile al faltar las dependencias o cambiar la versión fijada, y agrega el cliente a la salida de build y publish. La aplicación publicada ya contiene el cliente compilado.
+
+### En qué falló
+
+- El enlace anterior apuntaba a un proceso Vite en el puerto 5173. Al iniciar solo la Web, el navegador recibía conexión rechazada. El primer arreglo requería una segunda consola y no cubría el arranque normal desde Visual Studio.
+- La primera prueba de empaquetado mezcló elementos de contenido del proyecto con los de Vite y falló en publicación. El target final registra exclusivamente los archivos generados por Vite.
+
+### En qué podemos mejorar
+
+- Cuando se trabaje en la interfaz con recarga en caliente, el modo independiente se puede activar con `Spa__Url`. El README del cliente explica la configuración.
+
+### Qué hicimos para resolverlo
+
+- React Router y Vite usan la misma ruta base. El login único regresa al callback integrado y la SPA conserva sus solicitudes con Bearer a la API. `Spa:Url` sigue disponible para apuntar a un cliente HTTPS externo.
+- Build limpio, MSBuild de Visual Studio 2022 y publicación Release de .NET 8 correctos. En Edge, con el puerto 5173 apagado, se verificaron el catálogo desde Gestión, la recarga, el retorno a Gestión y la entrada directa a Facturas. Las rutas de archivos ausentes y el intento de leer la configuración bajo el prefijo devolvieron 404.
+- Pasaron las 859 pruebas .NET 8 y las 89 pruebas de Vitest. El PR de continuidad es el #8.
+
+## Estado actual — 2026-12-03 (filtros del catálogo: inactivos y existencia)
+
+### Estado actual del proyecto
+
+- **Problema encontrado:** el catálogo de la SPA no podía mostrar productos inactivos. `GET /api/productos` usaba el filtro global `IsActive` de EF, así que la insignia «Inactivo» de `EstadoExistencia` nunca aparecía en la lista. Los agotados sí se veían, pero solo había la casilla «Solo con existencia» (no había forma de ver solo los agotados o los que están bajo el mínimo), y la SPA no usaba el filtro `categoriaId` que la API ya tenía.
+- **API:** `GET /api/productos` acepta `estado` (`Activos` por defecto, `Inactivos`, `Todos`; reutiliza `FiltroEstado`/`FiltrarPorEstado` de la Web) y `existencia` (`Todas`, `ConStock`, `Agotados`, `BajoMinimo`; enum nuevo `FiltroExistencia`). `soloConStock=true` sigue funcionando como `ConStock`; combinarlo con otra existencia da 400. Sin parámetros responde igual que antes (Nueva venta y Newman no cambian). `docs/api/openapi.json` regenerado.
+- **SPA (`Catalogo.tsx`):** selects de Categoría (solo con `Categorias.Ver`; si la carga falla, se oculta), Estado y Existencia, y botón «Limpiar filtros». Por defecto pide `estado=Todos`: el vendedor ve los descontinuados con la insignia «Inactivo» y el botón Agregar deshabilitado.
+- **Web MVC:** `Productos/Index` ya tenía filtros de Estado (Activos/Inactivos/Todos), categoría, precio y existencia; no se tocó.
+- Pruebas: TC239–TC240 en `CatalogoApiTests` (+ fila en `docs/11`); .NET completo en net8.0 en Linux: 856/864 (8 omitidas por RabbitMQ); Vitest 91/91 (2 nuevas, 1 ajustada). Captura revisada con datos simulados a 1366 px.
+
+### En qué falló
+
+- La primera versión de las pruebas sembraba el producto descontinuado con `IsActive = false`, pero `ApplicationDbContext.SaveChanges` activa toda entidad nueva: hay que desactivarlo en un segundo guardado. Además la `Theory` reutilizaba el mismo sufijo (categoría con nombre único) en cada fila; se pasó a un solo `Fact`.
+- La prueba de la SPA para el filtro de categoría falló porque `PERMISOS_VENDEDOR` de `apiFalsa.tsx` no incluye `Categorias.Ver`, aunque el Vendedor real sí lo tiene (`MatrizPermisos.cs`).
+
+### En qué podemos mejorar
+
+- `net10.0` y Playwright (canal Edge) no se pudieron correr en este entorno Linux: correr `./scripts/probar-todo.ps1` en Windows.
+- Newman no tiene casos para `estado`/`existencia`; agregar dos solicitudes a la carpeta del catálogo.
+- `PERMISOS_VENDEDOR` de la API falsa no refleja la matriz real (le falta `Categorias.Ver`).
+- Podría mostrarse un resumen (n.º de agotados / bajo mínimo) encima de la tabla.
+
+### Qué hicimos para resolverlo
+
+- Desactivar en un segundo `SaveChanges` en `SembrarConInactivoAsync` y un solo `Fact` con todas las combinaciones.
+- Pasar `[...PERMISOS_VENDEDOR, 'Categorias.Ver']` en la prueba del filtro de categoría.
+
+### Próximos pasos
+
+1. Correr `probar-todo.ps1` en Windows (net10.0 + Playwright) y actualizar la columna de TC239–TC240.
+2. Agregar los casos de `estado`/`existencia` a la colección de Newman.
+
 ## Estado actual — 2026-12-01 (login único Web → SPA, Newman y .NET 10)
 
 ### Estado actual del proyecto
