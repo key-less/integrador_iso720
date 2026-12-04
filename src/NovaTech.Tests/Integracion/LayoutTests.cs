@@ -5,7 +5,7 @@ namespace NovaTech.Tests.Integracion;
 
 public class LayoutTests : IClassFixture<NovaTechWebFactory>
 {
-    private const string EnlacePuntoDeVenta = "href=\"https://localhost:5173/entrar\"";
+    private const string EnlacePuntoDeVenta = "href=\"/punto-de-venta/entrar\"";
     private readonly NovaTechWebFactory _factory;
 
     public LayoutTests(NovaTechWebFactory factory) => _factory = factory;
@@ -35,6 +35,19 @@ public class LayoutTests : IClassFixture<NovaTechWebFactory>
 
         html.Should().Contain("id=\"cabecera-app\"");
         html.Should().NotContain(EnlacePuntoDeVenta);
+    }
+
+    [Fact]
+    public async Task PuntoDeVentaIntegrado_SirveRutasDirectasYRecursosSinSesion()
+    {
+        using var cliente = _factory.CrearCliente();
+        var html = await cliente.GetStringAsync("/punto-de-venta/entrar");
+        html.Should().Contain("<title>NovaTech · Ventas</title>").And.Contain("/punto-de-venta/assets/");
+
+        (await cliente.GetAsync("/punto-de-venta/catalogo")).StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+        (await cliente.GetAsync("/punto-de-venta/favicon.svg")).StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+        (await cliente.GetAsync("/punto-de-venta/assets/ausente.js")).StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound);
+        (await cliente.GetAsync("/punto-de-venta/appsettings.json")).StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound);
     }
 
     [Fact]

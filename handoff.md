@@ -32,6 +32,28 @@
 - TDD: pruebas nuevas de servicio, API, Web y SPA antes de cada pieza; luego se adaptaron las pruebas antiguas al flujo de dos personas.
 - `docs/script.sql`, OpenAPI, colección y environment de Postman, `README` de la SPA, `docs/10`, `docs/11` e `INSTRUCCIONES_APERTURA.md` actualizados.
 
+## Estado actual — 2026-12-03 (arranque automático del Punto de venta)
+
+### Estado actual del proyecto
+
+- Abrir `NovaTech.sln`, iniciar `NovaTech.Web` con el perfil `https` y entrar por **Punto de venta** en el menú de Gestión. La Web sirve el cliente en `/punto-de-venta/` con el mismo acceso y certificado HTTPS.
+- La compilación desde el código fuente requiere Node.js y npm. MSBuild restaura el lockfile al faltar las dependencias o cambiar la versión fijada, y agrega el cliente a la salida de build y publish. La aplicación publicada ya contiene el cliente compilado.
+
+### En qué falló
+
+- El enlace anterior apuntaba a un proceso Vite en el puerto 5173. Al iniciar solo la Web, el navegador recibía conexión rechazada. El primer arreglo requería una segunda consola y no cubría el arranque normal desde Visual Studio.
+- La primera prueba de empaquetado mezcló elementos de contenido del proyecto con los de Vite y falló en publicación. El target final registra exclusivamente los archivos generados por Vite.
+
+### En qué podemos mejorar
+
+- Cuando se trabaje en la interfaz con recarga en caliente, el modo independiente se puede activar con `Spa__Url`. El README del cliente explica la configuración.
+
+### Qué hicimos para resolverlo
+
+- React Router y Vite usan la misma ruta base. El login único regresa al callback integrado y la SPA conserva sus solicitudes con Bearer a la API. `Spa:Url` sigue disponible para apuntar a un cliente HTTPS externo.
+- Build limpio, MSBuild de Visual Studio 2022 y publicación Release de .NET 8 correctos. En Edge, con el puerto 5173 apagado, se verificaron el catálogo desde Gestión, la recarga, el retorno a Gestión y la entrada directa a Facturas. Las rutas de archivos ausentes y el intento de leer la configuración bajo el prefijo devolvieron 404.
+- Pasaron las 859 pruebas .NET 8 y las 89 pruebas de Vitest. El PR de continuidad es el #8.
+
 ## Estado actual — 2026-12-01 (login único Web → SPA, Newman y .NET 10)
 
 ### Estado actual del proyecto

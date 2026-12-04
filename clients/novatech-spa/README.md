@@ -10,7 +10,17 @@ con su e-NCF, su estado ante la DGII y la descarga del PDF.
 - Node.js 20, 22 o 24 (lo exige Vitest 4) y npm 10 o posterior.
 - La API de NovaTech corriendo en HTTPS (perfil `https` de `NovaTech.Web`, `https://localhost:7180`).
 
-## Instalación
+## Ejecución con NovaTech
+
+Al arrancar `NovaTech.Web` con el perfil `https`, el cliente compilado se sirve en `/punto-de-venta/` y usa la
+API del mismo sitio. Solo la compilación desde fuente necesita Node.js y npm. La publicación de .NET incluye el cliente.
+
+## Desarrollo independiente
+
+Para usar Vite con recarga en caliente, inicia NovaTech.Web con la variable de entorno
+`Spa__Url=https://localhost:5173/` y después ejecuta Vite. Así el login único devuelve el código al origen de Vite.
+
+### Instalación
 
 `C:\claude` tiene un `package.json` en un nivel superior. Por eso npm se ejecuta **siempre dentro de esta carpeta**:
 
@@ -21,7 +31,7 @@ npm install
 npm install --prefix clients/novatech-spa
 ```
 
-## Configuración
+### Configuración
 
 Copie `.env.example` como `.env.local` y ajuste la variable:
 
@@ -34,7 +44,9 @@ La variable se fija al compilar (Vite la incrusta en el paquete). Si la cambia, 
 Del lado de la API, el origen `https://localhost:5173` tiene que estar en `Cors:OrigenesPermitidos`, que ya es el valor
 por defecto del contrato.
 
-## Ejecución
+### Ejecución de Vite
+
+Desde la carpeta del cliente:
 
 ```powershell
 npm run dev        # https://localhost:5173
