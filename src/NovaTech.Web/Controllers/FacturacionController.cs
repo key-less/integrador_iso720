@@ -5,6 +5,7 @@ using NovaTech.Application.DTOs;
 using NovaTech.Application.Interfaces;
 using NovaTech.Application.Services;
 using NovaTech.Domain.Constants;
+using NovaTech.Domain.Enums;
 using NovaTech.Web.Security;
 
 namespace NovaTech.Web.Controllers;
@@ -28,10 +29,12 @@ public class FacturacionController : Controller
     private readonly IExportadorReportes _exportadorReportes;
     private readonly IEstadoCuentaService _estadoCuenta;
     private readonly ICuadreCajaService _cuadre;
+    private readonly ICierreCajaService _cierres;
 
     public FacturacionController(IFacturacionService facturacion, IVentaService ventas, IEmisionService emision,
         INotaCreditoService notas, ICatalogoService catalogo, IExportadorFactura exportador,
-        IExportadorReportes exportadorReportes, IEstadoCuentaService estadoCuenta, ICuadreCajaService cuadre)
+        IExportadorReportes exportadorReportes, IEstadoCuentaService estadoCuenta, ICuadreCajaService cuadre,
+        ICierreCajaService cierres)
     {
         _facturacion = facturacion;
         _ventas = ventas;
@@ -42,6 +45,7 @@ public class FacturacionController : Controller
         _exportadorReportes = exportadorReportes;
         _estadoCuenta = estadoCuenta;
         _cuadre = cuadre;
+        _cierres = cierres;
     }
 
     // ---- Facturas emitidas --------------------------------------------------------------------------------
@@ -178,7 +182,8 @@ public class FacturacionController : Controller
             : File(_exportador.ExportarPdf(previa.Documento), "application/pdf", $"{previa.Documento.NumeroInterno}.pdf");
     }
 
-    [Authorize(Policy = Permisos.FacturacionEmitir)]
+    /// <summary>Autorizar la venta: descuenta el inventario y emite la factura electrónica. Nunca la autoriza quien la vendió.</summary>
+    [Authorize(Policy = Permisos.VentasAutorizar)]
     [HttpPost]
     public async Task<IActionResult> Emitir(int id, decimal? totalConfirmado)
     {
@@ -192,6 +197,17 @@ public class FacturacionController : Controller
         // Nada se emitió: la prefactura sigue intacta y se puede corregir.
         TempData["Error"] = r.Mensaje;
         return RedirectToAction(nameof(VistaPrevia), new { id });
+    }
+
+    [Authorize(Policy = Permisos.VentasAutorizar)]
+    [HttpPost]
+    public async Task<IActionResult> Rechazar(int id, string? motivo)
+    {
+        var r = await _ventas.RechazarAsync(id, motivo ?? string.Empty);
+        TempData[r.Exito ? "Success" : "Error"] = r.Mensaje;
+        return r.Exito || r.Motivo != MotivoRechazoVenta.Validacion
+            ? RedirectToAction(nameof(Prefacturas))
+            : RedirectToAction(nameof(VistaPrevia), new { id });
     }
 
     [Authorize(Policy = Permisos.VentasCrear)]
@@ -355,16 +371,65 @@ public class FacturacionController : Controller
     // ---- Cuadre de caja -----------------------------------------------------------------------------------
 
     /// <summary>Cobros del día por método de pago y por cajero, con las notas de crédito y el neto en caja.</summary>
-    [Authorize(Policy = Permisos.FacturacionCobrar)]
+    [Authorize(Policy = Permisos.CajaCuadrar)]
     public async Task<IActionResult> CuadreCaja(DateOnly? fecha, int? usuarioId, FormatoExportacion? formato)
     {
         var cuadre = await _cuadre.ObtenerAsync(fecha, usuarioId);
-        if (formato is null) return View(cuadre);
+        if (formato is null)
+        {
+            ViewBag.Cierre = cuadre.UsuarioId is { } cajeroId ? await _cierres.DelDiaAsync(cuadre.Fecha, cajeroId) : null;
+            ViewBag.Declaracion = new CierreCajaViewModel { Fecha = cuadre.Fecha };
+            return View(cuadre);
+        }
         if (formato != FormatoExportacion.Pdf) return BadRequest();
         if (!User.TienePermiso(Permisos.ReportesExportar)) return Forbid();
 
         var reporte = CuadreCajaService.ComoReporte(cuadre);
         return File(_exportadorReportes.ExportarPdf(reporte), "application/pdf",
             FormatoReporte.NombreArchivo(reporte.Titulo, reporte.GeneradoEnUtc, "pdf"));
+    }
+
+    /// <summary>El cajero envía lo que contó; queda pendiente hasta que otra persona lo apruebe.</summary>
+    [Authorize(Policy = Permisos.CajaCuadrar)]
+    [HttpPost]
+    public async Task<IActionResult> EnviarCuadre(CierreCajaViewModel model)
+    {
+        var r = ModelState.IsValid
+            ? await _cierres.EnviarAsync(model)
+            : new ResultadoCierreCaja(false, string.Join(" ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage)));
+        TempData[r.Exito ? "Success" : "Error"] = r.Mensaje;
+        return RedirectToAction(nameof(CuadreCaja), new { fecha = model.Fecha.ToString("yyyy-MM-dd"), usuarioId = SesionUsuario.ObtenerId(User) });
+    }
+
+    /// <summary>Cuadres enviados. Quien aprueba ve los de todos (por defecto, los pendientes); el resto, los suyos.</summary>
+    [Authorize(Policy = Permisos.CajaCuadrar)]
+    public async Task<IActionResult> CierresCaja(EstadoCierreCaja? estado, bool todos = false)
+    {
+        var apruebaCuadres = User.TienePermiso(Permisos.CajaAprobarCuadre);
+        var filtro = estado ?? (apruebaCuadres && !todos ? EstadoCierreCaja.Pendiente : null);
+        ViewBag.Estado = filtro;
+        return View(await _cierres.ListarAsync(filtro));
+    }
+
+    [Authorize(Policy = Permisos.CajaCuadrar)]
+    public async Task<IActionResult> CierreCaja(int id) =>
+        await _cierres.ObtenerAsync(id) is { } cierre ? View(cierre) : NotFound();
+
+    [Authorize(Policy = Permisos.CajaAprobarCuadre)]
+    [HttpPost]
+    public async Task<IActionResult> AprobarCuadre(int id)
+    {
+        var r = await _cierres.AprobarAsync(id);
+        TempData[r.Exito ? "Success" : "Error"] = r.Mensaje;
+        return RedirectToAction(nameof(CierreCaja), new { id });
+    }
+
+    [Authorize(Policy = Permisos.CajaAprobarCuadre)]
+    [HttpPost]
+    public async Task<IActionResult> RechazarCuadre(int id, string? motivo)
+    {
+        var r = await _cierres.RechazarAsync(id, motivo);
+        TempData[r.Exito ? "Success" : "Error"] = r.Mensaje;
+        return RedirectToAction(nameof(CierreCaja), new { id });
     }
 }

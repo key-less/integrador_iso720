@@ -74,6 +74,98 @@ namespace NovaTech.Infrastructure.Migrations
                     b.ToTable("Categorias", (string)null);
                 });
 
+            modelBuilder.Entity("NovaTech.Domain.Entities.CierreCaja", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CajeroId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<decimal>("EfectivoDeclarado")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("FechaEnvio")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaRevision")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("MotivoRechazo")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("RevisadoPorId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("SistemaDevoluciones")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("SistemaEfectivo")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("SistemaTarjeta")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("SistemaTransferencia")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("TarjetaDeclarado")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("TransferenciaDeclarado")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RevisadoPorId");
+
+                    b.HasIndex("CajeroId", "Fecha")
+                        .IsUnique()
+                        .HasFilter("[Estado] <> 'Rechazado'");
+
+                    b.ToTable("CierresCaja", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CierresCaja_Declarado", "[EfectivoDeclarado] >= 0 AND [TarjetaDeclarado] >= 0 AND [TransferenciaDeclarado] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("NovaTech.Domain.Entities.Cliente", b =>
                 {
                     b.Property<int>("Id")
@@ -1360,6 +1452,9 @@ namespace NovaTech.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<DateTime?>("FechaRevision")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("FechaVenta")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -1385,10 +1480,17 @@ namespace NovaTech.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<string>("MotivoRechazo")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("NumeroVenta")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<int?>("RevisadaPorId")
+                        .HasColumnType("int");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -1416,6 +1518,8 @@ namespace NovaTech.Infrastructure.Migrations
                     b.HasIndex("NumeroVenta")
                         .IsUnique();
 
+                    b.HasIndex("RevisadaPorId");
+
                     b.HasIndex("UsuarioId");
 
                     b.ToTable("Ventas", null, t =>
@@ -1428,6 +1532,24 @@ namespace NovaTech.Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_Ventas_TotalGeneral", "[TotalGeneral] >= 0");
                         });
+                });
+
+            modelBuilder.Entity("NovaTech.Domain.Entities.CierreCaja", b =>
+                {
+                    b.HasOne("NovaTech.Domain.Entities.Usuario", "Cajero")
+                        .WithMany()
+                        .HasForeignKey("CajeroId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NovaTech.Domain.Entities.Usuario", "RevisadoPor")
+                        .WithMany()
+                        .HasForeignKey("RevisadoPorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Cajero");
+
+                    b.Navigation("RevisadoPor");
                 });
 
             modelBuilder.Entity("NovaTech.Domain.Entities.ComprobanteElectronico", b =>
@@ -1593,6 +1715,11 @@ namespace NovaTech.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("NovaTech.Domain.Entities.Usuario", "RevisadaPor")
+                        .WithMany()
+                        .HasForeignKey("RevisadaPorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("NovaTech.Domain.Entities.Usuario", "Usuario")
                         .WithMany("Ventas")
                         .HasForeignKey("UsuarioId")
@@ -1600,6 +1727,8 @@ namespace NovaTech.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Cliente");
+
+                    b.Navigation("RevisadaPor");
 
                     b.Navigation("Usuario");
                 });

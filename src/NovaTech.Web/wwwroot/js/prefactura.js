@@ -46,14 +46,18 @@
             var desc = parseFloat(fila.querySelector(".inp-desc").value) || 0;
             var conProducto = !!(opt && opt.value);
             var precio = conProducto ? parseFloat(opt.dataset.precio) : 0;
-            var stock = conProducto ? parseInt(opt.dataset.stock, 10) : 0;
+            // Sin permiso de inventario el servidor no envia la cantidad: solo si el producto tiene existencia.
+            var conCantidad = conProducto && opt.dataset.stock !== undefined;
+            var stock = conCantidad ? parseInt(opt.dataset.stock, 10) : 0;
 
             fila.querySelector(".col-precio").textContent = conProducto ? fmt(precio) : "-";
 
             // La existencia no bloquea: una prefactura es una cotizacion y se valida al emitir. Solo se avisa.
             var celdaStock = fila.querySelector(".col-stock");
-            var falta = conProducto && cant > stock;
-            celdaStock.textContent = conProducto ? stock + (falta ? " (insuficiente)" : "") : "-";
+            var falta = conCantidad ? cant > stock : conProducto && opt.dataset.disponible !== "true";
+            if (!conProducto) celdaStock.textContent = "-";
+            else if (conCantidad) celdaStock.textContent = stock + (falta ? " (insuficiente)" : "");
+            else celdaStock.textContent = falta ? "Agotado" : "Disponible";
             celdaStock.classList.toggle("text-danger", falta);
             celdaStock.classList.toggle("fw-semibold", falta);
 

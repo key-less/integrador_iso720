@@ -8,9 +8,10 @@ using NovaTech.Infrastructure.Data;
 namespace NovaTech.Application.Services;
 
 /// <summary>
-/// Lecturas de catálogo y clientes para la API REST. Los listados devuelven solo registros activos (lo que se
-/// puede vender); el detalle por id incluye inactivos, para que un cliente de la API pueda mostrar, por ejemplo,
-/// un producto descontinuado que aparece en una factura vieja.
+/// Lecturas de catálogo y clientes para la API REST. Los listados devuelven por defecto solo registros activos (lo que
+/// se puede vender); el de productos acepta <see cref="FiltroEstado"/> para ver también los descontinuados. El detalle
+/// por id incluye inactivos, para que un cliente de la API pueda mostrar, por ejemplo, un producto descontinuado que
+/// aparece en una factura vieja.
 /// </summary>
 public class ConsultaApiService : IConsultaApiService
 {
@@ -25,7 +26,7 @@ public class ConsultaApiService : IConsultaApiService
 
     public async Task<ResultadoPaginado<ProductoConsultaDto>> ListarProductosAsync(ConsultaProductosApi consulta)
     {
-        var query = _context.Productos.AsNoTracking();
+        var query = _context.Productos.IgnoreQueryFilters().AsNoTracking().FiltrarPorEstado(consulta.Estado);
 
         if (ConsultaListado.LimitarTermino(consulta.Busqueda) is { } termino)
         {
@@ -37,7 +38,14 @@ public class ConsultaApiService : IConsultaApiService
         }
 
         if (consulta.CategoriaId is { } categoriaId) query = query.Where(p => p.CategoriaId == categoriaId);
-        if (consulta.SoloConStock) query = query.Where(p => p.Inventario != null && p.Inventario.CantidadStock > 0);
+        query = consulta.Existencia switch
+        {
+            FiltroExistencia.ConStock => query.Where(p => p.Inventario != null && p.Inventario.CantidadStock > 0),
+            FiltroExistencia.Agotados => query.Where(p => p.Inventario == null || p.Inventario.CantidadStock <= 0),
+            FiltroExistencia.BajoMinimo => query.Where(p => p.Inventario != null && p.Inventario.CantidadStock > 0
+                                                            && p.Inventario.CantidadStock <= p.StockMinimo),
+            _ => query
+        };
 
         return await query
             .OrderBy(p => p.Nombre)

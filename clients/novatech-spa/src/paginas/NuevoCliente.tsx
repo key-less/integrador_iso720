@@ -33,7 +33,7 @@ export function NuevoCliente() {
   const [general, setGeneral] = useState<string[]>([]);
   const [creado, setCreado] = useState<ClienteApi | null>(null);
   const avisoRef = useRef<HTMLDivElement>(null);
-  const puedeVender = tienePermiso(PERMISOS.ventasCrear, PERMISOS.facturacionEmitir);
+  const puedeVender = tienePermiso(PERMISOS.ventasCrear);
 
   useEffect(() => {
     if (error || creado) avisoRef.current?.focus();

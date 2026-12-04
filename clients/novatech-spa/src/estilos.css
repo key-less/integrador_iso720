@@ -495,6 +495,15 @@ input:disabled {
   color: #fff;
 }
 
+.boton--peligro {
+  background: var(--peligro);
+  color: #fff;
+}
+
+.boton--peligro:hover:not(:disabled) {
+  background: #8f222d;
+}
+
 .boton--secundario {
   background: #fff;
   color: var(--nt-oscuro);
@@ -1276,4 +1285,17 @@ input:disabled {
   .formulario-alta__acciones .boton {
     width: 100%;
   }
+}
+
+/* ── Autorización de ventas ─────────────────────────────────────────────── */
+
+.revision {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  align-items: start;
+}
+
+.revision__rechazo textarea {
+  min-height: 5.5rem;
 }

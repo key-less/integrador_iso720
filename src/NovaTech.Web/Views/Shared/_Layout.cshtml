@@ -8,7 +8,7 @@
     string? Actual(params string[] controladores) => controladores.Contains(controladorActual) ? "page" : null;
 
     // El punto de venta es la SPA (cliente consumidor de la API, Parte 3); /entrar inicia el login único.
-    var urlPuntoDeVenta = ConfiguracionSpa.Url(Configuracion) is { } urlSpa ? $"{urlSpa}entrar" : null;
+    var urlPuntoDeVenta = ConfiguracionSpa.UrlPublica(Configuracion) is { } urlSpa ? $"{urlSpa}entrar" : null;
     var puedeVender = User.TienePermiso(Permisos.VentasCrear) || User.TienePermiso(Permisos.FacturacionEmitir);
 }
 <!DOCTYPE html>
@@ -85,7 +85,8 @@
                                     <li><a class="dropdown-item" asp-controller="Facturacion" asp-action="NotasCredito">Notas de crédito</a></li>
                                     @if (User.TienePermiso(Permisos.FacturacionCobrar)) { <li><a class="dropdown-item" asp-controller="Facturacion" asp-action="CuentasPorCobrar">Cuentas por cobrar</a></li> }
                                     @if (User.TienePermiso(Permisos.ClientesVer)) { <li><a class="dropdown-item" asp-controller="Facturacion" asp-action="EstadoCuenta">Estado de cuenta</a></li> }
-                                    @if (User.TienePermiso(Permisos.FacturacionCobrar)) { <li><a class="dropdown-item" asp-controller="Facturacion" asp-action="CuadreCaja">Cuadre de caja</a></li> }
+                                    @if (User.TienePermiso(Permisos.CajaCuadrar)) { <li><a class="dropdown-item" asp-controller="Facturacion" asp-action="CuadreCaja">Cuadre de caja</a></li> }
+                                    @if (User.TienePermiso(Permisos.CajaAprobarCuadre)) { <li><a class="dropdown-item" asp-controller="Facturacion" asp-action="CierresCaja">Cuadres por aprobar</a></li> }
                                 </ul>
                             </li>
                         }

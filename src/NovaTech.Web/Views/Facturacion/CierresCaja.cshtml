@@ -1,0 +1,60 @@
+@model IReadOnlyList<CierreCajaDto>
+@using NovaTech.Domain.Constants
+@using NovaTech.Web.Security
+@{
+    var apruebaCuadres = User.TienePermiso(Permisos.CajaAprobarCuadre);
+    ViewData["Title"] = apruebaCuadres ? "Cuadres de caja" : "Mis cuadres de caja";
+    var estado = ViewBag.Estado as EstadoCierreCaja?;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <h2 class="h3 mb-0 text-gray-800">@ViewData["Title"]</h2>
+    <a asp-action="CuadreCaja" class="btn btn-outline-primary"><i class="bi bi-calculator me-1"></i> Cuadre del día</a>
+</div>
+
+<form method="get" class="card shadow mb-4">
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small" for="estado">Estado</label>
+            <select class="form-select" id="estado" name="estado">
+                <option value="">Todos</option>
+                @foreach (var e in Enum.GetValues<EstadoCierreCaja>())
+                {
+                    <option value="@e" selected="@(estado == e)">@e.Texto()</option>
+                }
+            </select>
+            <input type="hidden" name="todos" value="true" />
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-primary w-100" type="submit"><i class="bi bi-funnel me-1"></i> Filtrar</button>
+        </div>
+    </div>
+</form>
+
+<div class="card shadow">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr><th>Día</th><th>Cajero</th><th class="text-end">Según el sistema</th><th class="text-end">Contado</th><th class="text-end">Diferencia</th><th>Estado</th><th></th></tr>
+            </thead>
+            <tbody>
+            @if (Model.Count == 0)
+            {
+                <tr><td colspan="7" class="text-center text-muted py-4">No hay cuadres con ese filtro.</td></tr>
+            }
+            @foreach (var c in Model)
+            {
+                <tr>
+                    <td>@c.Fecha.ToString("dd/MM/yyyy")</td>
+                    <td>@c.Cajero</td>
+                    <td class="text-end">@c.NetoSistema.ToString("N2")</td>
+                    <td class="text-end">@c.TotalDeclarado.ToString("N2")</td>
+                    <td class="text-end @(c.Diferencia < 0 ? "text-danger fw-semibold" : c.Diferencia > 0 ? "text-warning" : "")">@c.Diferencia.ToString("N2")</td>
+                    <td><partial name="_EstadoCierreCaja" model="c.Estado" /></td>
+                    <td class="text-end"><a asp-action="CierreCaja" asp-route-id="@c.Id" class="btn btn-sm btn-outline-primary">@(c.PuedeAprobar ? "Revisar" : "Ver")</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

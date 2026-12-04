@@ -641,8 +641,8 @@
         "tags": [
           "Productos"
         ],
-        "summary": "Lista los productos activos, con búsqueda y paginación.",
-        "description": "Requiere el permiso `Productos.Ver`.",
+        "summary": "Lista los productos del catálogo, con búsqueda, filtros y paginación.",
+        "description": "Por defecto devuelve solo los activos (lo que se puede vender), con y sin existencia. Con `estado=Todos` o\n`estado=Inactivos` aparecen también los descontinuados; con `existencia` se separan los agotados y los\nque están en o por debajo del stock mínimo. `BajoMinimo` revela el nivel de existencia: solo lo usa quien tiene\n`Inventario.Ver`.\n\nRequiere el permiso `Productos.Ver`.",
         "parameters": [
           {
             "name": "q",
@@ -666,9 +666,25 @@
             }
           },
           {
+            "name": "estado",
+            "in": "query",
+            "description": "Activos (por defecto), Inactivos o Todos.",
+            "schema": {
+              "$ref": "#/components/schemas/FiltroEstado"
+            }
+          },
+          {
+            "name": "existencia",
+            "in": "query",
+            "description": "Todas (por defecto), ConStock, Agotados o BajoMinimo (con existencia, pero igual o menor que el mínimo).",
+            "schema": {
+              "$ref": "#/components/schemas/FiltroExistencia"
+            }
+          },
+          {
             "name": "soloConStock",
             "in": "query",
-            "description": "Si es verdadero, solo los productos con existencia mayor a cero.",
+            "description": "Equivale a `existencia=ConStock`; se mantiene por compatibilidad.",
             "schema": {
               "type": "boolean",
               "default": false
@@ -730,8 +746,8 @@
               }
             }
           },
-          "401": {
-            "description": "Sin token, o el token está vencido, alterado o pertenece a un usuario desactivado.",
+          "403": {
+            "description": "`existencia=BajoMinimo` sin el permiso `Inventario.Ver`.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -740,8 +756,8 @@
               }
             }
           },
-          "403": {
-            "description": "El token es válido, pero el rol del usuario no tiene el permiso requerido.",
+          "401": {
+            "description": "Sin token, o el token está vencido, alterado o pertenece a un usuario desactivado.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -934,8 +950,8 @@
         "tags": [
           "Ventas"
         ],
-        "summary": "Registra una venta y emite su factura electrónica (e-CF) en una sola transacción.",
-        "description": "Pasa por las mismas reglas de negocio que la pantalla de ventas: precios del catálogo, descuento máximo según el rol,\nexistencia, límite de crédito y cuentas vencidas, y numeración fiscal (e-NCF). Si algo falla no queda nada registrado.\n            \n**Idempotencia**: si la solicitud se repite con la misma `claveOperacion` (un reintento después de un corte de red,\npor ejemplo), no se crea otra factura: se responde **200** con la venta original y `esReintento = true`.\n            \n    POST /api/ventas\n    {\n      \"claveOperacion\": \"3f2b8c4e-9a1d-4e7b-b1c2-5d6e7f809a1b\",\n      \"clienteId\": 7,\n      \"metodoPago\": \"Credito\",\n      \"diasCredito\": 30,\n      \"lineas\": [ { \"productoId\": 12, \"cantidad\": 2, \"descuentoPorcentaje\": 0 } ]\n    }\n\nRequiere el permiso `Ventas.Crear` y `Facturacion.Emitir`.",
+        "summary": "Envía una venta. Queda pendiente de autorización: todavía no descuenta inventario ni emite factura.",
+        "description": "Pasa por las mismas reglas que la pantalla de ventas: precios del catálogo, descuento máximo según el rol, cliente y\nproductos activos. Si algún producto no tiene existencia suficiente se rechaza de entrada, sin revelar cuántas\nunidades hay. El crédito y la existencia se vuelven a verificar, con los datos de ese momento, al autorizarla.\n            \n**Idempotencia**: si la solicitud se repite con la misma `claveOperacion`, no se crea otra venta: se responde\n**200** con la venta original y `esReintento = true`, sin importar si ya fue autorizada o rechazada.\n            \n    POST /api/ventas\n    {\n      \"claveOperacion\": \"3f2b8c4e-9a1d-4e7b-b1c2-5d6e7f809a1b\",\n      \"clienteId\": 7,\n      \"metodoPago\": \"Credito\",\n      \"diasCredito\": 30,\n      \"lineas\": [ { \"productoId\": 12, \"cantidad\": 2, \"descuentoPorcentaje\": 0 } ]\n    }\n\nRequiere el permiso `Ventas.VerPropias` y `Ventas.Crear`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -946,28 +962,322 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Venta registrada y facturada. `Location` apunta a `/api/facturas/{facturaId}`.",
+          "202": {
+            "description": "Venta enviada y pendiente de autorización. `Location` apunta a `/api/ventas/{ventaId}`.",
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaVenta"
+                  "$ref": "#/components/schemas/RespuestaSolicitudVenta"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaVenta"
+                  "$ref": "#/components/schemas/RespuestaSolicitudVenta"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaVenta"
+                  "$ref": "#/components/schemas/RespuestaSolicitudVenta"
                 }
               }
             }
           },
           "200": {
             "description": "Reintento: la venta ya existía con esa `claveOperacion` y no se duplicó.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaSolicitudVenta"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaSolicitudVenta"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaSolicitudVenta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "La solicitud tiene errores de validación (campos faltantes, cantidades fuera de rango, productos repetidos).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La clave ya la usó otra operación (`codigo = Concurrencia`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regla de negocio incumplida: `StockInsuficiente`, `DescuentoNoPermitido`,\n             `ClienteNoDisponible` o `ProductoNoDisponible`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin token, o el token está vencido, alterado o pertenece a un usuario desactivado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El token es válido, pero el rol del usuario no tiene el permiso requerido.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "Ventas"
+        ],
+        "summary": "Lista las ventas visibles para el usuario: las propias, o todas si tiene `Ventas.VerTodas`. Con\n`estado=Pendiente` es la bandeja de autorización.",
+        "description": "Requiere el permiso `Ventas.VerPropias`.",
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "description": "`Pendiente`, `Facturada`, `Rechazada` o `Anulada`. Sin valor, todas.",
+            "schema": {
+              "$ref": "#/components/schemas/EstadoVenta"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "description": "Página (empieza en 1).",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "tamanoPagina",
+            "in": "query",
+            "description": "Registros por página (1 a 50; por defecto 10).",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de ventas, de la más reciente a la más antigua.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VentaResumenApiPaginaApi"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VentaResumenApiPaginaApi"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VentaResumenApiPaginaApi"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Algún parámetro está fuera de rango.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin token, o el token está vencido, alterado o pertenece a un usuario desactivado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El token es válido, pero el rol del usuario no tiene el permiso requerido.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/ventas/{id}": {
+      "get": {
+        "tags": [
+          "Ventas"
+        ],
+        "summary": "Obtiene una venta con sus líneas, su estado de autorización y si el usuario puede autorizarla o rechazarla.",
+        "description": "Requiere el permiso `Ventas.VerPropias`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la venta.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La venta.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VentaApi"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VentaApi"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VentaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o pertenece a otro vendedor.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin token, o el token está vencido, alterado o pertenece a un usuario desactivado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El token es válido, pero el rol del usuario no tiene el permiso requerido.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/ventas/{id}/autorizar": {
+      "post": {
+        "tags": [
+          "Ventas"
+        ],
+        "summary": "Autoriza una venta pendiente: descuenta el inventario y emite la factura electrónica (e-CF) en una sola transacción.",
+        "description": "Nadie autoriza su propia venta, aunque tenga el permiso. La existencia y el crédito se validan con los datos de este\nmomento; si algo falla no se descuenta nada y la venta sigue pendiente.\n\nRequiere el permiso `Ventas.VerPropias` y `Ventas.Autorizar`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la venta pendiente.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Opcional: el total que vio quien autoriza.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudAutorizacion"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudAutorizacion"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudAutorizacion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Venta autorizada y facturada.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -987,17 +1297,37 @@
             }
           },
           "400": {
-            "description": "La solicitud tiene errores de validación (campos faltantes, cantidades fuera de rango, productos repetidos).",
+            "description": "El total cambió desde que se revisó (`codigo = Validacion`).",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No tiene el permiso, o la venta es suya (`codigo = AutorizacionNoPermitida`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe la venta.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
           },
           "409": {
-            "description": "Conflicto de concurrencia (`codigo = Concurrencia`), o la clave ya la usó otra operación.",
+            "description": "La venta ya no está pendiente: otra persona la autorizó o la rechazó (`codigo = Concurrencia`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1007,7 +1337,7 @@
             }
           },
           "422": {
-            "description": "Regla de negocio incumplida. `codigo` indica cuál: `StockInsuficiente`, `CreditoNoPermitido`,\n             `DescuentoNoPermitido`, `ClienteNoDisponible` o `ProductoNoDisponible`.",
+            "description": "Regla de negocio incumplida: `StockInsuficiente`, `CreditoNoPermitido`, `DescuentoNoPermitido`,\n            `ClienteNoDisponible` o `ProductoNoDisponible`.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1045,9 +1375,107 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/ventas/{id}/rechazar": {
+      "post": {
+        "tags": [
+          "Ventas"
+        ],
+        "summary": "Rechaza una venta pendiente con un motivo que verá quien la hizo. El inventario no se toca.",
+        "description": "Requiere el permiso `Ventas.VerPropias` y `Ventas.Autorizar`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador de la venta pendiente.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Motivo del rechazo (5 a 500 caracteres).",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudRechazo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Venta rechazada.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VentaApi"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VentaApi"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VentaApi"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta el motivo o es muy corto.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
           },
           "403": {
-            "description": "El token es válido, pero el rol del usuario no tiene el permiso requerido.",
+            "description": "Su rol no puede rechazar ventas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe la venta.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La venta ya no está pendiente (`codigo = Concurrencia`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin token, o el token está vencido, alterado o pertenece a un usuario desactivado.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1276,6 +1704,15 @@
         ],
         "type": "string"
       },
+      "EstadoVenta": {
+        "enum": [
+          "Pendiente",
+          "Facturada",
+          "Anulada",
+          "Rechazada"
+        ],
+        "type": "string"
+      },
       "FacturaApi": {
         "required": [
           "cliente",
@@ -1380,6 +1817,23 @@
         "additionalProperties": false,
         "description": "Factura electrónica con su comprobante, cobros y notas de crédito."
       },
+      "FiltroEstado": {
+        "enum": [
+          "Activos",
+          "Inactivos",
+          "Todos"
+        ],
+        "type": "string"
+      },
+      "FiltroExistencia": {
+        "enum": [
+          "Todas",
+          "ConStock",
+          "Agotados",
+          "BajoMinimo"
+        ],
+        "type": "string"
+      },
       "LineaFacturaApi": {
         "required": [
           "producto",
@@ -1454,6 +1908,51 @@
         },
         "additionalProperties": false,
         "description": "Línea de la venta."
+      },
+      "LineaVentaApi": {
+        "required": [
+          "producto",
+          "sku"
+        ],
+        "type": "object",
+        "properties": {
+          "productoId": {
+            "type": "integer",
+            "format": "int32",
+            "example": 12
+          },
+          "sku": {
+            "type": "string",
+            "example": "RAM-DDR5-32"
+          },
+          "producto": {
+            "type": "string",
+            "example": "Memoria RAM DDR5 32 GB"
+          },
+          "cantidad": {
+            "type": "integer",
+            "format": "int32",
+            "example": 2
+          },
+          "precioUnitario": {
+            "type": "number",
+            "format": "double",
+            "example": 8500
+          },
+          "descuentoPorcentaje": {
+            "type": "number",
+            "format": "double",
+            "example": 0
+          },
+          "total": {
+            "type": "number",
+            "description": "Importe de la línea sin ITBIS, después del descuento.",
+            "format": "double",
+            "example": 17000
+          }
+        },
+        "additionalProperties": false,
+        "description": "Línea de una venta."
       },
       "MetodoPago": {
         "enum": [
@@ -1609,15 +2108,23 @@
             "format": "double",
             "example": 8500
           },
+          "disponible": {
+            "type": "boolean",
+            "description": "Hay al menos una unidad en existencia.",
+            "example": true
+          },
           "stock": {
             "type": "integer",
-            "description": "Existencia disponible.",
+            "description": "Existencia disponible. Solo para quien tiene `Inventario.Ver`; el punto de venta no la recibe.",
             "format": "int32",
+            "nullable": true,
             "example": 14
           },
           "stockMinimo": {
             "type": "integer",
+            "description": "Solo para quien tiene `Inventario.Ver`.",
             "format": "int32",
+            "nullable": true,
             "example": 5
           },
           "activo": {
@@ -1665,6 +2172,45 @@
         },
         "additionalProperties": false,
         "description": "Página de resultados."
+      },
+      "RespuestaSolicitudVenta": {
+        "required": [
+          "mensaje",
+          "numeroVenta"
+        ],
+        "type": "object",
+        "properties": {
+          "ventaId": {
+            "type": "integer",
+            "format": "int32",
+            "example": 42
+          },
+          "numeroVenta": {
+            "type": "string",
+            "description": "Número provisional; al autorizarla recibe el número definitivo de venta.",
+            "example": "P-2026-000042"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoVenta"
+          },
+          "total": {
+            "type": "number",
+            "description": "Total con ITBIS calculado con los precios de hoy.",
+            "format": "double",
+            "example": 20060
+          },
+          "esReintento": {
+            "type": "boolean",
+            "description": "Verdadero si la venta ya existía con la misma `claveOperacion` y no se duplicó.",
+            "example": false
+          },
+          "mensaje": {
+            "type": "string",
+            "example": "Venta P-2026-000042 enviada. Queda pendiente hasta que la autorice un supervisor."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Resultado de enviar una venta: queda pendiente de autorización."
       },
       "RespuestaToken": {
         "required": [
@@ -1748,7 +2294,22 @@
           }
         },
         "additionalProperties": false,
-        "description": "Resultado de registrar una venta."
+        "description": "Resultado de autorizar una venta: la factura electrónica emitida."
+      },
+      "SolicitudAutorizacion": {
+        "type": "object",
+        "properties": {
+          "totalConfirmado": {
+            "minimum": 0,
+            "type": "number",
+            "description": "Total que vio quien autoriza. Si se envía y el precio del catálogo cambió desde entonces, la autorización se rechaza\n(400) para que revise el importe nuevo.",
+            "format": "double",
+            "nullable": true,
+            "example": 20060
+          }
+        },
+        "additionalProperties": false,
+        "description": "Autorización de una venta pendiente. El cuerpo es opcional."
       },
       "SolicitudCliente": {
         "required": [
@@ -1907,6 +2468,23 @@
         "additionalProperties": false,
         "description": "Datos para registrar un producto. El producto nace activo y con existencia 0: el stock se carga después con una\nentrada de inventario, igual que en la pantalla MVC."
       },
+      "SolicitudRechazo": {
+        "required": [
+          "motivo"
+        ],
+        "type": "object",
+        "properties": {
+          "motivo": {
+            "maxLength": 500,
+            "minLength": 5,
+            "type": "string",
+            "description": "Por qué no se autoriza. Lo ve quien hizo la venta.",
+            "example": "El cliente no presentó identificación."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Rechazo de una venta pendiente."
+      },
       "SolicitudToken": {
         "required": [
           "email",
@@ -1977,7 +2555,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Solicitud para registrar y facturar una venta en una sola operación. El precio de cada producto sale siempre\ndel catálogo, nunca de la solicitud. `claveOperacion` la genera el cliente una sola vez por venta: si la\nsolicitud se repite con la misma clave (por un reintento de red, por ejemplo), no se crea otra factura."
+        "description": "Solicitud de venta. Queda pendiente hasta que otra persona con `Ventas.Autorizar` la autoriza: solo entonces se\ndescuenta el inventario y se emite la factura. El precio de cada producto sale siempre del catálogo, nunca de la\nsolicitud. `claveOperacion` la genera el cliente una sola vez por venta: si la solicitud se repite con la misma\nclave (por un reintento de red, por ejemplo), no se crea otra venta."
       },
       "TipoDocumento": {
         "enum": [
@@ -2079,6 +2657,202 @@
           },
           "traceId": "00-6f1c2b3a4d5e6f708192a3b4c5d6e7f8-1a2b3c4d5e6f7081-00"
         }
+      },
+      "VentaApi": {
+        "required": [
+          "cliente",
+          "lineas",
+          "numeroVenta",
+          "vendedor"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "example": 42
+          },
+          "numeroVenta": {
+            "type": "string",
+            "example": "P-2026-000042"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoVenta"
+          },
+          "cliente": {
+            "$ref": "#/components/schemas/ClienteFacturaApi"
+          },
+          "vendedor": {
+            "type": "string",
+            "example": "Vendedor Demo"
+          },
+          "metodoPago": {
+            "$ref": "#/components/schemas/MetodoPago"
+          },
+          "diasCredito": {
+            "type": "integer",
+            "format": "int32",
+            "example": 0
+          },
+          "lineas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineaVentaApi"
+            }
+          },
+          "subTotal": {
+            "type": "number",
+            "format": "double",
+            "example": 17000
+          },
+          "descuentoTotal": {
+            "type": "number",
+            "format": "double",
+            "example": 0
+          },
+          "itbis": {
+            "type": "number",
+            "format": "double",
+            "example": 3060
+          },
+          "total": {
+            "type": "number",
+            "format": "double",
+            "example": 20060
+          },
+          "revisadaPor": {
+            "type": "string",
+            "description": "Quien autorizó o rechazó la venta.",
+            "nullable": true,
+            "example": "Supervisor Demo"
+          },
+          "fechaRevision": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "motivoRechazo": {
+            "type": "string",
+            "description": "Solo en las rechazadas.",
+            "nullable": true,
+            "example": "El cliente no presentó identificación."
+          },
+          "facturaId": {
+            "type": "integer",
+            "description": "Factura emitida al autorizarla.",
+            "format": "int32",
+            "nullable": true,
+            "example": 40
+          },
+          "numeroFactura": {
+            "type": "string",
+            "nullable": true,
+            "example": "F-2026-000040"
+          },
+          "puedeAutorizar": {
+            "type": "boolean",
+            "description": "El usuario puede autorizarla: está pendiente, tiene el permiso y no es quien la vendió.",
+            "example": true
+          },
+          "puedeRechazar": {
+            "type": "boolean",
+            "description": "El usuario puede rechazarla: está pendiente y tiene el permiso.",
+            "example": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Venta con sus líneas, su estado de autorización y lo que el usuario puede hacer con ella."
+      },
+      "VentaResumenApi": {
+        "required": [
+          "cliente",
+          "numeroVenta",
+          "vendedor"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "example": 42
+          },
+          "numeroVenta": {
+            "type": "string",
+            "example": "P-2026-000042"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoVenta"
+          },
+          "cliente": {
+            "type": "string",
+            "example": "Constructora del Caribe, SRL"
+          },
+          "vendedor": {
+            "type": "string",
+            "example": "Vendedor Demo"
+          },
+          "metodoPago": {
+            "$ref": "#/components/schemas/MetodoPago"
+          },
+          "total": {
+            "type": "number",
+            "format": "double",
+            "example": 20060
+          },
+          "numeroFactura": {
+            "type": "string",
+            "description": "Solo si ya se autorizó.",
+            "nullable": true,
+            "example": "F-2026-000040"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Venta en la lista (bandeja de autorización o historial del vendedor)."
+      },
+      "VentaResumenApiPaginaApi": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VentaResumenApi"
+            }
+          },
+          "pagina": {
+            "type": "integer",
+            "description": "Página devuelta (empieza en 1).",
+            "format": "int32",
+            "example": 1
+          },
+          "tamanoPagina": {
+            "type": "integer",
+            "format": "int32",
+            "example": 10
+          },
+          "totalPaginas": {
+            "type": "integer",
+            "format": "int32",
+            "example": 3
+          },
+          "totalRegistros": {
+            "type": "integer",
+            "format": "int32",
+            "example": 27
+          }
+        },
+        "additionalProperties": false,
+        "description": "Página de resultados."
       }
     },
     "securitySchemes": {
@@ -2113,7 +2887,7 @@
     },
     {
       "name": "Ventas",
-      "description": "Registro de ventas con emisión inmediata de la factura electrónica."
+      "description": "Ventas con autorización de cuatro ojos: quien vende envía la venta y queda pendiente; otra persona con\n`Ventas.Autorizar` la autoriza (se descuenta el inventario y se emite la factura electrónica) o la rechaza."
     }
   ]
 }

@@ -25,6 +25,11 @@ public static class Permisos
     public const string VentasCrear = "Ventas.Crear";
     public const string VentasVerPropias = "Ventas.VerPropias";
     public const string VentasVerTodas = "Ventas.VerTodas";
+    /// <summary>
+    /// Autorizar o rechazar una venta pendiente. Autorizarla descuenta el inventario y emite la factura electrónica.
+    /// Nadie autoriza su propia venta: lo exige el servicio, no solo la pantalla.
+    /// </summary>
+    public const string VentasAutorizar = "Ventas.Autorizar";
 
     public const string FacturacionVer = "Facturacion.Ver";
     public const string FacturacionCobrar = "Facturacion.Cobrar";
@@ -32,6 +37,11 @@ public static class Permisos
     public const string FacturacionEmitir = "Facturacion.Emitir";
     /// <summary>Corregir o anular una factura emitida con una nota de crédito, y reemitir un comprobante rechazado.</summary>
     public const string FacturacionNotaCredito = "Facturacion.NotaCredito";
+
+    /// <summary>Ver el cuadre de su propia caja del día y enviarlo para aprobación.</summary>
+    public const string CajaCuadrar = "Caja.Cuadrar";
+    /// <summary>Aprobar o rechazar el cuadre de caja de otra persona. Nadie aprueba su propio cuadre.</summary>
+    public const string CajaAprobarCuadre = "Caja.AprobarCuadre";
 
     public const string ReporteVentas = "Reportes.Ventas";
     public const string ReporteInventario = "Reportes.Inventario";
@@ -50,8 +60,9 @@ public static class Permisos
         ProductosVer, ProductosCrear, ProductosEditar, ProductosDesactivar,
         CategoriasVer, CategoriasGestionar,
         InventarioVer, InventarioGestionar,
-        VentasCrear, VentasVerPropias, VentasVerTodas,
+        VentasCrear, VentasVerPropias, VentasVerTodas, VentasAutorizar,
         FacturacionVer, FacturacionCobrar, FacturacionEmitir, FacturacionNotaCredito,
+        CajaCuadrar, CajaAprobarCuadre,
         ReporteVentas, ReporteInventario, ReporteProductosVendidos, ReporteCuentasPorCobrar, ReportesExportar, ReporteFiscal,
         UsuariosGestionar, RolesVer
     ];

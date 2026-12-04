@@ -152,11 +152,30 @@ public static class ApiPrueba
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    /// <summary>Venta emitida por la API con un usuario dado. Devuelve el id de la factura.</summary>
-    public static async Task<int> VenderAsync(this HttpClient cliente, Datos datos, int cantidad = 1, string metodoPago = nameof(MetodoPago.Efectivo))
+    /// <summary>Envía la venta (queda pendiente de autorización). Devuelve su id.</summary>
+    public static async Task<int> SolicitarAsync(this HttpClient cliente, object venta)
     {
-        var respuesta = await cliente.PostVentaAsync(Venta(Guid.NewGuid(), datos.ClienteId, metodoPago, (datos.ProductoId, cantidad, 0m)));
-        respuesta.StatusCode.Should().Be(HttpStatusCode.Created, await respuesta.Content.ReadAsStringAsync());
+        var respuesta = await cliente.PostVentaAsync(venta);
+        respuesta.StatusCode.Should().Be(HttpStatusCode.Accepted, await respuesta.Content.ReadAsStringAsync());
+        return (await respuesta.JsonAsync())["ventaId"]!.GetValue<int>();
+    }
+
+    /// <summary>Autoriza la venta en nombre de <paramref name="autorizador"/>. Devuelve el id de la factura emitida.</summary>
+    public static async Task<int> AutorizarAsync(this HttpClient autorizador, int ventaId)
+    {
+        var respuesta = await autorizador.PostAsync($"/api/ventas/{ventaId}/autorizar", null);
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK, await respuesta.Content.ReadAsStringAsync());
         return (await respuesta.JsonAsync())["facturaId"]!.GetValue<int>();
+    }
+
+    /// <summary>
+    /// Venta completa por la API: <paramref name="cliente"/> la envía y otra persona la autoriza (el Supervisor, o el
+    /// Administrador cuando quien vende es el Supervisor). Devuelve el id de la factura.
+    /// </summary>
+    public static async Task<int> VenderAsync(this HttpClient cliente, NovaTechWebFactory factory, Datos datos, int cantidad = 1,
+        string metodoPago = nameof(MetodoPago.Efectivo), string autorizaEmail = NovaTechWebFactory.SupervisorEmail)
+    {
+        var ventaId = await cliente.SolicitarAsync(Venta(Guid.NewGuid(), datos.ClienteId, metodoPago, (datos.ProductoId, cantidad, 0m)));
+        return await (await factory.ClienteApiAsync(autorizaEmail)).AutorizarAsync(ventaId);
     }
 }

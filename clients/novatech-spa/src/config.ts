@@ -1,8 +1,9 @@
 /**
- * Configuración del cliente. `VITE_API_URL` se fija al compilar (archivo .env.local o variable de entorno);
- * por defecto apunta al perfil https de NovaTech.Web.
+ * El cliente integrado usa el mismo origen que la Web. Para un servidor independiente,
+ * VITE_API_URL se fija al compilar y por defecto apunta al perfil https de NovaTech.Web.
  */
-export const API_URL: string = import.meta.env.VITE_API_URL?.trim() || 'https://localhost:7180';
+export const API_URL: string =
+  import.meta.env.MODE === 'integrado' ? window.location.origin : import.meta.env.VITE_API_URL?.trim() || 'https://localhost:7180';
 
 /** La web MVC (sistema completo) se sirve desde el mismo servidor que la API. */
 export const URL_SISTEMA_COMPLETO: string = new URL('/', API_URL).href;

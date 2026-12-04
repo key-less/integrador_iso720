@@ -7,8 +7,7 @@ const producto = {
   descripcion: 'Laptop de 14 pulgadas',
   categoria: 'Computadoras',
   precio: 1000,
-  stock: 5,
-  stockMinimo: 2,
+  disponible: true,
   activo: true,
 };
 
@@ -57,7 +56,7 @@ async function prepararApi(page: Page) {
             nombre: 'Vera Vendedora',
             email: 'vendedor@test.com',
             rol: 'Vendedor',
-            permisos: ['Productos.Ver', 'Clientes.Ver', 'Ventas.Crear', 'Facturacion.Emitir', 'Facturacion.Ver'],
+            permisos: ['Productos.Ver', 'Clientes.Ver', 'Ventas.Crear', 'Ventas.VerPropias', 'Facturacion.Ver'],
           },
         },
       });
@@ -85,6 +84,8 @@ test('login único y catálogo funcionan en un navegador real', async ({ page })
   await expect(page.getByRole('heading', { name: 'Catálogo de productos' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Laptop Pro 14' })).toBeVisible();
   await expect(page).toHaveURL(/\/catalogo$/);
+  await expect(page.getByRole('row', { name: /Laptop Pro 14/ }).getByText('Disponible')).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Existencia' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Agregar Laptop Pro 14 al carrito' }).click();
   await expect(page.getByRole('link', { name: 'Nueva venta 1 artículo en el carrito' })).toBeVisible();
 });

@@ -13,6 +13,7 @@ namespace NovaTech.Application.Services;
 /// compararlo con el efectivo, los vouchers de tarjeta y las transferencias que el cajero entrega al cierre.
 /// <para>
 /// Entran las ventas de contado (la factura misma es el ingreso) y los cobros de cuentas por cobrar (sus recibos).
+/// La venta de contado va a la caja de quien la vendió y cobró al cliente, no a la de quien la autorizó.
 /// Una venta de contado se cuenta aunque después se anule con una nota de crédito: el dinero sí entró ese día, y la
 /// devolución aparece en la sección de notas de crédito del día en que se emitió.
 /// </para>
@@ -46,7 +47,7 @@ public class CuadreCajaService : ICuadreCajaService
 
         var contado = await _context.Facturas.IgnoreQueryFilters().AsNoTracking()
             .Where(f => f.FechaEmision >= inicio && f.FechaEmision < fin && f.MetodoPago != MetodoPago.Credito)
-            .Where(f => usuarioId == null || (f.UsuarioEmisorId ?? f.Venta.UsuarioId) == usuarioId)
+            .Where(f => usuarioId == null || f.Venta.UsuarioId == usuarioId)
             .Select(f => new
             {
                 f.Id,
@@ -54,8 +55,8 @@ public class CuadreCajaService : ICuadreCajaService
                 f.NumeroFactura,
                 f.NCF,
                 Cliente = f.Venta.Cliente.NombreCompleto,
-                UsuarioId = f.UsuarioEmisorId ?? f.Venta.UsuarioId,
-                Cajero = f.UsuarioEmisor != null ? f.UsuarioEmisor.NombreCompleto : f.Venta.Usuario.NombreCompleto,
+                f.Venta.UsuarioId,
+                Cajero = f.Venta.Usuario.NombreCompleto,
                 f.MetodoPago,
                 f.MontoTotal
             })

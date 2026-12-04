@@ -1,4 +1,4 @@
-import type { EstadoDgii, EstadoFactura, MetodoPago, TipoComprobante, TipoDocumento } from './api/tipos';
+import type { EstadoDgii, EstadoFactura, EstadoVenta, MetodoPago, TipoComprobante, TipoDocumento } from './api/tipos';
 
 const moneda = new Intl.NumberFormat('es-DO', {
   style: 'currency',
@@ -77,6 +77,13 @@ export const TEXTO_ESTADO_DGII: Record<EstadoDgii, string> = {
 export const TEXTO_ESTADO_FACTURA: Record<EstadoFactura, string> = {
   Emitida: 'Emitida',
   Pagada: 'Pagada',
+  Anulada: 'Anulada',
+};
+
+export const TEXTO_ESTADO_VENTA: Record<EstadoVenta, string> = {
+  Pendiente: 'Pendiente de autorización',
+  Facturada: 'Facturada',
+  Rechazada: 'Rechazada',
   Anulada: 'Anulada',
 };
 

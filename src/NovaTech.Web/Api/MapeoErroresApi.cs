@@ -25,6 +25,8 @@ public static class MapeoErroresApi
         MotivoRechazoVenta.CreditoNoPermitido => StatusCodes.Status422UnprocessableEntity,
         MotivoRechazoVenta.DescuentoNoPermitido => StatusCodes.Status422UnprocessableEntity,
         MotivoRechazoVenta.Concurrencia => StatusCodes.Status409Conflict,
+        // Tiene el permiso de autorizar pero la venta es suya (cuatro ojos), o el servicio detectó que le falta el permiso.
+        MotivoRechazoVenta.AutorizacionNoPermitida => StatusCodes.Status403Forbidden,
         MotivoRechazoVenta.SecuenciaAgotada => StatusCodes.Status503ServiceUnavailable,
         MotivoRechazoVenta.ErrorEmision => StatusCodes.Status500InternalServerError,
         // Un rechazo sin motivo es un descuido del servicio: se trata como regla de negocio para no responder 200.

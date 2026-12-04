@@ -78,14 +78,16 @@
           }
         },
         {
-          "name": "Token almacén",
+          "name": "Token supervisor",
           "event": [
             {
               "listen": "test",
               "script": {
                 "exec": [
                   "pm.test('200 OK', () => pm.response.to.have.status(200));",
-                  "pm.collectionVariables.set('tokenAlmacen', pm.response.json().accessToken);"
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('tokenSupervisor', j.accessToken);",
+                  "pm.test('puede autorizar ventas', () => pm.expect(j.usuario.permisos).to.include('Ventas.Autorizar'));"
                 ],
                 "type": "text/javascript"
               }
@@ -96,7 +98,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{almacenEmail}}\",\n  \"password\": \"{{almacenPassword}}\"\n}"
+              "raw": "{\n  \"email\": \"{{supervisorEmail}}\",\n  \"password\": \"{{supervisorPassword}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/token",
@@ -233,7 +235,7 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('200 con id y stock', () => {",
+                  "pm.test('200 con id y stock (el administrador ve inventario)', () => {",
                   "  pm.response.to.have.status(200);",
                   "  const j = pm.response.json();",
                   "  pm.expect(j.id).to.eql(pm.collectionVariables.get('productoId'));",
@@ -247,6 +249,35 @@
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/productos/{{productoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "productos", "{{productoId}}"]
+            }
+          }
+        },
+        {
+          "name": "Producto para el vendedor, sin cantidades",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 solo con disponibilidad', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.disponible).to.be.a('boolean');",
+                  "  pm.expect(j).to.not.have.property('stock');",
+                  "  pm.expect(j).to.not.have.property('stockMinimo');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenVendedor}}" }],
             "url": {
               "raw": "{{baseUrl}}/api/productos/{{productoId}}",
               "host": ["{{baseUrl}}"],
@@ -518,7 +549,7 @@
       "name": "3. Ventas",
       "item": [
         {
-          "name": "Venta válida (201)",
+          "name": "Venta pendiente de autorización (202)",
           "event": [
             {
               "listen": "prerequest",
@@ -533,19 +564,17 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('201 Created con Location', () => {",
-                  "  pm.response.to.have.status(201);",
-                  "  pm.response.to.have.header('Location');",
+                  "pm.test('202 Accepted con Location a la venta', () => {",
+                  "  pm.response.to.have.status(202);",
+                  "  pm.expect(pm.response.headers.get('Location')).to.include('/api/ventas/');",
                   "});",
                   "const j = pm.response.json();",
-                  "pm.collectionVariables.set('facturaId', j.facturaId);",
                   "pm.collectionVariables.set('ventaId', j.ventaId);",
-                  "pm.test('respuesta completa', () => {",
-                  "  pm.expect(j.numeroVenta).to.match(/^V-/);",
-                  "  pm.expect(j.numeroFactura).to.match(/^F-/);",
-                  "  pm.expect(j.encf).to.have.length(13);",
+                  "pm.test('pendiente, sin factura', () => {",
+                  "  pm.expect(j.numeroVenta).to.match(/^P-/);",
+                  "  pm.expect(j.estado).to.eql('Pendiente');",
                   "  pm.expect(j.esReintento).to.eql(false);",
-                  "  pm.expect(j.total).to.be.above(0);",
+                  "  pm.expect(j).to.not.have.property('facturaId');",
                   "});"
                 ],
                 "type": "text/javascript"
@@ -580,7 +609,7 @@
                   "  pm.response.to.have.status(200);",
                   "  const j = pm.response.json();",
                   "  pm.expect(j.esReintento).to.eql(true);",
-                  "  pm.expect(j.facturaId).to.eql(pm.collectionVariables.get('facturaId'));",
+                  "  pm.expect(j.ventaId).to.eql(pm.collectionVariables.get('ventaId'));",
                   "});"
                 ],
                 "type": "text/javascript"
@@ -636,6 +665,303 @@
               "raw": "{{baseUrl}}/api/ventas",
               "host": ["{{baseUrl}}"],
               "path": ["api", "ventas"]
+            }
+          }
+        },
+        {
+          "name": "Autorizar su propia venta (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('403 AutorizacionNoPermitida: nadie autoriza su venta', () => {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().codigo).to.eql('AutorizacionNoPermitida');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ventas/{{ventaId}}/autorizar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "ventas", "{{ventaId}}", "autorizar"]
+            }
+          }
+        },
+        {
+          "name": "Vendedor no autoriza (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('403 por permiso', () => {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenVendedor}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ventas/{{ventaId}}/autorizar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "ventas", "{{ventaId}}", "autorizar"]
+            }
+          }
+        },
+        {
+          "name": "Pendientes por autorizar (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 con la venta pendiente', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const ids = pm.response.json().items.map((v) => v.id);",
+                  "  pm.expect(ids).to.include(pm.collectionVariables.get('ventaId'));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenSupervisor}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/ventas?estado=Pendiente&tamanoPagina=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "ventas"],
+              "query": [{ "key": "estado", "value": "Pendiente" }, { "key": "tamanoPagina", "value": "50" }]
+            }
+          }
+        },
+        {
+          "name": "Supervisor autoriza (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 con la factura emitida', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('facturaId', j.facturaId);",
+                  "pm.test('factura electrónica', () => {",
+                  "  pm.expect(j.ventaId).to.eql(pm.collectionVariables.get('ventaId'));",
+                  "  pm.expect(j.numeroFactura).to.match(/^F-/);",
+                  "  pm.expect(j.encf).to.have.length(13);",
+                  "  pm.expect(j.total).to.be.above(0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenSupervisor}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ventas/{{ventaId}}/autorizar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "ventas", "{{ventaId}}", "autorizar"]
+            }
+          }
+        },
+        {
+          "name": "Autorizar otra vez (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('409: la venta ya no está pendiente', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  pm.expect(pm.response.json().codigo).to.eql('Concurrencia');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenSupervisor}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ventas/{{ventaId}}/autorizar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "ventas", "{{ventaId}}", "autorizar"]
+            }
+          }
+        },
+        {
+          "name": "Venta del vendedor (202)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('202 pendiente', () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set('ventaVendedorId', pm.response.json().ventaId);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenVendedor}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"claveOperacion\": \"{{$guid}}\",\n  \"clienteId\": {{clienteId}},\n  \"metodoPago\": \"Efectivo\",\n  \"diasCredito\": 30,\n  \"lineas\": [\n    { \"productoId\": {{productoId}}, \"cantidad\": 1, \"descuentoPorcentaje\": 0 }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ventas",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "ventas"]
+            }
+          }
+        },
+        {
+          "name": "Rechazar sin motivo (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('400 con el campo Motivo', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().errors).to.have.property('Motivo');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenSupervisor}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ventas/{{ventaVendedorId}}/rechazar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "ventas", "{{ventaVendedorId}}", "rechazar"]
+            }
+          }
+        },
+        {
+          "name": "Rechazar con motivo (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 Rechazada con el motivo', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.estado).to.eql('Rechazada');",
+                  "  pm.expect(j.motivoRechazo).to.eql('Cliente sin documentos');",
+                  "  pm.expect(j.puedeAutorizar).to.eql(false);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenSupervisor}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Cliente sin documentos\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ventas/{{ventaVendedorId}}/rechazar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "ventas", "{{ventaVendedorId}}", "rechazar"]
+            }
+          }
+        },
+        {
+          "name": "El vendedor ve el rechazo (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 con el motivo y quién la revisó', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.estado).to.eql('Rechazada');",
+                  "  pm.expect(j.motivoRechazo).to.eql('Cliente sin documentos');",
+                  "  pm.expect(j.revisadaPor).to.be.a('string');",
+                  "  pm.expect(j.facturaId).to.eql(null);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenVendedor}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/ventas/{{ventaVendedorId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "ventas", "{{ventaVendedorId}}"]
             }
           }
         },
@@ -757,39 +1083,6 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"claveOperacion\": \"{{$guid}}\",\n  \"clienteId\": {{clienteId}},\n  \"metodoPago\": \"Efectivo\",\n  \"lineas\": [\n    { \"productoId\": {{productoId}}, \"cantidad\": 1, \"descuentoPorcentaje\": 0 }\n  ]\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/ventas",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "ventas"]
-            }
-          }
-        },
-        {
-          "name": "Rol almacén (403)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('403 por permiso', () => {",
-                  "  pm.response.to.have.status(403);",
-                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
-                  "});"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{tokenAlmacen}}" }
-            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"claveOperacion\": \"{{$guid}}\",\n  \"clienteId\": {{clienteId}},\n  \"metodoPago\": \"Efectivo\",\n  \"lineas\": [\n    { \"productoId\": {{productoId}}, \"cantidad\": 1, \"descuentoPorcentaje\": 0 }\n  ]\n}"
@@ -1168,7 +1461,7 @@
                   "const [ruta, hash = ''] = (pm.response.headers.get('Location') || '').split('#');",
                   "const fragmento = Object.fromEntries(hash.split('&').map((par) => par.split('=').map(decodeURIComponent)));",
                   "pm.test('el código viaja en el fragmento, nunca en la consulta', () => {",
-                  "  pm.expect(ruta).to.match(/^https:\\/\\/[^/?]+\\/sso$/);",
+                  "  if (ruta !== '/punto-de-venta/sso') pm.expect(ruta).to.match(/^https:\\/\\/[^?#]+\\/sso$/);",
                                     "  pm.expect(fragmento.codigo).to.have.lengthOf(43);",
                   "});",
                   "pm.test('devuelve el mismo state', () => pm.expect(fragmento.state).to.eql(pm.collectionVariables.get('ssoState')));",
@@ -1282,10 +1575,12 @@
   "variable": [
     { "key": "accessToken", "value": "" },
     { "key": "tokenVendedor", "value": "" },
-    { "key": "tokenAlmacen", "value": "" },
+    { "key": "tokenSupervisor", "value": "" },
     { "key": "claveOperacion", "value": "" },
     { "key": "productoId", "value": "" },
     { "key": "clienteId", "value": "" },
+    { "key": "ventaId", "value": "" },
+    { "key": "ventaVendedorId", "value": "" },
     { "key": "facturaId", "value": "" },
     { "key": "categoriaId", "value": "1" },
     { "key": "docNuevo", "value": "" },

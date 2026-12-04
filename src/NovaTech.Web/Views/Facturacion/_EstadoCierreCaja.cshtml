@@ -1,0 +1,2 @@
+@model EstadoCierreCaja
+<span class="badge @(Model switch { EstadoCierreCaja.Aprobado => "bg-success", EstadoCierreCaja.Rechazado => "bg-danger", _ => "bg-warning text-dark" })">@Model.Texto()</span>

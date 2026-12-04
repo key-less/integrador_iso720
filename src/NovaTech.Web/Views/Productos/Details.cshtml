@@ -59,13 +59,16 @@
                     <div class="fw-bold text-muted mb-1">Costo Unitario</div>
                     <div class="fs-5">@Model.CostoUnitario.ToString("C")</div>
                 </div>
-                <hr class="text-muted opacity-25" />
-                <div class="mb-3">
-                    <div class="fw-bold text-muted mb-1">Stock Mínimo</div>
-                    <div class="fs-5">
-                        <span class="badge bg-info">@Model.StockMinimo unidades</span>
+                @if (User.TienePermiso(Permisos.InventarioVer))
+                {
+                    <hr class="text-muted opacity-25" />
+                    <div class="mb-3">
+                        <div class="fw-bold text-muted mb-1">Stock Mínimo</div>
+                        <div class="fs-5">
+                            <span class="badge bg-info">@Model.StockMinimo unidades</span>
+                        </div>
                     </div>
-                </div>
+                }
             </div>
         </div>
     </div>

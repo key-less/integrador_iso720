@@ -80,11 +80,11 @@ dotnet run --project src\NovaTech.Web --framework net8.0 --launch-profile https 
 # 2. Mensajería (opcional, Parte 3): RabbitMQ y el Worker
 docker compose up -d
 dotnet run --project src\NovaTech.Worker --framework net8.0
-
-# 3. SPA (opcional, Parte 3)
-npm install --prefix clients\novatech-spa
-npm run dev --prefix clients\novatech-spa                                        # https://localhost:5173
 ```
+
+Abre **Punto de venta** desde el menú de NovaTech. La compilación de `NovaTech.Web` prepara el cliente
+automáticamente y la Web lo sirve en `/punto-de-venta/`. Para compilar el código fuente se necesita Node.js
+compatible y npm disponibles en el PATH. La aplicación publicada ya incluye el cliente.
 
 Usuario administrador de desarrollo: `admin@novatech.com` / `NovaTech#2026`. Si definiste `Seed:AdminPassword` en
 user-secrets (lo hace `scripts/setup-dev.ps1`), la contraseña es ese valor: `dotnet user-secrets list --project
@@ -103,7 +103,7 @@ src/NovaTech.Web`. Los detalles, los demás roles y los problemas frecuentes est
 |---|---|
 | .NET net8.0 y net10.0 | 849/857 en cada una; las 8 omitidas necesitan RabbitMQ (`-ConRabbitMq`) |
 | SPA: Vitest y Playwright | 89/89 y 2/2 |
-| Newman (colección Postman contra la API) | 38 solicitudes, 56 aserciones, 0 fallidas |
+| Newman (colección Postman contra la API) | 47 solicitudes, 67 aserciones, 0 fallidas |
 
 Cada caso (TC-01 a TC238) está enlazado con su prueba en las matrices [`docs/07`](docs/07_MATRIZ_PRUEBAS_Y_ENTREGABLES.md),
 [`docs/09`](docs/09_MATRIZ_PRUEBAS_PARTE2.md) y [`docs/11`](docs/11_MATRIZ_PRUEBAS_PARTE3.md).

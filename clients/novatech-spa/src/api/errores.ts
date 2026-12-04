@@ -62,6 +62,8 @@ const EXPLICACION_RECHAZO: Record<MotivoRechazoVenta, string> = {
   SecuenciaAgotada:
     'Se agotó la secuencia de comprobantes fiscales autorizada por la DGII. Avise al administrador para cargar una nueva.',
   ErrorEmision: 'La factura no se pudo emitir. Inténtelo de nuevo en unos minutos o avise al administrador.',
+  AutorizacionNoPermitida:
+    'No puede autorizar esta venta: su rol no lo permite o la venta es suya. Debe autorizarla otra persona con permiso.',
 };
 
 /** Rechazos del alta de clientes y productos (`MotivoRechazoCreacion` en el servidor). */
@@ -84,7 +86,7 @@ export function explicarEstado(status: number, problema: ProblemDetails | null):
   const alta = problema?.codigo ? EXPLICACION_ALTA[problema.codigo] : undefined;
   if (alta) return alta;
   const porCodigo = problema?.codigo && problema.codigo in EXPLICACION_RECHAZO && problema.codigo !== 'Ninguno';
-  if (porCodigo && [409, 422, 500, 503].includes(status)) return explicarRechazo(problema?.codigo);
+  if (porCodigo && [403, 409, 422, 500, 503].includes(status)) return explicarRechazo(problema?.codigo);
   switch (status) {
     case 400:
       return 'Revise los datos enviados.';

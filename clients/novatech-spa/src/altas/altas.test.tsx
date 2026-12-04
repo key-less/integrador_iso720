@@ -137,7 +137,7 @@ describe('alta de productos', () => {
       ...base(),
       'POST /api/productos': (s) => {
         const p = s.cuerpo as ProductoSolicitud;
-        return json({ ...PRODUCTO, id: 21, sku: p.sku, nombre: p.nombre, categoria: 'Componentes', precio: p.precio, stock: 0 }, 201);
+        return json({ ...PRODUCTO, id: 21, sku: p.sku, nombre: p.nombre, categoria: 'Componentes', precio: p.precio, disponible: false }, 201);
       },
     });
     const { usuario } = renderizarApp('/catalogo', api.fetch);
